@@ -43,8 +43,8 @@ const debug: DebugSettings = {
   muted: false,
 };
 
-function handleRestartRound(): void {
-  resetRound(currState, false);
+function handleRestartRound(resetScores = false): void {
+  resetRound(currState, resetScores);
   prevState = cloneSimState(currState);
   botBlue.reset();
   botRed.reset();
@@ -62,7 +62,7 @@ const hud = new Hud(
     onToggleSlowMo: () => {
       debug.slowMo = !debug.slowMo;
     },
-    onRestartRound: handleRestartRound,
+    onRestartRound: () => handleRestartRound(false),
     onToggleSpectator: () => {
       debug.spectatorMode = !debug.spectatorMode;
     },
@@ -81,6 +81,9 @@ const hud = new Hud(
 );
 
 const fullscreenBtn = document.querySelector<HTMLButtonElement>('#btn-fullscreen');
+const mobileMenuBtn = document.querySelector<HTMLButtonElement>('#btn-mobile-menu');
+const mobileMenuPopover = document.querySelector<HTMLElement>('#mobile-menu-popover');
+const resetMatchBtn = document.querySelector<HTMLButtonElement>('#btn-reset-match');
 
 function isFullscreenSupported(): boolean {
   return Boolean(
@@ -100,12 +103,16 @@ function isStandaloneDisplay(): boolean {
 
 function updateFullscreenButton(isMobile: boolean): void {
   if (!fullscreenBtn) return;
+  const inFullscreen = Boolean(document.fullscreenElement);
   const show =
     isMobile &&
-    !isStandaloneDisplay() &&
     isFullscreenSupported() &&
-    !document.fullscreenElement;
+    (inFullscreen || !isStandaloneDisplay());
   fullscreenBtn.classList.toggle('visible', show);
+  fullscreenBtn.classList.toggle('is-fullscreen', inFullscreen);
+  const label = inFullscreen ? 'Выйти из полного экрана' : 'На весь экран';
+  fullscreenBtn.title = label;
+  fullscreenBtn.setAttribute('aria-label', label);
 }
 
 function tryEnterFullscreen(): void {
@@ -118,6 +125,23 @@ function tryEnterFullscreen(): void {
     .catch(() => {});
 }
 
+function toggleFullscreen(): void {
+  if (!isFullscreenSupported()) return;
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  } else {
+    document.documentElement
+      .requestFullscreen({ navigationUI: 'hide' })
+      .catch(() => {});
+  }
+}
+
+function setMobileMenuOpen(open: boolean): void {
+  if (!mobileMenuPopover || !mobileMenuBtn) return;
+  mobileMenuPopover.hidden = !open;
+  mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function syncDeviceMode(): void {
   const isMobile = detectMobileDevice();
   document.documentElement.classList.toggle('is-mobile', isMobile);
@@ -125,17 +149,48 @@ function syncDeviceMode(): void {
   renderer.setMobileMode(isMobile);
   hud.setMobileMode(isMobile);
   updateFullscreenButton(isMobile);
+  if (!isMobile) {
+    setMobileMenuOpen(false);
+  }
 }
 
 syncDeviceMode();
 
-fullscreenBtn?.addEventListener('click', () => {
-  tryEnterFullscreen();
+fullscreenBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleFullscreen();
+});
+
+mobileMenuBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = mobileMenuPopover ? !mobileMenuPopover.hidden : false;
+  setMobileMenuOpen(!isOpen);
+});
+
+resetMatchBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleRestartRound(true);
+  setMobileMenuOpen(false);
+});
+
+window.addEventListener('pointerdown', (e) => {
+  if (mobileMenuPopover && !mobileMenuPopover.hidden) {
+    const target = e.target as Node | null;
+    if (
+      target &&
+      !mobileMenuPopover.contains(target) &&
+      !mobileMenuBtn?.contains(target)
+    ) {
+      setMobileMenuOpen(false);
+    }
+  }
 });
 
 window.addEventListener(
   'pointerdown',
-  () => {
+  (e) => {
+    const target = e.target as Node | null;
+    if (target && fullscreenBtn?.contains(target)) return;
     tryEnterFullscreen();
   },
   { once: true, capture: true },

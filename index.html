@@ -25,13 +25,46 @@
     <div id="hud">
       <button
         id="btn-fullscreen"
-        class="fullscreen-btn"
+        class="corner-btn fullscreen-btn"
         type="button"
         title="На весь экран"
         aria-label="На весь экран"
       >
-        ⛶
+        <svg class="icon-expand" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+          <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        </svg>
+        <svg class="icon-compress" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 14h6v6" />
+          <path d="M20 10h-6V4" />
+          <path d="M14 10l7-7" />
+          <path d="M3 21l7-7" />
+        </svg>
       </button>
+
+      <div class="mobile-menu">
+        <button
+          id="btn-mobile-menu"
+          class="corner-btn menu-btn"
+          type="button"
+          title="Меню"
+          aria-label="Меню"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+        <div id="mobile-menu-popover" class="mobile-menu-popover" hidden>
+          <button id="btn-reset-match" class="mobile-menu-item" type="button">
+            Рестарт боя (0 : 0)
+          </button>
+        </div>
+      </div>
 
       <!-- Top Bar -->
       <header class="top-bar">

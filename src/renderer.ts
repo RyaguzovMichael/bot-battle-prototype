@@ -286,7 +286,7 @@ export class Renderer {
       const isPortrait = height >= width;
       const sideReserve = isPortrait ? 88 : 96;
       const topReserve = isPortrait ? 78 : 62;
-      const bottomReserve = isPortrait ? 172 : 24;
+      const bottomReserve = isPortrait ? 172 + Math.round(height * 0.06) : 28;
       const availW = Math.max(200, width - sideReserve);
       const availH = Math.max(200, height - topReserve - bottomReserve);
       scale = clamp(Math.min(availW / 510, availH / 510), 0.42, 1.25);
