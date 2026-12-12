@@ -276,6 +276,20 @@ export class InputController {
     this.activeButtonPointers.clear();
   }
 
+  private hasMoveInput(): boolean {
+    if (this.joystickPointerId !== null) return true;
+    return (
+      this.keys.has('KeyW') ||
+      this.keys.has('KeyS') ||
+      this.keys.has('KeyA') ||
+      this.keys.has('KeyD') ||
+      this.keys.has('ArrowUp') ||
+      this.keys.has('ArrowDown') ||
+      this.keys.has('ArrowLeft') ||
+      this.keys.has('ArrowRight')
+    );
+  }
+
   private getMoveVector(): { x: number; y: number } {
     if (this.joyX !== 0 || this.joyY !== 0) {
       return { x: this.joyX, y: this.joyY };
@@ -327,8 +341,7 @@ export class InputController {
       return;
     }
 
-    const move = this.getMoveVector();
-    const hasMove = move.x !== 0 || move.y !== 0;
+    const hasMove = this.hasMoveInput();
     const hasAction = this.bufferedAbility !== null || this.getHeldAbility() !== null;
     const hasPlayerInput = hasMove || hasAction;
 
