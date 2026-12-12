@@ -2,12 +2,80 @@ import {
   ABILITY_SPECS,
   AbilityType,
   DebugSettings,
+  FighterId,
+  HP_BLOCKS,
+  HP_PER_BLOCK,
   MAX_ENERGY,
-  MAX_HP,
   OVERRIDE_DURATION_SEC,
+  SimEvent,
   SimState,
   clamp,
 } from './types';
+
+type BlockState = 'intact' | 'cracked' | 'broken';
+
+interface HpBarHandle {
+  container: HTMLElement;
+  blocks: HTMLElement[];
+  states: BlockState[];
+  lightningTimer: number | null;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createCrackSvg(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'hp-block-crack');
+  svg.setAttribute('viewBox', '0 0 24 18');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const darkCrack = document.createElementNS(SVG_NS, 'path');
+  darkCrack.setAttribute('d', 'M14 0 L11 6 L14 9 L9 15 L11 18 M11 6 L5 8 M14 9 L19 11');
+  darkCrack.setAttribute('fill', 'none');
+  darkCrack.setAttribute('stroke', '#05080f');
+  darkCrack.setAttribute('stroke-width', '2.4');
+  darkCrack.setAttribute('stroke-linecap', 'round');
+  darkCrack.setAttribute('stroke-linejoin', 'round');
+
+  const brightEdge = document.createElementNS(SVG_NS, 'path');
+  brightEdge.setAttribute('d', 'M14.7 0.5 L11.7 6.3 L14.6 9.2 L9.7 15.2 L11.5 17.6');
+  brightEdge.setAttribute('fill', 'none');
+  brightEdge.setAttribute('stroke', 'rgba(255, 255, 255, 0.72)');
+  brightEdge.setAttribute('stroke-width', '0.9');
+  brightEdge.setAttribute('stroke-linecap', 'round');
+  brightEdge.setAttribute('stroke-linejoin', 'round');
+
+  svg.append(darkCrack, brightEdge);
+  return svg;
+}
+
+function createLightningSvg(orientation: 'horiz' | 'vert'): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', `hp-lightning-svg ${orientation}`);
+  svg.setAttribute(
+    'viewBox',
+    orientation === 'horiz' ? '0 0 320 26' : '0 0 26 220',
+  );
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const pathData =
+    orientation === 'horiz'
+      ? 'M 0 13 L 24 6 L 44 19 L 70 7 L 94 18 L 122 5 L 148 20 L 176 8 L 204 19 L 232 6 L 260 18 L 288 7 L 320 14'
+      : 'M 13 220 L 6 196 L 19 174 L 7 150 L 18 126 L 5 100 L 20 76 L 8 52 L 19 28 L 12 0';
+
+  const glow = document.createElementNS(SVG_NS, 'path');
+  glow.setAttribute('class', 'hp-lightning-glow');
+  glow.setAttribute('d', pathData);
+
+  const core = document.createElementNS(SVG_NS, 'path');
+  core.setAttribute('class', 'hp-lightning-core');
+  core.setAttribute('d', pathData);
+
+  svg.append(glow, core);
+  return svg;
+}
 
 export interface HudCallbacks {
   onTogglePause: () => void;
@@ -20,9 +88,8 @@ export interface HudCallbacks {
 }
 
 export class Hud {
-  private blueHpFill: HTMLElement;
+  private hpBars: Record<FighterId, HpBarHandle>;
   private blueHpText: HTMLElement;
-  private redHpFill: HTMLElement;
   private redHpText: HTMLElement;
   private energyFill: HTMLElement;
   private energyText: HTMLElement;
@@ -50,9 +117,11 @@ export class Hud {
   private debugToggleBtn: HTMLButtonElement | null = null;
 
   constructor(callbacks: HudCallbacks, isDebugMode: boolean) {
-    this.blueHpFill = this.q('#blue-hp-fill');
+    this.hpBars = {
+      blue: this.buildHpBar(this.q('#blue-hp-bar')),
+      red: this.buildHpBar(this.q('#red-hp-bar')),
+    };
     this.blueHpText = this.q('#blue-hp-text');
-    this.redHpFill = this.q('#red-hp-fill');
     this.redHpText = this.q('#red-hp-text');
     this.energyFill = this.q('#energy-fill');
     this.energyText = this.q('#energy-text');
@@ -129,6 +198,122 @@ export class Hud {
     }
   }
 
+  private buildHpBar(container: HTMLElement): HpBarHandle {
+    container.innerHTML = '';
+    const blocks: HTMLElement[] = [];
+    const states: BlockState[] = [];
+
+    for (let i = 0; i < HP_BLOCKS; i++) {
+      const block = document.createElement('div');
+      block.className = 'hp-block';
+      block.dataset.state = 'intact';
+      block.style.setProperty('--i', String(HP_BLOCKS - 1 - i));
+
+      const shell = document.createElement('div');
+      shell.className = 'hp-block-shell';
+
+      const socket = document.createElement('div');
+      socket.className = 'hp-block-socket';
+
+      const body = document.createElement('div');
+      body.className = 'hp-block-body';
+
+      const crack = createCrackSvg();
+
+      const shard1 = document.createElement('div');
+      shard1.className = 'hp-shard hp-shard-1';
+      const shard2 = document.createElement('div');
+      shard2.className = 'hp-shard hp-shard-2';
+      const shard3 = document.createElement('div');
+      shard3.className = 'hp-shard hp-shard-3';
+
+      shell.append(socket, body, crack, shard1, shard2, shard3);
+      block.append(shell);
+      container.append(block);
+
+      blocks.push(block);
+      states.push('intact');
+    }
+
+    container.append(createLightningSvg('horiz'), createLightningSvg('vert'));
+
+    return {
+      container,
+      blocks,
+      states,
+      lightningTimer: null,
+    };
+  }
+
+  ingestEvents(events: SimEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'ring_out') {
+        this.triggerRimLightning(ev.loser);
+      }
+    }
+  }
+
+  triggerRimLightning(fighter: FighterId): void {
+    const bar = this.hpBars[fighter];
+    if (bar.lightningTimer !== null) {
+      window.clearTimeout(bar.lightningTimer);
+      bar.lightningTimer = null;
+    }
+
+    bar.container.classList.remove('is-electrocuted');
+    void bar.container.offsetWidth;
+    bar.container.classList.add('is-electrocuted');
+
+    bar.lightningTimer = window.setTimeout(() => {
+      bar.container.classList.remove('is-electrocuted');
+      bar.lightningTimer = null;
+    }, 1150);
+  }
+
+  resetEffects(): void {
+    for (const id of ['blue', 'red'] as const) {
+      const bar = this.hpBars[id];
+      if (bar.lightningTimer !== null) {
+        window.clearTimeout(bar.lightningTimer);
+        bar.lightningTimer = null;
+      }
+      bar.container.classList.remove('is-electrocuted');
+      for (let i = 0; i < bar.blocks.length; i++) {
+        bar.blocks[i].classList.remove('just-cracked', 'just-broken');
+        bar.blocks[i].dataset.state = 'intact';
+        bar.states[i] = 'intact';
+      }
+    }
+  }
+
+  private updateHpBar(id: FighterId, hp: number): void {
+    const bar = this.hpBars[id];
+    for (let i = 0; i < HP_BLOCKS; i++) {
+      const blockHp = clamp(hp - i * HP_PER_BLOCK, 0, HP_PER_BLOCK);
+      const nextState: BlockState =
+        blockHp >= HP_PER_BLOCK ? 'intact' : blockHp > 0 ? 'cracked' : 'broken';
+      const prevState = bar.states[i];
+
+      if (nextState !== prevState) {
+        const el = bar.blocks[i];
+        el.dataset.state = nextState;
+        bar.states[i] = nextState;
+
+        if (nextState === 'intact') {
+          el.classList.remove('just-cracked', 'just-broken');
+        } else if (nextState === 'cracked') {
+          el.classList.remove('just-cracked', 'just-broken');
+          void el.offsetWidth;
+          el.classList.add('just-cracked');
+        } else if (nextState === 'broken') {
+          el.classList.remove('just-cracked', 'just-broken');
+          void el.offsetWidth;
+          el.classList.add('just-broken');
+        }
+      }
+    }
+  }
+
   private q(selector: string): HTMLElement {
     const el = document.querySelector<HTMLElement>(selector);
     if (!el) throw new Error(`Missing HUD element: ${selector}`);
@@ -136,12 +321,12 @@ export class Hud {
   }
 
   update(sim: SimState, energy: number, overrideActive: boolean, debug: DebugSettings): void {
-    const bluePct = clamp((sim.blue.hp / MAX_HP) * 100, 0, 100);
-    const redPct = clamp((sim.red.hp / MAX_HP) * 100, 0, 100);
-    this.blueHpFill.style.setProperty('--fill', `${bluePct.toFixed(1)}%`);
-    this.blueHpText.textContent = `${Math.ceil(sim.blue.hp)} HP`;
-    this.redHpFill.style.setProperty('--fill', `${redPct.toFixed(1)}%`);
-    this.redHpText.textContent = `${Math.ceil(sim.red.hp)} HP`;
+    this.updateHpBar('blue', sim.blue.hp);
+    this.updateHpBar('red', sim.red.hp);
+    const blueBlocksLeft = Math.ceil(sim.blue.hp / HP_PER_BLOCK);
+    const redBlocksLeft = Math.ceil(sim.red.hp / HP_PER_BLOCK);
+    this.blueHpText.textContent = `${blueBlocksLeft}/${HP_BLOCKS}`;
+    this.redHpText.textContent = `${redBlocksLeft}/${HP_BLOCKS}`;
 
     const energyPct = clamp((energy / MAX_ENERGY) * 100, 0, 100);
     const secLeft = (energy / MAX_ENERGY) * OVERRIDE_DURATION_SEC;

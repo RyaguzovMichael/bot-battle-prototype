@@ -14,6 +14,7 @@ import {
   FighterId,
   FighterState,
   MAX_ENERGY,
+  MAX_HP,
   PALETTE,
   SimEvent,
   SimState,
@@ -305,6 +306,15 @@ export class Renderer {
       centerY,
       scale,
     };
+
+    document.documentElement.style.setProperty(
+      '--arena-center-y',
+      `${Math.round(centerY)}px`,
+    );
+    document.documentElement.style.setProperty(
+      '--arena-radius-px',
+      `${Math.round(ARENA_RADIUS * scale)}px`,
+    );
   }
 
   screenToWorld = (sx: number, sy: number): { x: number; y: number } => {
@@ -775,8 +785,8 @@ export class Renderer {
       v.ringOutFall = 0;
     }
 
-    // Low HP damage smoke & electrical sparks (< 40 HP)
-    if (!f.ringOut && f.hp > 0 && f.hp < 40) {
+    // Low HP damage smoke & electrical sparks (< 40% HP)
+    if (!f.ringOut && f.hp > 0 && f.hp < MAX_HP * 0.4) {
       v.damageSmokeTimer -= dt;
       if (v.damageSmokeTimer <= 0) {
         v.damageSmokeTimer = 0.14 + Math.random() * 0.16;

@@ -5,7 +5,9 @@ export const FIGHTER_RADIUS = 24;
 export const SIM_DT = 0.05; // 20 Hz fixed simulation tick
 export const ROUND_DURATION = 30.0;
 export const ROUND_END_DELAY = 2.8;
-export const MAX_HP = 100;
+export const HP_BLOCKS = 10;
+export const HP_PER_BLOCK = 2;
+export const MAX_HP = HP_BLOCKS * HP_PER_BLOCK;
 
 export const MAX_ENERGY = 100;
 export const OVERRIDE_DURATION_SEC = 4.5;
@@ -55,7 +57,7 @@ export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
     active: 0.06,
     recovery: 0.20,
     cooldown: 0.48,
-    damage: 12,
+    damage: 1,
     knockback: 270,
     reach: 64,
     coneCos: Math.cos((55 * Math.PI) / 180),
@@ -65,7 +67,7 @@ export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
     active: 0.08,
     recovery: 0.32,
     cooldown: 1.25,
-    damage: 5,
+    damage: 1,
     knockback: 580,
     reach: 68,
     coneCos: Math.cos((68 * Math.PI) / 180),

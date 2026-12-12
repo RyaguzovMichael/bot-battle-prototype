@@ -50,6 +50,7 @@ function handleRestartRound(resetScores = false): void {
   botRed.reset();
   input.resetRound();
   renderer.resetVisuals();
+  hud.resetEffects();
 }
 
 const IS_DEBUG_MODE = import.meta.env.DEV;
@@ -227,6 +228,7 @@ let lastFrameTime = performance.now();
 
 function processSimEvents(events: SimEvent[]): void {
   renderer.ingestEvents(events);
+  hud.ingestEvents(events);
 
   for (const ev of events) {
     if (ev.type === 'hit') {
@@ -290,6 +292,7 @@ function frame(now: number): void {
           botRed.reset();
           input.resetRound();
           renderer.resetVisuals();
+          hud.resetEffects();
         }
 
         accumulator -= SIM_DT;
