@@ -2,13 +2,35 @@ import {
   ARENA_RADIUS,
   EDGE_DANGER_THRESHOLD,
   FIGHTER_RADIUS,
+  FighterId,
   FighterState,
   PALETTE,
   clamp,
   normalizeAngle,
 } from './types';
 
+export interface SpotlightState {
+  originX: number;
+  originY: number;
+  aimX: number;
+  aimY: number;
+  targetId: FighterId;
+  colorRgb: string;
+  flickerOffset: number;
+}
+
 type SpectatorKind = 'boxy' | 'cyclops' | 'spider' | 'welder';
+type EnvPropKind = 'vending' | 'charger' | 'brazier' | 'terminal';
+
+interface EnvProp {
+  kind: EnvPropKind;
+  x: number;
+  y: number;
+  angle: number;
+  colorRgb: string;
+  accentHex: string;
+  phase: number;
+}
 
 interface RimSegmentState {
   index: number;
@@ -37,6 +59,7 @@ interface SpectatorBot {
   bodyColor: string;
   eyeColor: string;
   phase: number;
+  lookJitter: number;
   scale: number;
   jumpOffset: number;
   jumpVel: number;
@@ -172,11 +195,14 @@ export class ScrapyardScene {
   private decalCtx: CanvasRenderingContext2D;
 
   private spectators: SpectatorBot[] = [];
+  private envProps: EnvProp[] = [];
   private weldSparks: WeldingSpark[] = [];
   private chants: CrowdChant[] = [];
   private rimSegments: RimSegmentState[] = [];
   private rng = mulberry32(90210);
   private rimRng = mulberry32(5150);
+  private spectatorRoundSeed = 1337;
+  private spotlights: [SpotlightState, SpotlightState];
 
   constructor() {
     this.envCanvas = document.createElement('canvas');
@@ -196,8 +222,37 @@ export class ScrapyardScene {
 
     this.bakeStaticEnvironment();
     this.bakeStaticArenaFloor();
+    this.initEnvironmentProps();
     this.initSpectators();
     this.initRimSegments();
+    this.spotlights = this.createInitialSpotlights();
+  }
+
+  private createInitialSpotlights(): [SpotlightState, SpotlightState] {
+    return [
+      {
+        originX: -295,
+        originY: -265,
+        aimX: -110,
+        aimY: 0,
+        targetId: 'blue',
+        colorRgb: '185, 232, 255',
+        flickerOffset: 0,
+      },
+      {
+        originX: 295,
+        originY: -265,
+        aimX: 110,
+        aimY: 0,
+        targetId: 'red',
+        colorRgb: '255, 224, 165',
+        flickerOffset: 1.7,
+      },
+    ];
+  }
+
+  getSpotlights(): readonly SpotlightState[] {
+    return this.spotlights;
   }
 
   private initRimSegments(): void {
@@ -655,28 +710,178 @@ export class ScrapyardScene {
     ctx.restore();
   }
 
+  private initEnvironmentProps(): void {
+    this.envProps = [
+      // Left side: neon oil vending machine + charging dock + brazier
+      {
+        kind: 'vending',
+        x: -365,
+        y: -55,
+        angle: 0.14,
+        colorRgb: '244, 114, 182',
+        accentHex: '#F472B6',
+        phase: 0.4,
+      },
+      {
+        kind: 'charger',
+        x: -350,
+        y: 115,
+        angle: -0.32,
+        colorRgb: '74, 222, 128',
+        accentHex: '#4ADE80',
+        phase: 1.2,
+      },
+      {
+        kind: 'brazier',
+        x: -290,
+        y: 235,
+        angle: 0,
+        colorRgb: '251, 146, 60',
+        accentHex: '#FB923C',
+        phase: 2.1,
+      },
+      // Right side: cyan vending machine + charger + brazier
+      {
+        kind: 'vending',
+        x: 370,
+        y: -40,
+        angle: Math.PI - 0.18,
+        colorRgb: '56, 189, 248',
+        accentHex: '#38BDF8',
+        phase: 2.8,
+      },
+      {
+        kind: 'charger',
+        x: 345,
+        y: 130,
+        angle: Math.PI + 0.35,
+        colorRgb: '74, 222, 128',
+        accentHex: '#4ADE80',
+        phase: 3.7,
+      },
+      {
+        kind: 'brazier',
+        x: 285,
+        y: -175,
+        angle: 0,
+        colorRgb: '251, 146, 60',
+        accentHex: '#FB923C',
+        phase: 5.1,
+      },
+      // Top & bottom perimeter terminals & braziers (visible on mobile portrait too!)
+      {
+        kind: 'terminal',
+        x: -115,
+        y: -315,
+        angle: Math.PI * 0.52,
+        colorRgb: '56, 189, 248',
+        accentHex: '#38BDF8',
+        phase: 1.6,
+      },
+      {
+        kind: 'charger',
+        x: 135,
+        y: -318,
+        angle: Math.PI * 0.45,
+        colorRgb: '74, 222, 128',
+        accentHex: '#4ADE80',
+        phase: 4.9,
+      },
+      {
+        kind: 'brazier',
+        x: 175,
+        y: 285,
+        angle: 0,
+        colorRgb: '251, 146, 60',
+        accentHex: '#FB923C',
+        phase: 0.7,
+      },
+      {
+        kind: 'terminal',
+        x: -145,
+        y: 312,
+        angle: -Math.PI * 0.46,
+        colorRgb: '244, 114, 182',
+        accentHex: '#F472B6',
+        phase: 3.3,
+      },
+    ];
+  }
+
   private initSpectators(): void {
-    const rand = mulberry32(1337);
-    const count = 28;
+    const rand = mulberry32(this.spectatorRoundSeed);
+    const count = 34;
     const kinds: SpectatorKind[] = ['boxy', 'cyclops', 'spider', 'welder'];
     const bodyColors = ['#293241', '#3B2820', '#232B38', '#332D29', '#1F2A36'];
     const eyeColors = ['#FCD34D', '#38BDF8', '#4ADE80', '#FB923C', '#F472B6'];
 
+    // Natural hangout clusters around the pit (randomized each round)
+    const clusterCount = 7 + Math.floor(rand() * 3);
+    const clusterCenters: number[] = [];
+    const baseOffset = rand() * Math.PI * 2;
+    for (let c = 0; c < clusterCount; c++) {
+      const ang = baseOffset + (c / clusterCount) * Math.PI * 2 + (rand() - 0.5) * 0.45;
+      clusterCenters.push(normalizeAngle(ang));
+    }
+
     this.spectators = [];
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.1;
-      const radius = ARENA_RADIUS + 54 + rand() * 38;
+    let attempts = 0;
+    while (this.spectators.length < count && attempts < 500) {
+      attempts += 1;
+      const useCluster = rand() < 0.76;
+      const baseAngle = useCluster
+        ? clusterCenters[Math.floor(rand() * clusterCenters.length)]
+        : rand() * Math.PI * 2 - Math.PI;
+      const spread = useCluster ? (rand() + rand() - 1) * 0.42 : 0;
+      const angle = normalizeAngle(baseAngle + spread);
+
+      // Mix of front-row fans, mid-row crowds, and back-row loiterers near machines
+      const depthRoll = rand();
+      const radius =
+        depthRoll < 0.45
+          ? ARENA_RADIUS + 46 + rand() * 28
+          : depthRoll < 0.82
+            ? ARENA_RADIUS + 74 + rand() * 44
+            : ARENA_RADIUS + 118 + rand() * 48;
+
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+
+      // Avoid overlapping spotlight mounts, generator, props, or other spectators
+      if (Math.hypot(x - GENERATOR_X, y - GENERATOR_Y) < 52) continue;
+      if (Math.hypot(x + 295, y + 265) < 38 || Math.hypot(x - 295, y + 265) < 38) {
+        continue;
+      }
+
+      let blocked = false;
+      for (const p of this.envProps) {
+        if (Math.hypot(x - p.x, y - p.y) < 36) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+
+      for (const other of this.spectators) {
+        if (Math.hypot(x - other.x, y - other.y) < 25) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+
       const kind = kinds[Math.floor(rand() * kinds.length)];
       this.spectators.push({
         angle,
         radius,
-        x: Math.cos(angle) * radius,
-        y: Math.sin(angle) * radius,
+        x,
+        y,
         kind,
         bodyColor: bodyColors[Math.floor(rand() * bodyColors.length)],
         eyeColor: eyeColors[Math.floor(rand() * eyeColors.length)],
         phase: rand() * Math.PI * 2,
-        scale: 0.78 + rand() * 0.3,
+        lookJitter: (rand() - 0.5) * 0.42,
+        scale: 0.74 + rand() * 0.34,
         jumpOffset: 0,
         jumpVel: 0,
         armWave: 0,
@@ -690,6 +895,9 @@ export class ScrapyardScene {
     this.decalCtx.clearRect(0, 0, this.decalCanvas.width, this.decalCanvas.height);
     this.weldSparks = [];
     this.chants = [];
+    this.spotlights = this.createInitialSpotlights();
+    this.spectatorRoundSeed = (this.spectatorRoundSeed + 7919) >>> 0;
+    this.initSpectators();
   }
 
   stampOilSplatter(
@@ -816,17 +1024,19 @@ export class ScrapyardScene {
         this.chants.push({
           x: s.x,
           y: s.y - 14,
-          vy: -24,
+          vy: -13,
           text: words[Math.floor(this.rng() * words.length)],
           color: kind === 'ring_out' ? '#FCD34D' : s.eyeColor,
           age: 0,
-          life: 0.75,
+          life: 1.55,
         });
       }
     }
   }
 
   update(dt: number, blue: FighterState, red: FighterState, totalTime: number): void {
+    this.updateSpotlights(dt, blue, red);
+
     const blueNear =
       !blue.ringOut && Math.hypot(blue.x, blue.y) > EDGE_DANGER_THRESHOLD;
     const redNear =
@@ -1313,6 +1523,197 @@ export class ScrapyardScene {
     ctx.restore();
   }
 
+  drawEnvironmentProps(ctx: CanvasRenderingContext2D, totalTime: number): void {
+    for (const p of this.envProps) {
+      const pulse = 0.82 + 0.18 * Math.sin(totalTime * 2.8 + p.phase);
+      const glitch =
+        Math.sin(totalTime * 19 + p.phase * 3.1) > 0.94 &&
+        Math.cos(totalTime * 6.3 + p.phase) > 0.25
+          ? 0.32
+          : 1;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+
+      // Soft ambient neon/fire glow pool on the scrapyard floor around the prop
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glowR =
+        p.kind === 'brazier'
+          ? 64 + Math.sin(totalTime * 13 + p.phase) * 7
+          : 72;
+      const glowOffsetX = p.kind === 'brazier' ? 0 : 14;
+      const glowAlpha =
+        p.kind === 'brazier'
+          ? 0.24 + 0.09 * Math.sin(totalTime * 17 + p.phase)
+          : 0.18 * pulse * glitch;
+      const glowGrad = ctx.createRadialGradient(
+        glowOffsetX,
+        0,
+        4,
+        glowOffsetX,
+        0,
+        glowR,
+      );
+      glowGrad.addColorStop(0, `rgba(${p.colorRgb}, ${glowAlpha.toFixed(3)})`);
+      glowGrad.addColorStop(0.5, `rgba(${p.colorRgb}, ${(glowAlpha * 0.42).toFixed(3)})`);
+      glowGrad.addColorStop(1, `rgba(${p.colorRgb}, 0)`);
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(glowOffsetX, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Drop shadow under prop
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+
+      if (p.kind === 'vending') {
+        // Neon Oil/Parts Vending Machine (top-down angled cabinet)
+        ctx.beginPath();
+        ctx.roundRect(-12, -20, 28, 44, 4);
+        ctx.fill();
+
+        // Steel chassis
+        ctx.fillStyle = '#1E293B';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-14, -22, 26, 44, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Top vents / rust panel
+        ctx.fillStyle = '#0F172A';
+        ctx.fillRect(-10, -16, 12, 32);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        for (let y = -12; y <= 12; y += 6) {
+          ctx.beginPath();
+          ctx.moveTo(-8, y);
+          ctx.lineTo(0, y);
+          ctx.stroke();
+        }
+
+        // Front glowing neon display strip
+        ctx.fillStyle = `rgba(${p.colorRgb}, ${(0.88 * glitch).toFixed(3)})`;
+        ctx.fillRect(6, -17, 5, 22);
+
+        // Glowing dispenser slot & keypad LEDs
+        ctx.fillStyle = '#0B0E14';
+        ctx.fillRect(6, 8, 5, 10);
+        ctx.fillStyle = '#FCD34D';
+        ctx.globalAlpha = 0.75 * pulse;
+        ctx.fillRect(7, 10, 3, 2);
+        ctx.fillRect(7, 14, 3, 2);
+        ctx.globalAlpha = 1;
+      } else if (p.kind === 'charger') {
+        // Robot Charging Station pad + battery tower
+        ctx.beginPath();
+        ctx.roundRect(-14, -18, 32, 40, 5);
+        ctx.fill();
+
+        // Floor dock pad
+        ctx.fillStyle = '#161E2B';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-16, -20, 32, 40, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Yellow/black industrial hazard strip on front edge
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+        ctx.fillRect(10, -15, 3, 30);
+
+        // Charging tower housing
+        ctx.fillStyle = '#263244';
+        ctx.beginPath();
+        ctx.roundRect(-13, -14, 15, 28, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 animated charging level LED bars
+        const chargeStep = Math.floor((totalTime * 2.2 + p.phase) % 5);
+        for (let b = 0; b < 4; b++) {
+          const lit = b < chargeStep;
+          ctx.fillStyle = lit
+            ? `rgba(${p.colorRgb}, 0.95)`
+            : 'rgba(15, 23, 42, 0.9)';
+          ctx.fillRect(-9, 8 - b * 6, 7, 3.5);
+        }
+
+        // Clean metallic dock contact pads
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(4, -9, 4, 6);
+        ctx.fillRect(4, 3, 4, 6);
+      } else if (p.kind === 'brazier') {
+        // Burn barrel / plasma brazier with dancing fire core
+        ctx.beginPath();
+        ctx.arc(2, 3, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#2A1D17';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner burning embers
+        const f1 = 0.78 + 0.22 * Math.sin(totalTime * 19 + p.phase);
+        const f2 = 0.75 + 0.25 * Math.cos(totalTime * 27 + p.phase);
+        ctx.fillStyle = '#9A3412';
+        ctx.beginPath();
+        ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#F97316';
+        ctx.beginPath();
+        ctx.arc(Math.sin(totalTime * 14 + p.phase) * 1.4, 0, 6.2 * f1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FDE68A';
+        ctx.beginPath();
+        ctx.arc(0, Math.cos(totalTime * 18 + p.phase) * 1.2, 3.2 * f2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'terminal') {
+        // Scrapyard CRT diagnostic console with animated scanlines
+        ctx.beginPath();
+        ctx.roundRect(-10, -15, 22, 32, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#1E293B';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-11, -16, 22, 32, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing CRT screen
+        ctx.fillStyle = `rgba(${p.colorRgb}, ${(0.72 * glitch).toFixed(3)})`;
+        ctx.fillRect(1, -12, 7, 24);
+
+        // Moving data bar inside screen
+        const barY = -10 + ((totalTime * 16 + p.phase * 7) % 18);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.globalAlpha = 0.75 * glitch;
+        ctx.fillRect(2, barY, 5, 2.5);
+        ctx.globalAlpha = 1;
+
+        // Blinking LED dot
+        ctx.fillStyle = Math.sin(totalTime * 5 + p.phase) > 0 ? '#4ADE80' : '#0F172A';
+        ctx.beginPath();
+        ctx.arc(-5, -10, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
   drawSpectators(
     ctx: CanvasRenderingContext2D,
     blue: FighterState,
@@ -1323,7 +1724,9 @@ export class ScrapyardScene {
     const focusY = (blue.y + red.y) * 0.5;
 
     for (const s of this.spectators) {
-      const look = Math.atan2(focusY - s.y, focusX - s.x);
+      const look =
+        Math.atan2(focusY - s.y, focusX - s.x) +
+        s.lookJitter * (1 - s.excitement * 0.7);
       const bob = Math.sin(totalTime * 2.6 + s.phase) * 1.4;
       const drawY = s.y - s.jumpOffset + bob;
 
@@ -1472,7 +1875,8 @@ export class ScrapyardScene {
     // Short chanting glyphs above cheering crowd
     for (const c of this.chants) {
       const p = clamp(c.age / c.life, 0, 1);
-      const alpha = p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8;
+      const alpha =
+        p < 0.12 ? p / 0.12 : p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
       ctx.save();
       ctx.globalAlpha = clamp(alpha, 0, 1);
       ctx.font = '800 10px "JetBrains Mono", monospace';
@@ -1485,35 +1889,277 @@ export class ScrapyardScene {
     }
   }
 
-  drawFloodlights(ctx: CanvasRenderingContext2D, totalTime: number): void {
-    // Two soft angled underground scrapyard spotlight beams across the ring
-    const flicker =
-      Math.sin(totalTime * 23) > 0.94 && Math.cos(totalTime * 7) > 0.3 ? 0.35 : 1;
+  private updateSpotlights(dt: number, blue: FighterState, red: FighterState): void {
+    const [leftSpot, rightSpot] = this.spotlights;
+    const blueAlive = !blue.ringOut && blue.hp > 0;
+    const redAlive = !red.ringOut && red.hp > 0;
+
+    let leftTargetX = 0;
+    let leftTargetY = 0;
+    let rightTargetX = 0;
+    let rightTargetY = 0;
+
+    if (blueAlive && redAlive) {
+      const costBlueLeft =
+        Math.hypot(blue.x - leftSpot.originX, blue.y - leftSpot.originY) +
+        Math.hypot(red.x - rightSpot.originX, red.y - rightSpot.originY);
+      const costRedLeft =
+        Math.hypot(red.x - leftSpot.originX, red.y - leftSpot.originY) +
+        Math.hypot(blue.x - rightSpot.originX, blue.y - rightSpot.originY);
+
+      const hysteresis = 30;
+      const preferBlueLeft =
+        leftSpot.targetId === 'blue'
+          ? costBlueLeft <= costRedLeft + hysteresis
+          : costBlueLeft + hysteresis < costRedLeft;
+
+      if (preferBlueLeft) {
+        leftSpot.targetId = 'blue';
+        rightSpot.targetId = 'red';
+        leftTargetX = blue.x;
+        leftTargetY = blue.y;
+        rightTargetX = red.x;
+        rightTargetY = red.y;
+      } else {
+        leftSpot.targetId = 'red';
+        rightSpot.targetId = 'blue';
+        leftTargetX = red.x;
+        leftTargetY = red.y;
+        rightTargetX = blue.x;
+        rightTargetY = blue.y;
+      }
+    } else if (blueAlive) {
+      leftSpot.targetId = 'blue';
+      rightSpot.targetId = 'blue';
+      leftTargetX = blue.x;
+      leftTargetY = blue.y;
+      rightTargetX = blue.x;
+      rightTargetY = blue.y;
+    } else if (redAlive) {
+      leftSpot.targetId = 'red';
+      rightSpot.targetId = 'red';
+      leftTargetX = red.x;
+      leftTargetY = red.y;
+      rightTargetX = red.x;
+      rightTargetY = red.y;
+    }
+
+    // Smooth exponential lerp so spotlights lag behind fast dashes and sweep to catch up
+    const follow = 1 - Math.exp(-4.6 * dt);
+    leftSpot.aimX += (leftTargetX - leftSpot.aimX) * follow;
+    leftSpot.aimY += (leftTargetY - leftSpot.aimY) * follow;
+    rightSpot.aimX += (rightTargetX - rightSpot.aimX) * follow;
+    rightSpot.aimY += (rightTargetY - rightSpot.aimY) * follow;
+  }
+
+  private getSpotlightFlicker(spot: SpotlightState, totalTime: number): number {
+    if (spot.flickerOffset > 0.5) {
+      return Math.sin(totalTime * 23 + spot.flickerOffset) > 0.95 &&
+        Math.cos(totalTime * 7) > 0.35
+        ? 0.58
+        : 1;
+    }
+    return 0.96 + 0.04 * Math.sin(totalTime * 11);
+  }
+
+  drawRimWallLight(
+    ctx: CanvasRenderingContext2D,
+    blue: FighterState,
+    red: FighterState,
+    totalTime: number,
+  ): void {
+    const segInfos = this.computeSegmentDanger(blue, red);
+    const hum = 0.9 + 0.1 * Math.sin(totalTime * 4.2);
 
     ctx.save();
-    // Beam 1: cool cyan-white from top-left
-    const grad1 = ctx.createLinearGradient(-340, -280, 180, 200);
-    grad1.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
-    grad1.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = grad1;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 1. Seamless electric cyan glow peaking at ARENA_RADIUS, fading smoothly both inward to center and outward into pit
+    const outerR = ARENA_RADIUS + 64;
+    const rimStop = ARENA_RADIUS / outerR;
+    const rimGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
+    rimGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    rimGrad.addColorStop(0.36, 'rgba(56, 189, 248, 0)');
+    rimGrad.addColorStop(0.58, `rgba(56, 189, 248, ${(0.045 * hum).toFixed(3)})`);
+    rimGrad.addColorStop(0.71, `rgba(56, 189, 248, ${(0.125 * hum).toFixed(3)})`);
+    rimGrad.addColorStop(rimStop, `rgba(125, 211, 252, ${(0.21 * hum).toFixed(3)})`);
+    rimGrad.addColorStop(rimStop + 0.06, `rgba(56, 189, 248, ${(0.095 * hum).toFixed(3)})`);
+    rimGrad.addColorStop(rimStop + 0.14, `rgba(56, 189, 248, ${(0.03 * hum).toFixed(3)})`);
+    rimGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = rimGrad;
     ctx.beginPath();
-    ctx.moveTo(-380, -320);
-    ctx.lineTo(120, 270);
-    ctx.lineTo(280, 110);
-    ctx.closePath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Beam 2: warm amber flickering industrial lamp from top-right
-    const grad2 = ctx.createLinearGradient(340, -280, -160, 210);
-    grad2.addColorStop(0, `rgba(245, 158, 11, ${(0.065 * flicker).toFixed(3)})`);
-    grad2.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    ctx.fillStyle = grad2;
-    ctx.beginPath();
-    ctx.moveTo(380, -320);
-    ctx.lineTo(-270, 120);
-    ctx.lineTo(-100, 270);
-    ctx.closePath();
-    ctx.fill();
+    // 3. Per-segment dynamic crackle flashes & red-orange danger light blooms
+    for (let i = 0; i < this.rimSegments.length; i++) {
+      const seg = this.rimSegments[i];
+      const info = segInfos[i];
+      const mx = Math.cos(seg.midAngle) * ARENA_RADIUS;
+      const my = Math.sin(seg.midAngle) * ARENA_RADIUS;
+
+      if (info.danger > 0) {
+        const pulse = 0.78 + 0.22 * Math.sin(totalTime * 18 + i * 0.7);
+        const r = 74 + info.danger * 60;
+        const aCore = 0.34 * info.danger * pulse;
+        const aMid = 0.16 * info.danger * pulse;
+        const grad = ctx.createRadialGradient(mx, my, 4, mx, my, r);
+        grad.addColorStop(0, `rgba(255, 160, 100, ${aCore.toFixed(3)})`);
+        grad.addColorStop(0.38, `rgba(239, 68, 68, ${aMid.toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mx, my, r, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (seg.tremorRemaining > 0) {
+        const progress = 1 - seg.tremorRemaining / Math.max(0.01, seg.tremorDuration);
+        const env = Math.sin(progress * Math.PI);
+        const r = 82;
+        const grad = ctx.createRadialGradient(mx, my, 4, mx, my, r);
+        grad.addColorStop(0, `rgba(224, 242, 254, ${(0.26 * env).toFixed(3)})`);
+        grad.addColorStop(0.42, `rgba(56, 189, 248, ${(0.14 * env).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(mx, my, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 4. High-voltage strobe flash when a fighter is being electrocuted on the wall
+    for (const f of [blue, red]) {
+      if (!f.ringOut) continue;
+      const dist = Math.hypot(f.x, f.y);
+      if (dist > ARENA_RADIUS + 38) continue;
+      const strobe = 0.55 + 0.45 * Math.sin(totalTime * 34);
+      const r = 135;
+      const grad = ctx.createRadialGradient(f.x, f.y, 6, f.x, f.y, r);
+      grad.addColorStop(0, `rgba(240, 249, 255, ${(0.42 * strobe).toFixed(3)})`);
+      grad.addColorStop(0.35, `rgba(56, 189, 248, ${(0.22 * strobe).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
+  }
+
+  drawSpotlightFloorPools(ctx: CanvasRenderingContext2D, totalTime: number): void {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, ARENA_RADIUS - 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (const spot of this.spotlights) {
+      const flicker = this.getSpotlightFlicker(spot, totalTime);
+      const dx = spot.aimX - spot.originX;
+      const dy = spot.aimY - spot.originY;
+      const angle = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.translate(spot.aimX, spot.aimY);
+      ctx.rotate(angle);
+      // Angled side-top spotlight projection: elongated oval shifted slightly along beam
+      ctx.translate(12, 0);
+      ctx.scale(1.42, 0.88);
+
+      const poolRadius = 78;
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, poolRadius);
+      grad.addColorStop(0, `rgba(${spot.colorRgb}, ${(0.24 * flicker).toFixed(3)})`);
+      grad.addColorStop(0.46, `rgba(${spot.colorRgb}, ${(0.24 * flicker).toFixed(3)})`);
+      grad.addColorStop(0.66, `rgba(${spot.colorRgb}, ${(0.14 * flicker).toFixed(3)})`);
+      grad.addColorStop(0.84, `rgba(${spot.colorRgb}, ${(0.04 * flicker).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${spot.colorRgb}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, poolRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawFloodlights(ctx: CanvasRenderingContext2D, totalTime: number): void {
+    for (const spot of this.spotlights) {
+      const flicker = this.getSpotlightFlicker(spot, totalTime);
+      const dx = spot.aimX - spot.originX;
+      const dy = spot.aimY - spot.originY;
+      const dist = Math.max(40, Math.hypot(dx, dy));
+      const angle = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.translate(spot.originX, spot.originY);
+      ctx.rotate(angle);
+
+      // Outer volumetric spotlight cone aligned with the elliptical floor pool
+      const coneLen = dist + 48;
+      const halfStart = 9;
+      const halfEnd = 64;
+      const outerGrad = ctx.createLinearGradient(0, 0, coneLen, 0);
+      outerGrad.addColorStop(0, `rgba(${spot.colorRgb}, ${(0.24 * flicker).toFixed(3)})`);
+      outerGrad.addColorStop(0.65, `rgba(${spot.colorRgb}, ${(0.095 * flicker).toFixed(3)})`);
+      outerGrad.addColorStop(0.9, `rgba(${spot.colorRgb}, ${(0.035 * flicker).toFixed(3)})`);
+      outerGrad.addColorStop(1, `rgba(${spot.colorRgb}, 0)`);
+
+      ctx.fillStyle = outerGrad;
+      ctx.beginPath();
+      ctx.moveTo(6, -halfStart);
+      ctx.lineTo(coneLen, -halfEnd);
+      ctx.lineTo(coneLen, halfEnd);
+      ctx.lineTo(6, halfStart);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tighter inner dusty beam core
+      const innerGrad = ctx.createLinearGradient(0, 0, dist + 25, 0);
+      innerGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.16 * flicker).toFixed(3)})`);
+      innerGrad.addColorStop(0.75, `rgba(${spot.colorRgb}, ${(0.045 * flicker).toFixed(3)})`);
+      innerGrad.addColorStop(1, `rgba(${spot.colorRgb}, 0)`);
+
+      ctx.fillStyle = innerGrad;
+      ctx.beginPath();
+      ctx.moveTo(6, -4.5);
+      ctx.lineTo(dist + 25, -34);
+      ctx.lineTo(dist + 25, 34);
+      ctx.lineTo(6, 4.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rotating industrial spotlight fixture housing
+      ctx.fillStyle = '#1E293B';
+      ctx.strokeStyle = '#05080F';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -10, 20, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Lamp bezel / visor hood
+      ctx.fillStyle = '#0F172A';
+      ctx.beginPath();
+      ctx.moveTo(4, -11);
+      ctx.lineTo(12, -13);
+      ctx.lineTo(12, 13);
+      ctx.lineTo(4, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing bulb lens
+      ctx.fillStyle = `rgba(${spot.colorRgb}, ${(0.95 * flicker).toFixed(3)})`;
+      ctx.shadowColor = `rgb(${spot.colorRgb})`;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(8, 0, 3.2, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
   }
 }

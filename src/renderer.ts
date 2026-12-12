@@ -287,7 +287,7 @@ export class Renderer {
     if (this.isMobile) {
       const isPortrait = height >= width;
       const sideReserve = isPortrait ? 82 : 90;
-      const topReserve = isPortrait ? 84 : 68;
+      const topReserve = (isPortrait ? 84 : 68) + Math.round(height * 0.05);
       const bottomReserve = isPortrait ? 198 + Math.round(height * 0.06) : 34;
       const availW = Math.max(200, width - sideReserve);
       const availH = Math.max(200, height - topReserve - bottomReserve);
@@ -1032,15 +1032,18 @@ export class Renderer {
     ctx.translate(centerX + shakeX, centerY + shakeY);
     ctx.scale(scale, scale);
 
-    // 2. Cached scrapyard background (debris, girders, gears, fence, generator)
+    // 2. Cached scrapyard background (debris, girders, gears, fence, generator) + live neon props
     this.scrapyard.drawBackground(ctx);
+    this.scrapyard.drawEnvironmentProps(ctx, this.totalTime);
     this.drawDustAndEmbers(ctx, width / scale, height / scale);
 
     const blue = this.interpolateFighter(prev.blue, curr.blue, alpha);
     const red = this.interpolateFighter(prev.red, curr.red, alpha);
 
-    // 3. Cached arena lift platform + live battle decals + neon rim & generator surge
+    // 3. Cached arena lift platform + live battle decals + electric wall & spotlight lighting + neon rim
     this.scrapyard.drawArenaAndDecals(ctx);
+    this.scrapyard.drawRimWallLight(ctx, blue, red, this.totalTime);
+    this.scrapyard.drawSpotlightFloorPools(ctx, this.totalTime);
     this.scrapyard.drawOverrideCableSurge(ctx, blue, overrideActive, this.totalTime);
     this.scrapyard.drawNeonRim(ctx, blue, red, this.totalTime);
 
@@ -1072,6 +1075,8 @@ export class Renderer {
     const bluePose = this.computeTargetPose(blue, blueCelebrating);
     const redPose = this.computeTargetPose(red, redCelebrating);
 
+    const spotlights = this.scrapyard.getSpotlights();
+
     const drawBlue = () => {
       if (this.visuals.blue.shattered) return;
       drawDetailedFighter(
@@ -1083,6 +1088,7 @@ export class Renderer {
         this.totalTime,
         blueCelebrating,
         blueElectro,
+        spotlights,
       );
       if (blueElectro) this.drawRimElectrocutionBolts(ctx, blue);
     };
@@ -1098,6 +1104,7 @@ export class Renderer {
         this.totalTime,
         redCelebrating,
         redElectro,
+        spotlights,
       );
       if (redElectro) this.drawRimElectrocutionBolts(ctx, red);
     };

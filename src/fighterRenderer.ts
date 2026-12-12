@@ -1,5 +1,13 @@
-import { drawLightningBolt } from './scrapyardScene';
-import { FIGHTER_RADIUS, FighterId, FighterState, PALETTE, clamp } from './types';
+import { SpotlightState, drawLightningBolt } from './scrapyardScene';
+import {
+  ARENA_RADIUS,
+  EDGE_DANGER_THRESHOLD,
+  FIGHTER_RADIUS,
+  FighterId,
+  FighterState,
+  PALETTE,
+  clamp,
+} from './types';
 
 export type ScrapPartKind =
   | 'chassis_left'
@@ -74,6 +82,7 @@ export function drawDetailedFighter(
   totalTime: number,
   celebrating = false,
   electrocuting = false,
+  spotlights: readonly SpotlightState[] = [],
 ): void {
   const isBlue = f.id === 'blue';
   const electroQuant = Math.floor(totalTime * 26);
@@ -126,15 +135,73 @@ export function drawDetailedFighter(
     ctx.scale(celebBodyScale, celebBodyScale);
   }
 
-  // 0. Soft world-space drop shadow (+4, +6)px
+  // 0. Dynamic directional shadows cast away from each tracking spotlight + contact shadow
   if (!f.ringOut) {
+    // Grounding contact shadow directly beneath the chassis
     ctx.save();
-    ctx.translate(4, 6);
-    ctx.rotate(f.lookAngle + pose.bodyTwist);
-    ctx.fillStyle = PALETTE.shadow;
-    roundRectPath(ctx, -11, -17, 22, 34, 8);
+    ctx.fillStyle = 'rgba(4, 6, 12, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, 1.5, 19, 15, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    if (spotlights.length > 0) {
+      for (const spot of spotlights) {
+        const dx = f.x - spot.originX;
+        const dy = f.y - spot.originY;
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        const shadowAngle = Math.atan2(dy, dx);
+
+        const beamDist = Math.hypot(f.x - spot.aimX, f.y - spot.aimY);
+        const strength = clamp(1 - beamDist / 180, 0.14, 1);
+        const shadowLen = clamp(14 + dist * 0.055, 16, 36);
+
+        ctx.save();
+        ctx.rotate(shadowAngle);
+
+        // Soft elongated cast shadow fading outward
+        const outerGrad = ctx.createLinearGradient(0, 0, shadowLen * 1.45, 0);
+        outerGrad.addColorStop(0, `rgba(3, 5, 10, ${(0.44 * strength).toFixed(3)})`);
+        outerGrad.addColorStop(0.6, `rgba(3, 5, 10, ${(0.24 * strength).toFixed(3)})`);
+        outerGrad.addColorStop(1, 'rgba(3, 5, 10, 0)');
+        ctx.fillStyle = outerGrad;
+        ctx.beginPath();
+        ctx.ellipse(
+          shadowLen * 0.62,
+          0,
+          shadowLen * 0.72 + 10,
+          15.5,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+
+        // Tighter umbra core near the bot's base
+        ctx.fillStyle = `rgba(3, 5, 10, ${(0.26 * strength).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(
+          shadowLen * 0.34,
+          0,
+          shadowLen * 0.4 + 8,
+          12,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+
+        ctx.restore();
+      }
+    } else {
+      ctx.save();
+      ctx.translate(4, 6);
+      ctx.rotate(f.lookAngle + pose.bodyTwist);
+      ctx.fillStyle = PALETTE.shadow;
+      roundRectPath(ctx, -11, -17, 22, 34, 8);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // Override subtle gold body halo
@@ -443,6 +510,36 @@ export function drawDetailedFighter(
   }
 
   ctx.restore();
+
+  // Subtle electric rim-wall reflection on the side of the bot facing the arena edge
+  if (!f.ringOut && !electrocuting) {
+    const distFromCenter = Math.hypot(f.x, f.y);
+    const rimGlowStart = ARENA_RADIUS * 0.45;
+    if (distFromCenter > rimGlowStart) {
+      const edgeT = clamp(
+        (distFromCenter - rimGlowStart) / (ARENA_RADIUS - rimGlowStart),
+        0,
+        1,
+      );
+      const inDanger = distFromCenter > EDGE_DANGER_THRESHOLD;
+      const wallAngle = Math.atan2(f.y, f.x);
+      const sheenColor = inDanger ? '251, 113, 133' : '125, 211, 252';
+      const sheenAlpha = (inDanger ? 0.42 : 0.28) * edgeT;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.rotate(wallAngle);
+      const sheenGrad = ctx.createRadialGradient(13, 0, 1, 10, 0, 22);
+      sheenGrad.addColorStop(0, `rgba(${sheenColor}, ${sheenAlpha.toFixed(3)})`);
+      sheenGrad.addColorStop(0.65, `rgba(${sheenColor}, ${(sheenAlpha * 0.35).toFixed(3)})`);
+      sheenGrad.addColorStop(1, `rgba(${sheenColor}, 0)`);
+      ctx.fillStyle = sheenGrad;
+      ctx.beginPath();
+      ctx.arc(10, 0, 22, -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 
   // Darken fighter as they drop into the abyss
   if (f.ringOut && v.ringOutFall > 0) {

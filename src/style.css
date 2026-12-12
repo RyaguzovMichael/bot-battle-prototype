@@ -932,8 +932,8 @@ body {
 .fullscreen-btn {
   display: none;
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  left: max(10px, env(safe-area-inset-left));
+  top: max(5vh, env(safe-area-inset-top));
+  left: max(5vw, env(safe-area-inset-left));
   z-index: 25;
 }
 
@@ -960,8 +960,8 @@ html.is-mobile .fullscreen-btn.visible {
 html.is-mobile .mobile-menu {
   display: block;
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
+  top: max(5vh, env(safe-area-inset-top));
+  right: max(5vw, env(safe-area-inset-right));
   z-index: 25;
   pointer-events: auto;
 }
@@ -1019,7 +1019,7 @@ html.is-mobile #arena-canvas {
 }
 
 html.is-mobile #hud {
-  padding: max(10px, env(safe-area-inset-top))
+  padding: max(5vh, env(safe-area-inset-top))
     max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom))
     max(12px, env(safe-area-inset-left));
@@ -1032,8 +1032,8 @@ html.is-mobile .top-bar {
 
 html.is-mobile .center-hud {
   grid-template-columns: minmax(32px, auto) 1fr minmax(32px, auto);
-  min-width: 214px;
-  max-width: calc(100vw - 108px);
+  min-width: 196px;
+  max-width: calc(90vw - 88px);
   gap: 8px;
   padding: 6px 10px;
 }
@@ -1328,8 +1328,8 @@ html.is-mobile .mab-name {
 }
 
 html.is-mobile .debug-panel {
-  top: calc(max(10px, env(safe-area-inset-top)) + 44px);
-  right: max(10px, env(safe-area-inset-right));
+  top: calc(max(5vh, env(safe-area-inset-top)) + 44px);
+  right: max(5vw, env(safe-area-inset-right));
   bottom: auto;
   width: 174px;
 }
