@@ -5,7 +5,10 @@ import {
   ENERGY_REGEN_PER_SEC,
   FighterState,
   MAX_ENERGY,
+  SIM_DT,
 } from './types';
+
+const ABILITY_BUFFER_TTL = 0.25;
 
 export interface ScreenToWorldFn {
   (screenX: number, screenY: number): { x: number; y: number };
@@ -15,6 +18,7 @@ export class InputController {
   private keys = new Set<string>();
   private mouseButtons = new Set<number>();
   private bufferedAbility: AbilityType | null = null;
+  private bufferTimer = 0;
 
   private mouseWorldX = 0;
   private mouseWorldY = 0;
@@ -61,6 +65,12 @@ export class InputController {
     this.releaseGraceTimer = 0;
     this.depletedLockout = false;
     this.bufferedAbility = null;
+    this.bufferTimer = 0;
+  }
+
+  private bufferAbility(ability: AbilityType): void {
+    this.bufferedAbility = ability;
+    this.bufferTimer = ABILITY_BUFFER_TTL;
   }
 
   private mapKeyToAbility(code: string): AbilityType | null {
@@ -96,7 +106,7 @@ export class InputController {
 
       const ab = this.mapKeyToAbility(e.code);
       if (ab && !e.repeat) {
-        this.bufferedAbility = ab;
+        this.bufferAbility(ab);
       }
     });
 
@@ -108,6 +118,7 @@ export class InputController {
       this.keys.clear();
       this.mouseButtons.clear();
       this.bufferedAbility = null;
+      this.bufferTimer = 0;
       this.resetMobileTouches();
     });
 
@@ -136,9 +147,9 @@ export class InputController {
 
       this.mouseButtons.add(e.button);
       if (e.button === 0) {
-        this.bufferedAbility = 'jab';
+        this.bufferAbility('jab');
       } else if (e.button === 2) {
-        this.bufferedAbility = 'push';
+        this.bufferAbility('push');
       }
     });
 
@@ -247,7 +258,7 @@ export class InputController {
         btn.setPointerCapture(e.pointerId);
         this.activeButtonPointers.set(e.pointerId, { ability, el: btn });
         btn.classList.add('pressed');
-        this.bufferedAbility = ability;
+        this.bufferAbility(ability);
       });
 
       btn.addEventListener('pointerup', (e) => {
@@ -338,7 +349,17 @@ export class InputController {
     if (spectatorMode || roundOver) {
       this.overrideActive = false;
       this.releaseGraceTimer = 0;
+      this.bufferedAbility = null;
+      this.bufferTimer = 0;
       return;
+    }
+
+    if (this.bufferedAbility !== null) {
+      this.bufferTimer -= dt;
+      if (this.bufferTimer <= 0) {
+        this.bufferedAbility = null;
+        this.bufferTimer = 0;
+      }
     }
 
     const hasMove = this.hasMoveInput();
@@ -367,6 +388,7 @@ export class InputController {
         this.releaseGraceTimer = 0;
         this.depletedLockout = true;
         this.bufferedAbility = null;
+        this.bufferTimer = 0;
       }
     } else if (energyRegen) {
       this.energy = Math.min(MAX_ENERGY, this.energy + ENERGY_REGEN_PER_SEC * dt);
@@ -379,12 +401,25 @@ export class InputController {
   ): ControlCommand | null {
     if (!this.overrideActive) {
       this.bufferedAbility = null;
+      this.bufferTimer = 0;
       return null;
     }
 
     const move = this.getMoveVector();
-    const ability = this.bufferedAbility ?? this.getHeldAbility();
-    this.bufferedAbility = null;
+    let ability: AbilityType | null = null;
+    if (this.bufferedAbility !== null) {
+      const canStart =
+        self.action === null &&
+        self.hitstun <= 0 &&
+        self.cooldowns[this.bufferedAbility] <= SIM_DT;
+      if (canStart) {
+        ability = this.bufferedAbility;
+        this.bufferedAbility = null;
+        this.bufferTimer = 0;
+      }
+    } else {
+      ability = this.getHeldAbility();
+    }
 
     // On mobile, aim is always automatic toward the enemy.
     // On desktop, mouse aim is used if mouse moved/clicked recently, else auto-aim.
