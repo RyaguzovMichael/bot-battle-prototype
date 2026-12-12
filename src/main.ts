@@ -13,6 +13,7 @@ import {
 } from './sim';
 import {
   ARENA_RADIUS,
+  BASE_GAME_SPEED,
   DebugSettings,
   EDGE_DANGER_THRESHOLD,
   SIM_DT,
@@ -36,7 +37,7 @@ let prevState = cloneSimState(currState);
 
 const debug: DebugSettings = {
   paused: false,
-  slowMo: false,
+  gameSpeed: 1.0,
   spectatorMode: false,
   fogOfWar: false,
   energyRegen: true,
@@ -61,7 +62,11 @@ const hud = new Hud(
       debug.paused = !debug.paused;
     },
     onToggleSlowMo: () => {
-      debug.slowMo = !debug.slowMo;
+      debug.gameSpeed = Math.abs(debug.gameSpeed - 0.25) < 0.01 ? 1.0 : 0.25;
+    },
+    onSetGameSpeed: (speed) => {
+      debug.paused = false;
+      debug.gameSpeed = Math.max(0.25, Math.min(3.0, Math.round(speed * 20) / 20));
     },
     onRestartRound: () => handleRestartRound(false),
     onToggleSpectator: () => {
@@ -258,7 +263,7 @@ function frame(now: number): void {
     if (renderer.hitstopTimer > 0) {
       renderer.hitstopTimer = Math.max(0, renderer.hitstopTimer - rawDt);
     } else {
-      const timeScale = debug.slowMo ? 0.25 : 1.0;
+      const timeScale = BASE_GAME_SPEED * debug.gameSpeed;
       const scaledDt = rawDt * timeScale;
 
       input.updateEnergy(
@@ -328,12 +333,7 @@ function frame(now: number): void {
     input.overrideActive && !debug.spectatorMode,
     debug.fogOfWar,
   );
-  hud.update(
-    currState,
-    input.energy,
-    input.overrideActive && !debug.spectatorMode,
-    debug,
-  );
+  hud.update(currState, input.energy, debug);
 
   requestAnimationFrame(frame);
 }

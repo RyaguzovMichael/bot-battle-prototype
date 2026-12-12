@@ -19,6 +19,7 @@ import {
   SimEvent,
   SimState,
   clamp,
+  computeActionPhase,
   lerpAngle,
 } from './types';
 
@@ -286,7 +287,7 @@ export class Renderer {
     if (this.isMobile) {
       const isPortrait = height >= width;
       const sideReserve = isPortrait ? 82 : 90;
-      const topReserve = isPortrait ? 78 : 62;
+      const topReserve = isPortrait ? 84 : 68;
       const bottomReserve = isPortrait ? 198 + Math.round(height * 0.06) : 34;
       const availW = Math.max(200, width - sideReserve);
       const availH = Math.max(200, height - topReserve - bottomReserve);
@@ -1135,6 +1136,13 @@ export class Renderer {
     b: FighterState,
     alpha: number,
   ): FighterState {
+    const actionElapsed =
+      a.action === b.action
+        ? a.actionElapsed + (b.actionElapsed - a.actionElapsed) * alpha
+        : a.action === null && b.action !== null
+          ? b.actionElapsed * alpha
+          : b.actionElapsed;
+
     return {
       ...b,
       x: a.x + (b.x - a.x) * alpha,
@@ -1142,10 +1150,10 @@ export class Renderer {
       lookAngle: lerpAngle(a.lookAngle, b.lookAngle, alpha),
       moveAngle: lerpAngle(a.moveAngle, b.moveAngle, alpha),
       stepPhase: a.stepPhase + (b.stepPhase - a.stepPhase) * alpha,
-      actionElapsed:
-        a.action === b.action
-          ? a.actionElapsed + (b.actionElapsed - a.actionElapsed) * alpha
-          : b.actionElapsed,
+      actionElapsed,
+      actionPhase: b.action
+        ? computeActionPhase(b.action, actionElapsed)
+        : 'none',
     };
   }
 

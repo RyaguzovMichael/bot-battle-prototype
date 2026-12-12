@@ -720,8 +720,6 @@ export function stepSim(
       finishRound(state, 'blue', 'timeout', events);
     } else if (state.red.hp > state.blue.hp) {
       finishRound(state, 'red', 'timeout', events);
-    } else if (Math.abs(blueDist - redDist) > 1) {
-      finishRound(state, blueDist < redDist ? 'blue' : 'red', 'timeout', events);
     } else {
       finishRound(state, 'draw', 'timeout', events);
     }

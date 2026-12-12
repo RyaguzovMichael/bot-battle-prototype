@@ -80,6 +80,7 @@ function createLightningSvg(orientation: 'horiz' | 'vert'): SVGSVGElement {
 export interface HudCallbacks {
   onTogglePause: () => void;
   onToggleSlowMo: () => void;
+  onSetGameSpeed: (speed: number) => void;
   onRestartRound: () => void;
   onToggleSpectator: () => void;
   onToggleFogOfWar: (enabled: boolean) => void;
@@ -89,14 +90,11 @@ export interface HudCallbacks {
 
 export class Hud {
   private hpBars: Record<FighterId, HpBarHandle>;
-  private blueHpText: HTMLElement;
-  private redHpText: HTMLElement;
   private energyFill: HTMLElement;
   private energyText: HTMLElement;
   private timerEl: HTMLElement;
   private scoreBlueEl: HTMLElement;
   private scoreRedEl: HTMLElement;
-  private statusBadge: HTMLElement;
   private centerHudEl: HTMLElement;
   private resultTitleEl: HTMLElement;
   private resultSubEl: HTMLElement;
@@ -105,11 +103,15 @@ export class Hud {
     AbilityType,
     Array<{ el: HTMLElement; cdFill: HTMLElement }>
   >;
+  private userSpeedBtns: HTMLButtonElement[];
 
   private debugPanel: HTMLElement | null;
   private btnPause: HTMLButtonElement | null = null;
   private btnSlowMo: HTMLButtonElement | null = null;
   private btnSpectator: HTMLButtonElement | null = null;
+  private rngSpeed: HTMLInputElement | null = null;
+  private speedValueEl: HTMLElement | null = null;
+  private speedPresetBtns: HTMLButtonElement[] = [];
   private chkFog: HTMLInputElement | null = null;
   private chkRegen: HTMLInputElement | null = null;
   private chkMute: HTMLInputElement | null = null;
@@ -121,14 +123,11 @@ export class Hud {
       blue: this.buildHpBar(this.q('#blue-hp-bar')),
       red: this.buildHpBar(this.q('#red-hp-bar')),
     };
-    this.blueHpText = this.q('#blue-hp-text');
-    this.redHpText = this.q('#red-hp-text');
     this.energyFill = this.q('#energy-fill');
     this.energyText = this.q('#energy-text');
     this.timerEl = this.q('#round-timer');
     this.scoreBlueEl = this.q('#score-blue');
     this.scoreRedEl = this.q('#score-red');
-    this.statusBadge = this.q('#status-badge');
     this.centerHudEl = this.q('.center-hud');
     this.resultTitleEl = this.q('#result-title');
     this.resultSubEl = this.q('#result-sub');
@@ -152,6 +151,21 @@ export class Hud {
       ],
     };
 
+    this.userSpeedBtns = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.speed-btn[data-user-speed]'),
+    );
+    for (const btn of this.userSpeedBtns) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const val = Number.parseFloat(btn.dataset.userSpeed ?? '1');
+        if (val === 0) {
+          callbacks.onTogglePause();
+        } else if (Number.isFinite(val)) {
+          callbacks.onSetGameSpeed(val);
+        }
+      });
+    }
+
     this.debugPanel = document.querySelector<HTMLElement>('.debug-panel');
     if (!isDebugMode) {
       this.debugPanel?.remove();
@@ -163,6 +177,11 @@ export class Hud {
     this.btnSlowMo = this.q('#btn-slowmo') as HTMLButtonElement;
     const btnRestart = this.q('#btn-restart') as HTMLButtonElement;
     this.btnSpectator = this.q('#btn-spectator') as HTMLButtonElement;
+    this.rngSpeed = this.q('#rng-speed') as HTMLInputElement;
+    this.speedValueEl = this.q('#speed-value');
+    this.speedPresetBtns = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.speed-presets button[data-speed]'),
+    );
     this.chkFog = this.q('#chk-fog') as HTMLInputElement;
     this.chkRegen = this.q('#chk-regen') as HTMLInputElement;
     this.chkMute = this.q('#chk-mute') as HTMLInputElement;
@@ -173,6 +192,20 @@ export class Hud {
     this.btnSlowMo.addEventListener('click', () => callbacks.onToggleSlowMo());
     btnRestart.addEventListener('click', () => callbacks.onRestartRound());
     this.btnSpectator.addEventListener('click', () => callbacks.onToggleSpectator());
+    this.rngSpeed.addEventListener('input', () => {
+      const val = Number.parseFloat(this.rngSpeed?.value ?? '1');
+      if (Number.isFinite(val)) {
+        callbacks.onSetGameSpeed(val);
+      }
+    });
+    for (const btn of this.speedPresetBtns) {
+      btn.addEventListener('click', () => {
+        const val = Number.parseFloat(btn.dataset.speed ?? '1');
+        if (Number.isFinite(val)) {
+          callbacks.onSetGameSpeed(val);
+        }
+      });
+    }
     this.chkFog.addEventListener('change', () =>
       callbacks.onToggleFogOfWar(this.chkFog?.checked ?? false),
     );
@@ -320,13 +353,9 @@ export class Hud {
     return el;
   }
 
-  update(sim: SimState, energy: number, overrideActive: boolean, debug: DebugSettings): void {
+  update(sim: SimState, energy: number, debug: DebugSettings): void {
     this.updateHpBar('blue', sim.blue.hp);
     this.updateHpBar('red', sim.red.hp);
-    const blueBlocksLeft = Math.ceil(sim.blue.hp / HP_PER_BLOCK);
-    const redBlocksLeft = Math.ceil(sim.red.hp / HP_PER_BLOCK);
-    this.blueHpText.textContent = `${blueBlocksLeft}/${HP_BLOCKS}`;
-    this.redHpText.textContent = `${redBlocksLeft}/${HP_BLOCKS}`;
 
     const energyPct = clamp((energy / MAX_ENERGY) * 100, 0, 100);
     const secLeft = (energy / MAX_ENERGY) * OVERRIDE_DURATION_SEC;
@@ -337,17 +366,6 @@ export class Hud {
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
     this.scoreBlueEl.textContent = String(sim.scores.blue);
     this.scoreRedEl.textContent = String(sim.scores.red);
-
-    if (debug.spectatorMode) {
-      this.statusBadge.textContent = 'BOT VS BOT';
-      this.statusBadge.className = 'status-badge spectator';
-    } else if (overrideActive) {
-      this.statusBadge.textContent = 'MANUAL OVERRIDE';
-      this.statusBadge.className = 'status-badge override';
-    } else {
-      this.statusBadge.textContent = 'AUTONOMOUS AI';
-      this.statusBadge.className = 'status-badge auto';
-    }
 
     // Ability cooldown overlays (desktop cards + mobile buttons)
     const abilities: AbilityType[] = ['jab', 'push', 'block', 'dash'];
@@ -387,20 +405,40 @@ export class Hud {
       delete this.centerHudEl.dataset.winner;
     }
 
+    for (const btn of this.userSpeedBtns) {
+      const preset = Number.parseFloat(btn.dataset.userSpeed ?? '1');
+      const isActive =
+        preset === 0
+          ? debug.paused
+          : !debug.paused && Math.abs(debug.gameSpeed - preset) < 0.01;
+      btn.classList.toggle('is-active', isActive);
+    }
+
     // Debug panel active state sync (dev-only)
     if (
       this.debugPanel &&
       this.btnPause &&
       this.btnSlowMo &&
       this.btnSpectator &&
+      this.rngSpeed &&
+      this.speedValueEl &&
       this.chkFog &&
       this.chkRegen &&
       this.chkMute
     ) {
       this.btnPause.classList.toggle('is-active', debug.paused);
       this.btnPause.textContent = debug.paused ? 'Продолжить (P)' : 'Пауза (P)';
-      this.btnSlowMo.classList.toggle('is-active', debug.slowMo);
+      this.btnSlowMo.classList.toggle('is-active', Math.abs(debug.gameSpeed - 0.25) < 0.01);
       this.btnSpectator.classList.toggle('is-active', debug.spectatorMode);
+      const speedStr = debug.gameSpeed.toFixed(2);
+      if (this.rngSpeed.value !== speedStr) {
+        this.rngSpeed.value = speedStr;
+      }
+      this.speedValueEl.textContent = `${speedStr}x`;
+      for (const btn of this.speedPresetBtns) {
+        const preset = Number.parseFloat(btn.dataset.speed ?? '1');
+        btn.classList.toggle('is-active', Math.abs(debug.gameSpeed - preset) < 0.01);
+      }
       this.chkFog.checked = debug.fogOfWar;
       this.chkRegen.checked = debug.energyRegen;
       this.chkMute.checked = debug.muted;

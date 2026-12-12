@@ -73,7 +73,6 @@
             <span class="dot blue"></span>
             <span class="fighter-name-full">UNIT-01 // УТИЛИЗАТОР</span>
             <span class="fighter-name-short">U-01</span>
-            <span id="blue-hp-text" class="hp-value">10/10</span>
           </div>
           <div class="fighter-bars">
             <div id="blue-hp-bar" class="hp-blocks blue-blocks" aria-label="Блоки HP синего дрона"></div>
@@ -81,22 +80,69 @@
         </div>
 
         <div class="center-hud">
-          <div class="score-row">
-            <span id="score-blue" class="score blue">0</span>
-            <span class="score-sep">:</span>
-            <span id="score-red" class="score red">0</span>
+          <div id="score-blue" class="score blue">0</div>
+          <div class="center-mid">
+            <div class="speed-switcher" role="group" aria-label="Скорость игры">
+              <button
+                type="button"
+                class="speed-btn speed-pause"
+                data-user-speed="0"
+                title="Пауза"
+                aria-label="Пауза"
+              >
+                <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
+                  <rect x="4" y="2" width="4" height="12" rx="1" />
+                  <rect x="12" y="2" width="4" height="12" rx="1" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="speed-btn is-active"
+                data-user-speed="1"
+                title="Обычная скорость (1x)"
+                aria-label="Обычная скорость"
+              >
+                <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
+                  <polygon points="5,2 16,8 5,14" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="speed-btn"
+                data-user-speed="2"
+                title="Скорость x2"
+                aria-label="Скорость x2"
+              >
+                <svg viewBox="0 0 22 16" width="16" height="12" fill="currentColor" aria-hidden="true">
+                  <polygon points="2,2.5 11,8 2,13.5" />
+                  <polygon points="11,2.5 20,8 11,13.5" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="speed-btn"
+                data-user-speed="3"
+                title="Скорость x3"
+                aria-label="Скорость x3"
+              >
+                <svg viewBox="0 0 28 16" width="20" height="12" fill="currentColor" aria-hidden="true">
+                  <polygon points="1,3 9.5,8 1,13" />
+                  <polygon points="9.5,3 18,8 9.5,13" />
+                  <polygon points="18,3 26.5,8 18,13" />
+                </svg>
+              </button>
+            </div>
+            <div id="round-timer" class="timer">30.0</div>
+            <div id="round-result" class="round-result">
+              <div id="result-title" class="result-title">RING OUT!</div>
+              <div id="result-sub" class="result-sub">УТИЛИЗАТОР ПОБЕДИЛ</div>
+            </div>
           </div>
-          <div id="round-timer" class="timer">30.0</div>
-          <div id="round-result" class="round-result">
-            <div id="result-title" class="result-title">RING OUT!</div>
-            <div id="result-sub" class="result-sub">УТИЛИЗАТОР ПОБЕДИЛ</div>
-          </div>
-          <div id="status-badge" class="status-badge auto">AUTONOMOUS AI</div>
+          <div id="score-red" class="score red">0</div>
         </div>
 
         <div class="fighter-hud right">
           <div class="fighter-label right-align">
-            <span id="red-hp-text" class="hp-value">10/10</span>
             <span class="fighter-name-full">UNIT-02 // СВАРЩИК</span>
             <span class="fighter-name-short">U-02</span>
             <span class="dot red"></span>
@@ -119,6 +165,26 @@
             <button id="btn-slowmo" type="button">Слоу-мо 0.25x</button>
             <button id="btn-restart" type="button">Рестарт</button>
             <button id="btn-spectator" type="button">Бот vs Бот</button>
+          </div>
+          <div class="debug-speed">
+            <div class="debug-speed-head">
+              <span>Скорость игры</span>
+              <span id="speed-value" class="debug-speed-val">1.00x</span>
+            </div>
+            <input
+              id="rng-speed"
+              type="range"
+              min="0.25"
+              max="3"
+              step="0.05"
+              value="1.0"
+            />
+            <div class="speed-presets">
+              <button type="button" data-speed="0.5">0.5x</button>
+              <button type="button" data-speed="1">1x</button>
+              <button type="button" data-speed="2">2x</button>
+              <button type="button" data-speed="3">3x</button>
+            </div>
           </div>
           <label class="debug-check">
             <input id="chk-fog" type="checkbox" />

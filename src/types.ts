@@ -5,9 +5,10 @@ export const FIGHTER_RADIUS = 24;
 export const SIM_DT = 0.05; // 20 Hz fixed simulation tick
 export const ROUND_DURATION = 30.0;
 export const ROUND_END_DELAY = 2.8;
-export const HP_BLOCKS = 10;
+export const HP_BLOCKS = 5;
 export const HP_PER_BLOCK = 2;
 export const MAX_HP = HP_BLOCKS * HP_PER_BLOCK;
+export const BASE_GAME_SPEED = 0.75;
 
 export const MAX_ENERGY = 100;
 export const OVERRIDE_DURATION_SEC = 4.5;
@@ -53,21 +54,21 @@ export interface AbilitySpec {
 
 export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
   jab: {
-    windup: 0.12,
+    windup: 0.32,
     active: 0.06,
     recovery: 0.20,
-    cooldown: 0.48,
+    cooldown: 0.68,
     damage: 1,
     knockback: 270,
     reach: 64,
     coneCos: Math.cos((55 * Math.PI) / 180),
   },
   push: {
-    windup: 0.22,
+    windup: 0.42,
     active: 0.08,
     recovery: 0.32,
     cooldown: 1.25,
-    damage: 1,
+    damage: 0,
     knockback: 580,
     reach: 68,
     coneCos: Math.cos((68 * Math.PI) / 180),
@@ -197,7 +198,7 @@ export interface SimState {
 
 export interface DebugSettings {
   paused: boolean;
-  slowMo: boolean;
+  gameSpeed: number;
   spectatorMode: boolean;
   fogOfWar: boolean;
   energyRegen: boolean;
