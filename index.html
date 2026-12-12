@@ -7,11 +7,32 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>ПОЛИГОН — Cyber-Sumo Autobattler</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <meta name="theme-color" content="#0b0e14" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="ПОЛИГОН" />
   </head>
   <body>
     <canvas id="arena-canvas"></canvas>
 
     <div id="hud">
+      <button
+        id="btn-fullscreen"
+        class="fullscreen-btn"
+        type="button"
+        title="На весь экран"
+        aria-label="На весь экран"
+      >
+        ⛶
+      </button>
+
       <!-- Top Bar -->
       <header class="top-bar">
         <div class="fighter-hud left">

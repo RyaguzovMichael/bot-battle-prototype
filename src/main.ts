@@ -80,15 +80,71 @@ const hud = new Hud(
   IS_DEBUG_MODE,
 );
 
+const fullscreenBtn = document.querySelector<HTMLButtonElement>('#btn-fullscreen');
+
+function isFullscreenSupported(): boolean {
+  return Boolean(
+    document.fullscreenEnabled &&
+      typeof document.documentElement.requestFullscreen === 'function',
+  );
+}
+
+function isStandaloneDisplay(): boolean {
+  const nav = navigator as Navigator & { standalone?: boolean };
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    nav.standalone === true
+  );
+}
+
+function updateFullscreenButton(isMobile: boolean): void {
+  if (!fullscreenBtn) return;
+  const show =
+    isMobile &&
+    !isStandaloneDisplay() &&
+    isFullscreenSupported() &&
+    !document.fullscreenElement;
+  fullscreenBtn.classList.toggle('visible', show);
+}
+
+function tryEnterFullscreen(): void {
+  if (!detectMobileDevice() || isStandaloneDisplay() || !isFullscreenSupported()) {
+    return;
+  }
+  if (document.fullscreenElement) return;
+  document.documentElement
+    .requestFullscreen({ navigationUI: 'hide' })
+    .catch(() => {});
+}
+
 function syncDeviceMode(): void {
   const isMobile = detectMobileDevice();
   document.documentElement.classList.toggle('is-mobile', isMobile);
   input.setMobileMode(isMobile);
   renderer.setMobileMode(isMobile);
   hud.setMobileMode(isMobile);
+  updateFullscreenButton(isMobile);
 }
 
 syncDeviceMode();
+
+fullscreenBtn?.addEventListener('click', () => {
+  tryEnterFullscreen();
+});
+
+window.addEventListener(
+  'pointerdown',
+  () => {
+    tryEnterFullscreen();
+  },
+  { once: true, capture: true },
+);
+
+document.addEventListener('fullscreenchange', () => {
+  updateFullscreenButton(detectMobileDevice());
+  renderer.resize();
+});
 
 window.addEventListener('resize', () => {
   syncDeviceMode();

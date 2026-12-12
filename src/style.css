@@ -23,7 +23,8 @@
 html,
 body {
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
@@ -33,6 +34,7 @@ body {
   display: block;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   cursor: crosshair;
 }
 
@@ -501,6 +503,31 @@ body {
 /* Mobile Controls (hidden on desktop) */
 .mobile-controls {
   display: none;
+}
+
+.fullscreen-btn {
+  display: none;
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+  z-index: 20;
+  touch-action: manipulation;
+}
+
+html.is-mobile .fullscreen-btn.visible {
+  display: flex;
 }
 
 /* Mobile Layout Overrides */
