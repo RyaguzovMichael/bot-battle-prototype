@@ -1,12 +1,126 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Battler Proto</title>
+    <title>ПОЛИГОН — Cyber-Sumo Autobattler</title>
   </head>
   <body>
-    <div id="app"></div>
+    <canvas id="arena-canvas"></canvas>
+
+    <div id="hud">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="fighter-hud left">
+          <div class="fighter-label">
+            <span class="dot blue"></span>
+            <span>UNIT-01 // УТИЛИЗАТОР</span>
+            <span id="blue-hp-text" class="hp-value">100 HP</span>
+          </div>
+          <div class="bar-track hp-track">
+            <div id="blue-hp-fill" class="bar-fill blue-fill"></div>
+          </div>
+
+          <div class="energy-row">
+            <span class="energy-label">OVERRIDE</span>
+            <div class="bar-track energy-track">
+              <div id="energy-fill" class="bar-fill energy-fill"></div>
+              <div class="energy-ticks">
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <span id="energy-text" class="energy-value">4.5s</span>
+          </div>
+        </div>
+
+        <div class="center-hud">
+          <div class="score-row">
+            <span id="score-blue" class="score blue">0</span>
+            <span class="score-sep">:</span>
+            <span id="score-red" class="score red">0</span>
+          </div>
+          <div id="round-timer" class="timer">30.0</div>
+          <div id="round-result" class="round-result">
+            <div id="result-title" class="result-title">RING OUT!</div>
+            <div id="result-sub" class="result-sub">УТИЛИЗАТОР ПОБЕДИЛ</div>
+          </div>
+          <div id="status-badge" class="status-badge auto">AUTONOMOUS AI</div>
+        </div>
+
+        <div class="fighter-hud right">
+          <div class="fighter-label right-align">
+            <span id="red-hp-text" class="hp-value">100 HP</span>
+            <span>UNIT-02 // СВАРЩИК</span>
+            <span class="dot red"></span>
+          </div>
+          <div class="bar-track hp-track">
+            <div id="red-hp-fill" class="bar-fill red-fill"></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Debug Panel (Bottom-Right) -->
+      <aside class="debug-panel">
+        <div class="debug-header">
+          <span>DEBUG // ПОЛИГОН</span>
+          <button id="debug-toggle" type="button" title="Свернуть/развернуть">−</button>
+        </div>
+        <div id="debug-body" class="debug-body">
+          <div class="debug-buttons">
+            <button id="btn-pause" type="button">Пауза (P)</button>
+            <button id="btn-slowmo" type="button">Слоу-мо 0.25x</button>
+            <button id="btn-restart" type="button">Рестарт</button>
+            <button id="btn-spectator" type="button">Бот vs Бот</button>
+          </div>
+          <label class="debug-check">
+            <input id="chk-fog" type="checkbox" />
+            <span>Туман войны (150°)</span>
+          </label>
+          <label class="debug-check">
+            <input id="chk-regen" type="checkbox" checked />
+            <span>Реген энергии (+4%/с)</span>
+          </label>
+          <label class="debug-check">
+            <input id="chk-mute" type="checkbox" />
+            <span>Без звука</span>
+          </label>
+        </div>
+      </aside>
+
+      <!-- Bottom Ability Bar -->
+      <footer class="bottom-dock">
+        <div class="abilities">
+          <div id="ab-jab" class="ability-card ready">
+            <div class="ab-cd"></div>
+            <div class="ab-key">ЛКМ / Q</div>
+            <div class="ab-name">Джеб</div>
+          </div>
+          <div id="ab-push" class="ability-card ready">
+            <div class="ab-cd"></div>
+            <div class="ab-key">ПКМ / E</div>
+            <div class="ab-name">Толчок</div>
+          </div>
+          <div id="ab-block" class="ability-card ready">
+            <div class="ab-cd"></div>
+            <div class="ab-key">Space / F</div>
+            <div class="ab-name">Щит</div>
+          </div>
+          <div id="ab-dash" class="ability-card ready">
+            <div class="ab-cd"></div>
+            <div class="ab-key">Shift / R</div>
+            <div class="ab-name">Рывок</div>
+          </div>
+        </div>
+        <div class="controls-hint">
+          <span>[WASD / Стрелки] Движение</span>
+          <span>•</span>
+          <span>[Мышь / Авто] Прицел</span>
+          <span>•</span>
+          <span>Любое нажатие перехватывает управление</span>
+        </div>
+      </footer>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
