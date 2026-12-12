@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {
   ABILITY_SPECS,
   AbilityType,
@@ -360,7 +361,7 @@ export class Hud {
     const energyPct = clamp((energy / MAX_ENERGY) * 100, 0, 100);
     const secLeft = (energy / MAX_ENERGY) * OVERRIDE_DURATION_SEC;
     this.energyFill.style.setProperty('--fill', `${energyPct.toFixed(1)}%`);
-    this.energyText.textContent = `${secLeft.toFixed(1)}s`;
+    this.energyText.textContent = `${secLeft.toFixed(1)}${t('energy.unit')}`;
 
     this.timerEl.textContent = sim.timeLeft.toFixed(1);
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
@@ -385,19 +386,19 @@ export class Hud {
       this.centerHudEl.classList.add('round-over');
       this.resultTitleEl.textContent =
         sim.lastEndReason === 'ring_out'
-          ? 'RING OUT!'
+          ? t('result.ringOut')
           : sim.lastEndReason === 'ko'
-            ? 'KNOCKOUT!'
-            : 'TIME OVER!';
+            ? t('result.ko')
+            : t('result.timeout');
 
       if (sim.lastWinner === 'blue') {
-        this.resultSubEl.textContent = 'УТИЛИЗАТОР ПОБЕДИЛ';
+        this.resultSubEl.textContent = t('result.blueWins');
         this.centerHudEl.dataset.winner = 'blue';
       } else if (sim.lastWinner === 'red') {
-        this.resultSubEl.textContent = 'СВАРЩИК ПОБЕДИЛ';
+        this.resultSubEl.textContent = t('result.redWins');
         this.centerHudEl.dataset.winner = 'red';
       } else {
-        this.resultSubEl.textContent = 'НИЧЬЯ';
+        this.resultSubEl.textContent = t('result.draw');
         this.centerHudEl.dataset.winner = 'draw';
       }
     } else {
@@ -427,7 +428,7 @@ export class Hud {
       this.chkMute
     ) {
       this.btnPause.classList.toggle('is-active', debug.paused);
-      this.btnPause.textContent = debug.paused ? 'Продолжить (P)' : 'Пауза (P)';
+      this.btnPause.textContent = debug.paused ? t('debug.resume') : t('debug.pause');
       this.btnSlowMo.classList.toggle('is-active', Math.abs(debug.gameSpeed - 0.25) < 0.01);
       this.btnSpectator.classList.toggle('is-active', debug.spectatorMode);
       const speedStr = debug.gameSpeed.toFixed(2);

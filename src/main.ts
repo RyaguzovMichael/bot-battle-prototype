@@ -3,6 +3,7 @@ import { SoundEngine } from './audio';
 import { BotAI } from './botAi';
 import { detectMobileDevice } from './device';
 import { Hud } from './hud';
+import { initI18n, onLocaleChange, t } from './i18n';
 import { InputController } from './input';
 import { Renderer } from './renderer';
 import {
@@ -116,7 +117,7 @@ function updateFullscreenButton(isMobile: boolean): void {
     (inFullscreen || !isStandaloneDisplay());
   fullscreenBtn.classList.toggle('visible', show);
   fullscreenBtn.classList.toggle('is-fullscreen', inFullscreen);
-  const label = inFullscreen ? 'Выйти из полного экрана' : 'На весь экран';
+  const label = inFullscreen ? t('fullscreen.exit') : t('fullscreen.enter');
   fullscreenBtn.title = label;
   fullscreenBtn.setAttribute('aria-label', label);
 }
@@ -160,7 +161,12 @@ function syncDeviceMode(): void {
   }
 }
 
+initI18n();
 syncDeviceMode();
+
+onLocaleChange(() => {
+  updateFullscreenButton(detectMobileDevice());
+});
 
 fullscreenBtn?.addEventListener('click', (e) => {
   e.stopPropagation();

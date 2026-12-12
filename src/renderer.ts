@@ -6,6 +6,7 @@ import {
   drawDetailedFighter,
   drawScrapPart,
 } from './fighterRenderer';
+import { getOverridePhrases } from './i18n';
 import { ScrapyardScene, drawLightningBolt } from './scrapyardScene';
 import {
   ABILITY_SPECS,
@@ -120,13 +121,6 @@ export interface ViewportTransform {
   centerY: number;
   scale: number;
 }
-
-const OVERRIDE_PHRASES: Record<'hit' | 'push' | 'block' | 'ring_out', string[]> = {
-  hit: ['+ ТАЙМИНГ УСВОЕН', '+ ПАТТЕРН ЗАПИСАН'],
-  push: ['+ ИМПУЛЬС ЗАКРЕПЛЁН', '+ ВЕКТОР УСВОЕН'],
-  block: ['+ БЛОК ОТКАЛИБРОВАН'],
-  ring_out: ['+ ПАТТЕРН ЗАПИСАН', '+ ДОМИНИРОВАНИЕ'],
-};
 
 function easeOutCubic(t: number): number {
   const inv = 1 - clamp(t, 0, 1);
@@ -619,7 +613,7 @@ export class Renderer {
           break;
         }
         case 'override_feedback': {
-          const list = OVERRIDE_PHRASES[ev.kind];
+          const list = getOverridePhrases(ev.kind);
           const text = list[this.phraseIndex % list.length];
           this.phraseIndex += 1;
           this.floatingTexts.push({

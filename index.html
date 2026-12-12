@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>ПОЛИГОН — Cyber-Sumo Autobattler</title>
+    <title>POLYGON — Cyber-Sumo Autobattler</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon.svg" />
@@ -17,7 +17,7 @@
       name="apple-mobile-web-app-status-bar-style"
       content="black-translucent"
     />
-    <meta name="apple-mobile-web-app-title" content="ПОЛИГОН" />
+    <meta name="apple-mobile-web-app-title" content="POLYGON" />
   </head>
   <body>
     <canvas id="arena-canvas"></canvas>
@@ -29,6 +29,8 @@
         type="button"
         title="На весь экран"
         aria-label="На весь экран"
+        data-i18n-title="fullscreen.enter"
+        data-i18n-aria-label="fullscreen.enter"
       >
         <svg class="icon-expand" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 3H5a2 2 0 0 0-2 2v3" />
@@ -52,6 +54,8 @@
           title="Меню"
           aria-label="Меню"
           aria-expanded="false"
+          data-i18n-title="menu.label"
+          data-i18n-aria-label="menu.label"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7" />
@@ -60,10 +64,32 @@
           </svg>
         </button>
         <div id="mobile-menu-popover" class="mobile-menu-popover" hidden>
-          <button id="btn-reset-match" class="mobile-menu-item" type="button">
+          <div class="mobile-menu-lang">
+            <span class="mobile-menu-label" data-i18n="menu.language">Язык</span>
+            <div class="lang-switcher" role="group" aria-label="Выбор языка" data-i18n-aria-label="lang.switchAria">
+              <button type="button" class="lang-btn" data-set-locale="ru">RU</button>
+              <button type="button" class="lang-btn" data-set-locale="en">EN</button>
+            </div>
+          </div>
+          <button
+            id="btn-reset-match"
+            class="mobile-menu-item"
+            type="button"
+            data-i18n="menu.resetMatch"
+          >
             Рестарт боя (0 : 0)
           </button>
         </div>
+      </div>
+
+      <div
+        class="lang-switcher desktop-lang"
+        role="group"
+        aria-label="Выбор языка"
+        data-i18n-aria-label="lang.switchAria"
+      >
+        <button type="button" class="lang-btn" data-set-locale="ru">RU</button>
+        <button type="button" class="lang-btn" data-set-locale="en">EN</button>
       </div>
 
       <!-- Top Bar -->
@@ -71,24 +97,36 @@
         <div class="fighter-hud left">
           <div class="fighter-label">
             <span class="dot blue"></span>
-            <span class="fighter-name-full">UNIT-01 // УТИЛИЗАТОР</span>
-            <span class="fighter-name-short">U-01</span>
+            <span class="fighter-name-full" data-i18n="fighter.blue.full">UNIT-01 // УТИЛИЗАТОР</span>
+            <span class="fighter-name-short" data-i18n="fighter.blue.short">U-01</span>
           </div>
           <div class="fighter-bars">
-            <div id="blue-hp-bar" class="hp-blocks blue-blocks" aria-label="Блоки HP синего дрона"></div>
+            <div
+              id="blue-hp-bar"
+              class="hp-blocks blue-blocks"
+              aria-label="Блоки HP синего дрона"
+              data-i18n-aria-label="hp.blueAria"
+            ></div>
           </div>
         </div>
 
         <div class="center-hud">
           <div id="score-blue" class="score blue">0</div>
           <div class="center-mid">
-            <div class="speed-switcher" role="group" aria-label="Скорость игры">
+            <div
+              class="speed-switcher"
+              role="group"
+              aria-label="Скорость игры"
+              data-i18n-aria-label="speed.groupAria"
+            >
               <button
                 type="button"
                 class="speed-btn speed-pause"
                 data-user-speed="0"
                 title="Пауза"
                 aria-label="Пауза"
+                data-i18n-title="speed.pause"
+                data-i18n-aria-label="speed.pause"
               >
                 <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
                   <rect x="4" y="2" width="4" height="12" rx="1" />
@@ -101,6 +139,8 @@
                 data-user-speed="1"
                 title="Обычная скорость (1x)"
                 aria-label="Обычная скорость"
+                data-i18n-title="speed.normal"
+                data-i18n-aria-label="speed.normalAria"
               >
                 <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
                   <polygon points="5,2 16,8 5,14" />
@@ -112,6 +152,8 @@
                 data-user-speed="2"
                 title="Скорость x2"
                 aria-label="Скорость x2"
+                data-i18n-title="speed.x2"
+                data-i18n-aria-label="speed.x2"
               >
                 <svg viewBox="0 0 22 16" width="16" height="12" fill="currentColor" aria-hidden="true">
                   <polygon points="2,2.5 11,8 2,13.5" />
@@ -124,6 +166,8 @@
                 data-user-speed="3"
                 title="Скорость x3"
                 aria-label="Скорость x3"
+                data-i18n-title="speed.x3"
+                data-i18n-aria-label="speed.x3"
               >
                 <svg viewBox="0 0 28 16" width="20" height="12" fill="currentColor" aria-hidden="true">
                   <polygon points="1,3 9.5,8 1,13" />
@@ -143,12 +187,17 @@
 
         <div class="fighter-hud right">
           <div class="fighter-label right-align">
-            <span class="fighter-name-full">UNIT-02 // СВАРЩИК</span>
-            <span class="fighter-name-short">U-02</span>
+            <span class="fighter-name-full" data-i18n="fighter.red.full">UNIT-02 // СВАРЩИК</span>
+            <span class="fighter-name-short" data-i18n="fighter.red.short">U-02</span>
             <span class="dot red"></span>
           </div>
           <div class="fighter-bars">
-            <div id="red-hp-bar" class="hp-blocks red-blocks" aria-label="Блоки HP красного дрона"></div>
+            <div
+              id="red-hp-bar"
+              class="hp-blocks red-blocks"
+              aria-label="Блоки HP красного дрона"
+              data-i18n-aria-label="hp.redAria"
+            ></div>
           </div>
         </div>
       </header>
@@ -156,19 +205,24 @@
       <!-- Debug Panel (Bottom-Right) -->
       <aside class="debug-panel">
         <div class="debug-header">
-          <span>DEBUG // ПОЛИГОН</span>
-          <button id="debug-toggle" type="button" title="Свернуть/развернуть">−</button>
+          <span data-i18n="debug.title">DEBUG // ПОЛИГОН</span>
+          <button
+            id="debug-toggle"
+            type="button"
+            title="Свернуть/развернуть"
+            data-i18n-title="debug.toggleTitle"
+          >−</button>
         </div>
         <div id="debug-body" class="debug-body">
           <div class="debug-buttons">
-            <button id="btn-pause" type="button">Пауза (P)</button>
-            <button id="btn-slowmo" type="button">Слоу-мо 0.25x</button>
-            <button id="btn-restart" type="button">Рестарт</button>
-            <button id="btn-spectator" type="button">Бот vs Бот</button>
+            <button id="btn-pause" type="button" data-i18n="debug.pause">Пауза (P)</button>
+            <button id="btn-slowmo" type="button" data-i18n="debug.slowmo">Слоу-мо 0.25x</button>
+            <button id="btn-restart" type="button" data-i18n="debug.restart">Рестарт</button>
+            <button id="btn-spectator" type="button" data-i18n="debug.spectator">Бот vs Бот</button>
           </div>
           <div class="debug-speed">
             <div class="debug-speed-head">
-              <span>Скорость игры</span>
+              <span data-i18n="debug.speed">Скорость игры</span>
               <span id="speed-value" class="debug-speed-val">1.00x</span>
             </div>
             <input
@@ -188,15 +242,15 @@
           </div>
           <label class="debug-check">
             <input id="chk-fog" type="checkbox" />
-            <span>Туман войны (150°)</span>
+            <span data-i18n="debug.fog">Туман войны (150°)</span>
           </label>
           <label class="debug-check">
             <input id="chk-regen" type="checkbox" checked />
-            <span>Реген энергии (+4%/с)</span>
+            <span data-i18n="debug.regen">Реген энергии (+4%/с)</span>
           </label>
           <label class="debug-check">
             <input id="chk-mute" type="checkbox" />
-            <span>Без звука</span>
+            <span data-i18n="debug.mute">Без звука</span>
           </label>
         </div>
       </aside>
@@ -204,7 +258,7 @@
       <!-- Bottom Ability Bar -->
       <footer class="bottom-dock">
         <div class="energy-row">
-          <span class="energy-label">OVERRIDE</span>
+          <span class="energy-label" data-i18n="energy.label">ПЕРЕХВАТ</span>
           <div class="bar-track energy-track">
             <div id="energy-fill" class="bar-fill energy-fill"></div>
             <div class="energy-ticks">
@@ -217,34 +271,38 @@
         <div class="abilities">
           <div id="ab-jab" class="ability-card ready">
             <div class="ab-cd"></div>
-            <div class="ab-key">ЛКМ / Q</div>
-            <div class="ab-name">Джеб</div>
+            <div class="ab-key" data-i18n="ability.jab.key">ЛКМ / Q</div>
+            <div class="ab-name" data-i18n="ability.jab.name">Джеб</div>
           </div>
           <div id="ab-push" class="ability-card ready">
             <div class="ab-cd"></div>
-            <div class="ab-key">ПКМ / E</div>
-            <div class="ab-name">Толчок</div>
+            <div class="ab-key" data-i18n="ability.push.key">ПКМ / E</div>
+            <div class="ab-name" data-i18n="ability.push.name">Толчок</div>
           </div>
           <div id="ab-block" class="ability-card ready">
             <div class="ab-cd"></div>
-            <div class="ab-key">Space / F</div>
-            <div class="ab-name">Щит</div>
+            <div class="ab-key" data-i18n="ability.block.key">Space / F</div>
+            <div class="ab-name" data-i18n="ability.block.name">Щит</div>
           </div>
           <div id="ab-dash" class="ability-card ready">
             <div class="ab-cd"></div>
-            <div class="ab-key">Shift / R</div>
-            <div class="ab-name">Рывок</div>
+            <div class="ab-key" data-i18n="ability.dash.key">Shift / R</div>
+            <div class="ab-name" data-i18n="ability.dash.name">Рывок</div>
           </div>
         </div>
         <div class="controls-hint">
-          <span>[WASD / Стрелки] Движение</span>
+          <span data-i18n="hint.move">[WASD / Стрелки] Движение</span>
           <span>•</span>
-          <span>[Мышь / Авто] Прицел</span>
+          <span data-i18n="hint.aim">[Мышь / Авто] Прицел</span>
           <span>•</span>
-          <span>Любое нажатие перехватывает управление</span>
+          <span data-i18n="hint.override">Любое нажатие перехватывает управление</span>
         </div>
 
-        <div class="mobile-controls" aria-label="Мобильное управление">
+        <div
+          class="mobile-controls"
+          aria-label="Мобильное управление"
+          data-i18n-aria-label="mobile.controlsAria"
+        >
           <div id="mobile-joystick" class="joystick-zone">
             <div class="joystick-base">
               <div id="mobile-joystick-knob" class="joystick-knob"></div>
@@ -259,8 +317,8 @@
               type="button"
             >
               <div class="ab-cd"></div>
-              <span class="mab-tag">ATK</span>
-              <span class="mab-name">Джеб</span>
+              <span class="mab-tag" data-i18n="mobile.tag.jab">ATK</span>
+              <span class="mab-name" data-i18n="ability.jab.name">Джеб</span>
             </button>
             <button
               id="mab-push"
@@ -269,8 +327,8 @@
               type="button"
             >
               <div class="ab-cd"></div>
-              <span class="mab-tag">SUMO</span>
-              <span class="mab-name">Толчок</span>
+              <span class="mab-tag" data-i18n="mobile.tag.push">SUMO</span>
+              <span class="mab-name" data-i18n="ability.push.name">Толчок</span>
             </button>
             <button
               id="mab-block"
@@ -279,8 +337,8 @@
               type="button"
             >
               <div class="ab-cd"></div>
-              <span class="mab-tag">DEF</span>
-              <span class="mab-name">Щит</span>
+              <span class="mab-tag" data-i18n="mobile.tag.block">DEF</span>
+              <span class="mab-name" data-i18n="ability.block.name">Щит</span>
             </button>
             <button
               id="mab-dash"
@@ -289,8 +347,8 @@
               type="button"
             >
               <div class="ab-cd"></div>
-              <span class="mab-tag">EVA</span>
-              <span class="mab-name">Рывок</span>
+              <span class="mab-tag" data-i18n="mobile.tag.dash">EVA</span>
+              <span class="mab-name" data-i18n="ability.dash.name">Рывок</span>
             </button>
           </div>
         </div>

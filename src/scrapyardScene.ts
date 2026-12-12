@@ -1,3 +1,4 @@
+import { getCrowdChants } from './i18n';
 import {
   ARENA_RADIUS,
   EDGE_DANGER_THRESHOLD,
@@ -104,10 +105,6 @@ const RIM_ARC_STEPS = 8;
 
 const GENERATOR_X = -345;
 const GENERATOR_Y = -205;
-
-const CHANT_WORDS_HIT = ['!!', 'CRUNCH!', '>>', 'SMASH!'];
-const CHANT_WORDS_BLOCK = ['CLANG!', 'SPARK!', 'HOLD!'];
-const CHANT_WORDS_RINGOUT = ['OUT!!', 'DOWN!', 'SCRAP!!', 'BOOM!'];
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -1003,12 +1000,7 @@ export class ScrapyardScene {
     worldY: number,
     kind: 'hit' | 'block' | 'ring_out',
   ): void {
-    const words =
-      kind === 'ring_out'
-        ? CHANT_WORDS_RINGOUT
-        : kind === 'block'
-          ? CHANT_WORDS_BLOCK
-          : CHANT_WORDS_HIT;
+    const words = getCrowdChants(kind);
 
     let chanted = false;
     for (const s of this.spectators) {
