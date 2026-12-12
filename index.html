@@ -2,7 +2,10 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <title>ПОЛИГОН — Cyber-Sumo Autobattler</title>
   </head>
   <body>
@@ -14,22 +17,25 @@
         <div class="fighter-hud left">
           <div class="fighter-label">
             <span class="dot blue"></span>
-            <span>UNIT-01 // УТИЛИЗАТОР</span>
+            <span class="fighter-name-full">UNIT-01 // УТИЛИЗАТОР</span>
+            <span class="fighter-name-short">U-01</span>
             <span id="blue-hp-text" class="hp-value">100 HP</span>
           </div>
-          <div class="bar-track hp-track">
-            <div id="blue-hp-fill" class="bar-fill blue-fill"></div>
-          </div>
-
-          <div class="energy-row">
-            <span class="energy-label">OVERRIDE</span>
-            <div class="bar-track energy-track">
-              <div id="energy-fill" class="bar-fill energy-fill"></div>
-              <div class="energy-ticks">
-                <span></span><span></span><span></span><span></span>
-              </div>
+          <div class="fighter-bars">
+            <div class="bar-track hp-track">
+              <div id="blue-hp-fill" class="bar-fill blue-fill"></div>
             </div>
-            <span id="energy-text" class="energy-value">4.5s</span>
+
+            <div class="energy-row">
+              <span class="energy-label">OVERRIDE</span>
+              <div class="bar-track energy-track">
+                <div id="energy-fill" class="bar-fill energy-fill"></div>
+                <div class="energy-ticks">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <span id="energy-text" class="energy-value">4.5s</span>
+            </div>
           </div>
         </div>
 
@@ -50,11 +56,14 @@
         <div class="fighter-hud right">
           <div class="fighter-label right-align">
             <span id="red-hp-text" class="hp-value">100 HP</span>
-            <span>UNIT-02 // СВАРЩИК</span>
+            <span class="fighter-name-full">UNIT-02 // СВАРЩИК</span>
+            <span class="fighter-name-short">U-02</span>
             <span class="dot red"></span>
           </div>
-          <div class="bar-track hp-track">
-            <div id="red-hp-fill" class="bar-fill red-fill"></div>
+          <div class="fighter-bars">
+            <div class="bar-track hp-track">
+              <div id="red-hp-fill" class="bar-fill red-fill"></div>
+            </div>
           </div>
         </div>
       </header>
@@ -117,6 +126,57 @@
           <span>[Мышь / Авто] Прицел</span>
           <span>•</span>
           <span>Любое нажатие перехватывает управление</span>
+        </div>
+
+        <div class="mobile-controls" aria-label="Мобильное управление">
+          <div id="mobile-joystick" class="joystick-zone">
+            <div class="joystick-base">
+              <div id="mobile-joystick-knob" class="joystick-knob"></div>
+            </div>
+          </div>
+
+          <div class="mobile-abilities">
+            <button
+              id="mab-jab"
+              class="mobile-ab-btn ready"
+              data-ability="jab"
+              type="button"
+            >
+              <div class="ab-cd"></div>
+              <span class="mab-tag">ATK</span>
+              <span class="mab-name">Джеб</span>
+            </button>
+            <button
+              id="mab-push"
+              class="mobile-ab-btn ready"
+              data-ability="push"
+              type="button"
+            >
+              <div class="ab-cd"></div>
+              <span class="mab-tag">SUMO</span>
+              <span class="mab-name">Толчок</span>
+            </button>
+            <button
+              id="mab-block"
+              class="mobile-ab-btn ready"
+              data-ability="block"
+              type="button"
+            >
+              <div class="ab-cd"></div>
+              <span class="mab-tag">DEF</span>
+              <span class="mab-name">Щит</span>
+            </button>
+            <button
+              id="mab-dash"
+              class="mobile-ab-btn ready"
+              data-ability="dash"
+              type="button"
+            >
+              <div class="ab-cd"></div>
+              <span class="mab-tag">EVA</span>
+              <span class="mab-name">Рывок</span>
+            </button>
+          </div>
         </div>
       </footer>
     </div>

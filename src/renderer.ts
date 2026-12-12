@@ -226,6 +226,7 @@ export class Renderer {
   private totalTime = 0;
   private dashTrailAccum: Record<FighterId, number> = { blue: 0, red: 0 };
   private phraseIndex = 0;
+  private isMobile = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -259,6 +260,13 @@ export class Renderer {
     }
   }
 
+  setMobileMode(enabled: boolean): void {
+    if (this.isMobile !== enabled) {
+      this.isMobile = enabled;
+      this.resize();
+    }
+  }
+
   resize(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = window.innerWidth;
@@ -271,15 +279,30 @@ export class Renderer {
     this.fogCanvas.width = this.canvas.width;
     this.fogCanvas.height = this.canvas.height;
 
-    const minDim = Math.min(width, height);
-    const scale = clamp(minDim / 680, 0.52, 1.32);
+    let scale: number;
+    let centerY: number;
+
+    if (this.isMobile) {
+      const isPortrait = height >= width;
+      const sideReserve = isPortrait ? 88 : 96;
+      const topReserve = isPortrait ? 78 : 62;
+      const bottomReserve = isPortrait ? 172 : 24;
+      const availW = Math.max(200, width - sideReserve);
+      const availH = Math.max(200, height - topReserve - bottomReserve);
+      scale = clamp(Math.min(availW / 510, availH / 510), 0.42, 1.25);
+      centerY = topReserve + availH * 0.5;
+    } else {
+      const minDim = Math.min(width, height);
+      scale = clamp(minDim / 680, 0.52, 1.32);
+      centerY = height * 0.5 + 4;
+    }
 
     this.viewport = {
       width,
       height,
       dpr,
       centerX: width * 0.5,
-      centerY: height * 0.5 + 4,
+      centerY,
       scale,
     };
   }

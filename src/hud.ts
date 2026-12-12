@@ -34,18 +34,22 @@ export class Hud {
   private resultTitleEl: HTMLElement;
   private resultSubEl: HTMLElement;
 
-  private abilityCards: Record<AbilityType, { el: HTMLElement; cdFill: HTMLElement }>;
+  private abilityCards: Record<
+    AbilityType,
+    Array<{ el: HTMLElement; cdFill: HTMLElement }>
+  >;
 
-  private btnPause: HTMLButtonElement;
-  private btnSlowMo: HTMLButtonElement;
-  private btnSpectator: HTMLButtonElement;
-  private chkFog: HTMLInputElement;
-  private chkRegen: HTMLInputElement;
-  private chkMute: HTMLInputElement;
-  private debugBody: HTMLElement;
-  private debugToggleBtn: HTMLButtonElement;
+  private debugPanel: HTMLElement | null;
+  private btnPause: HTMLButtonElement | null = null;
+  private btnSlowMo: HTMLButtonElement | null = null;
+  private btnSpectator: HTMLButtonElement | null = null;
+  private chkFog: HTMLInputElement | null = null;
+  private chkRegen: HTMLInputElement | null = null;
+  private chkMute: HTMLInputElement | null = null;
+  private debugBody: HTMLElement | null = null;
+  private debugToggleBtn: HTMLButtonElement | null = null;
 
-  constructor(callbacks: HudCallbacks) {
+  constructor(callbacks: HudCallbacks, isDebugMode: boolean) {
     this.blueHpFill = this.q('#blue-hp-fill');
     this.blueHpText = this.q('#blue-hp-text');
     this.redHpFill = this.q('#red-hp-fill');
@@ -61,11 +65,30 @@ export class Hud {
     this.resultSubEl = this.q('#result-sub');
 
     this.abilityCards = {
-      jab: { el: this.q('#ab-jab'), cdFill: this.q('#ab-jab .ab-cd') },
-      push: { el: this.q('#ab-push'), cdFill: this.q('#ab-push .ab-cd') },
-      block: { el: this.q('#ab-block'), cdFill: this.q('#ab-block .ab-cd') },
-      dash: { el: this.q('#ab-dash'), cdFill: this.q('#ab-dash .ab-cd') },
+      jab: [
+        { el: this.q('#ab-jab'), cdFill: this.q('#ab-jab .ab-cd') },
+        { el: this.q('#mab-jab'), cdFill: this.q('#mab-jab .ab-cd') },
+      ],
+      push: [
+        { el: this.q('#ab-push'), cdFill: this.q('#ab-push .ab-cd') },
+        { el: this.q('#mab-push'), cdFill: this.q('#mab-push .ab-cd') },
+      ],
+      block: [
+        { el: this.q('#ab-block'), cdFill: this.q('#ab-block .ab-cd') },
+        { el: this.q('#mab-block'), cdFill: this.q('#mab-block .ab-cd') },
+      ],
+      dash: [
+        { el: this.q('#ab-dash'), cdFill: this.q('#ab-dash .ab-cd') },
+        { el: this.q('#mab-dash'), cdFill: this.q('#mab-dash .ab-cd') },
+      ],
     };
+
+    this.debugPanel = document.querySelector<HTMLElement>('.debug-panel');
+    if (!isDebugMode) {
+      this.debugPanel?.remove();
+      this.debugPanel = null;
+      return;
+    }
 
     this.btnPause = this.q('#btn-pause') as HTMLButtonElement;
     this.btnSlowMo = this.q('#btn-slowmo') as HTMLButtonElement;
@@ -82,19 +105,28 @@ export class Hud {
     btnRestart.addEventListener('click', () => callbacks.onRestartRound());
     this.btnSpectator.addEventListener('click', () => callbacks.onToggleSpectator());
     this.chkFog.addEventListener('change', () =>
-      callbacks.onToggleFogOfWar(this.chkFog.checked),
+      callbacks.onToggleFogOfWar(this.chkFog?.checked ?? false),
     );
     this.chkRegen.addEventListener('change', () =>
-      callbacks.onToggleEnergyRegen(this.chkRegen.checked),
+      callbacks.onToggleEnergyRegen(this.chkRegen?.checked ?? true),
     );
     this.chkMute.addEventListener('change', () =>
-      callbacks.onToggleMute(this.chkMute.checked),
+      callbacks.onToggleMute(this.chkMute?.checked ?? false),
     );
 
     this.debugToggleBtn.addEventListener('click', () => {
+      if (!this.debugBody || !this.debugToggleBtn) return;
       const collapsed = this.debugBody.classList.toggle('collapsed');
       this.debugToggleBtn.textContent = collapsed ? '+' : '−';
     });
+  }
+
+  setMobileMode(isMobile: boolean): void {
+    if (!this.debugBody || !this.debugToggleBtn) return;
+    if (isMobile) {
+      this.debugBody.classList.add('collapsed');
+      this.debugToggleBtn.textContent = '+';
+    }
   }
 
   private q(selector: string): HTMLElement {
@@ -106,14 +138,14 @@ export class Hud {
   update(sim: SimState, energy: number, overrideActive: boolean, debug: DebugSettings): void {
     const bluePct = clamp((sim.blue.hp / MAX_HP) * 100, 0, 100);
     const redPct = clamp((sim.red.hp / MAX_HP) * 100, 0, 100);
-    this.blueHpFill.style.width = `${bluePct.toFixed(1)}%`;
+    this.blueHpFill.style.setProperty('--fill', `${bluePct.toFixed(1)}%`);
     this.blueHpText.textContent = `${Math.ceil(sim.blue.hp)} HP`;
-    this.redHpFill.style.width = `${redPct.toFixed(1)}%`;
+    this.redHpFill.style.setProperty('--fill', `${redPct.toFixed(1)}%`);
     this.redHpText.textContent = `${Math.ceil(sim.red.hp)} HP`;
 
     const energyPct = clamp((energy / MAX_ENERGY) * 100, 0, 100);
     const secLeft = (energy / MAX_ENERGY) * OVERRIDE_DURATION_SEC;
-    this.energyFill.style.width = `${energyPct.toFixed(1)}%`;
+    this.energyFill.style.setProperty('--fill', `${energyPct.toFixed(1)}%`);
     this.energyText.textContent = `${secLeft.toFixed(1)}s`;
 
     this.timerEl.textContent = sim.timeLeft.toFixed(1);
@@ -132,16 +164,17 @@ export class Hud {
       this.statusBadge.className = 'status-badge auto';
     }
 
-    // Ability cooldown overlays
+    // Ability cooldown overlays (desktop cards + mobile buttons)
     const abilities: AbilityType[] = ['jab', 'push', 'block', 'dash'];
     for (const ab of abilities) {
-      const card = this.abilityCards[ab];
       const cd = sim.blue.cooldowns[ab];
       const maxCd = ABILITY_SPECS[ab].cooldown;
       const ratio = clamp(cd / maxCd, 0, 1);
-      card.cdFill.style.height = `${(ratio * 100).toFixed(1)}%`;
-      card.el.classList.toggle('ready', cd <= 0.01);
-      card.el.classList.toggle('active', sim.blue.action === ab);
+      for (const card of this.abilityCards[ab]) {
+        card.cdFill.style.height = `${(ratio * 100).toFixed(1)}%`;
+        card.el.classList.toggle('ready', cd <= 0.01);
+        card.el.classList.toggle('active', sim.blue.action === ab);
+      }
     }
 
     // Round-end winner display inside top center HUD (replaces timer)
@@ -169,13 +202,23 @@ export class Hud {
       delete this.centerHudEl.dataset.winner;
     }
 
-    // Debug panel active state sync
-    this.btnPause.classList.toggle('is-active', debug.paused);
-    this.btnPause.textContent = debug.paused ? 'Продолжить (P)' : 'Пауза (P)';
-    this.btnSlowMo.classList.toggle('is-active', debug.slowMo);
-    this.btnSpectator.classList.toggle('is-active', debug.spectatorMode);
-    this.chkFog.checked = debug.fogOfWar;
-    this.chkRegen.checked = debug.energyRegen;
-    this.chkMute.checked = debug.muted;
+    // Debug panel active state sync (dev-only)
+    if (
+      this.debugPanel &&
+      this.btnPause &&
+      this.btnSlowMo &&
+      this.btnSpectator &&
+      this.chkFog &&
+      this.chkRegen &&
+      this.chkMute
+    ) {
+      this.btnPause.classList.toggle('is-active', debug.paused);
+      this.btnPause.textContent = debug.paused ? 'Продолжить (P)' : 'Пауза (P)';
+      this.btnSlowMo.classList.toggle('is-active', debug.slowMo);
+      this.btnSpectator.classList.toggle('is-active', debug.spectatorMode);
+      this.chkFog.checked = debug.fogOfWar;
+      this.chkRegen.checked = debug.energyRegen;
+      this.chkMute.checked = debug.muted;
+    }
   }
 }

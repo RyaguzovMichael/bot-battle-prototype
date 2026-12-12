@@ -29,10 +29,30 @@ export class InputController {
   private canvas: HTMLCanvasElement;
   private screenToWorld: ScreenToWorldFn;
 
+  private isMobile = false;
+  private joystickZone: HTMLElement | null = null;
+  private joystickBase: HTMLElement | null = null;
+  private joystickKnob: HTMLElement | null = null;
+  private joystickPointerId: number | null = null;
+  private joyX = 0;
+  private joyY = 0;
+  private activeButtonPointers = new Map<
+    number,
+    { ability: AbilityType; el: HTMLElement }
+  >();
+
   constructor(canvas: HTMLCanvasElement, screenToWorld: ScreenToWorldFn) {
     this.canvas = canvas;
     this.screenToWorld = screenToWorld;
     this.bindEvents();
+    this.bindMobileControls();
+  }
+
+  setMobileMode(enabled: boolean): void {
+    this.isMobile = enabled;
+    if (enabled) {
+      this.mouseMovedRecently = false;
+    }
   }
 
   resetRound(): void {
@@ -88,9 +108,11 @@ export class InputController {
       this.keys.clear();
       this.mouseButtons.clear();
       this.bufferedAbility = null;
+      this.resetMobileTouches();
     });
 
     this.canvas.addEventListener('mousemove', (e) => {
+      if (this.isMobile) return;
       const rect = this.canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -102,6 +124,7 @@ export class InputController {
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
+      if (this.isMobile) return;
       const rect = this.canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -128,7 +151,135 @@ export class InputController {
     });
   }
 
+  private bindMobileControls(): void {
+    this.joystickZone = document.querySelector<HTMLElement>('#mobile-joystick');
+    this.joystickBase = this.joystickZone?.querySelector<HTMLElement>('.joystick-base') ?? null;
+    this.joystickKnob = document.querySelector<HTMLElement>('#mobile-joystick-knob');
+
+    if (this.joystickZone) {
+      const updateStickFromEvent = (e: PointerEvent): void => {
+        const refEl = this.joystickBase ?? this.joystickZone;
+        if (!refEl) return;
+        const rect = refEl.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxRadius = Math.max(24, rect.width * 0.36);
+
+        const dx = e.clientX - cx;
+        const dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+
+        const clampedDist = Math.min(dist, maxRadius);
+        const nx = dist > 1e-4 ? dx / dist : 0;
+        const ny = dist > 1e-4 ? dy / dist : 0;
+
+        if (this.joystickKnob) {
+          this.joystickKnob.style.transform = `translate3d(${(nx * clampedDist).toFixed(1)}px, ${(ny * clampedDist).toFixed(1)}px, 0)`;
+        }
+
+        const norm = dist / maxRadius;
+        if (norm < 0.14) {
+          this.joyX = 0;
+          this.joyY = 0;
+        } else {
+          const strength = Math.min(1, (norm - 0.14) / 0.86);
+          this.joyX = nx * strength;
+          this.joyY = ny * strength;
+        }
+      };
+
+      const releaseStick = (pointerId: number): void => {
+        if (this.joystickPointerId !== pointerId) return;
+        this.joystickPointerId = null;
+        this.joyX = 0;
+        this.joyY = 0;
+        this.joystickZone?.classList.remove('active');
+        if (this.joystickKnob) {
+          this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+        }
+      };
+
+      this.joystickZone.addEventListener('pointerdown', (e) => {
+        if (this.joystickPointerId !== null) return;
+        e.preventDefault();
+        this.joystickPointerId = e.pointerId;
+        this.joystickZone?.setPointerCapture(e.pointerId);
+        this.joystickZone?.classList.add('active');
+        updateStickFromEvent(e);
+      });
+
+      this.joystickZone.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== this.joystickPointerId) return;
+        e.preventDefault();
+        updateStickFromEvent(e);
+      });
+
+      this.joystickZone.addEventListener('pointerup', (e) => {
+        releaseStick(e.pointerId);
+      });
+      this.joystickZone.addEventListener('pointercancel', (e) => {
+        releaseStick(e.pointerId);
+      });
+      this.joystickZone.addEventListener('lostpointercapture', (e) => {
+        releaseStick(e.pointerId);
+      });
+    }
+
+    const buttons = document.querySelectorAll<HTMLElement>('.mobile-ab-btn[data-ability]');
+    buttons.forEach((btn) => {
+      const ability = btn.dataset.ability as AbilityType | undefined;
+      if (!ability) return;
+
+      const releaseBtn = (pointerId: number): void => {
+        const entry = this.activeButtonPointers.get(pointerId);
+        if (!entry) return;
+        this.activeButtonPointers.delete(pointerId);
+        const stillPressed = Array.from(this.activeButtonPointers.values()).some(
+          (item) => item.el === entry.el,
+        );
+        if (!stillPressed) {
+          entry.el.classList.remove('pressed');
+        }
+      };
+
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId);
+        this.activeButtonPointers.set(e.pointerId, { ability, el: btn });
+        btn.classList.add('pressed');
+        this.bufferedAbility = ability;
+      });
+
+      btn.addEventListener('pointerup', (e) => {
+        releaseBtn(e.pointerId);
+      });
+      btn.addEventListener('pointercancel', (e) => {
+        releaseBtn(e.pointerId);
+      });
+      btn.addEventListener('lostpointercapture', (e) => {
+        releaseBtn(e.pointerId);
+      });
+    });
+  }
+
+  private resetMobileTouches(): void {
+    this.joystickPointerId = null;
+    this.joyX = 0;
+    this.joyY = 0;
+    this.joystickZone?.classList.remove('active');
+    if (this.joystickKnob) {
+      this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+    for (const entry of this.activeButtonPointers.values()) {
+      entry.el.classList.remove('pressed');
+    }
+    this.activeButtonPointers.clear();
+  }
+
   private getMoveVector(): { x: number; y: number } {
+    if (this.joyX !== 0 || this.joyY !== 0) {
+      return { x: this.joyX, y: this.joyY };
+    }
     let x = 0;
     let y = 0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y -= 1;
@@ -139,6 +290,9 @@ export class InputController {
   }
 
   private getHeldAbility(): AbilityType | null {
+    for (const entry of this.activeButtonPointers.values()) {
+      return entry.ability;
+    }
     if (this.mouseButtons.has(0) || this.keys.has('KeyQ')) {
       return 'jab';
     }
@@ -219,8 +373,10 @@ export class InputController {
     const ability = this.bufferedAbility ?? this.getHeldAbility();
     this.bufferedAbility = null;
 
-    // Mouse aim if mouse was moved/clicked within the last 1.8s, else auto-aim at enemy
+    // On mobile, aim is always automatic toward the enemy.
+    // On desktop, mouse aim is used if mouse moved/clicked recently, else auto-aim.
     const useMouseAim =
+      !this.isMobile &&
       this.mouseMovedRecently &&
       performance.now() - this.lastMouseMoveTime < 1800;
 

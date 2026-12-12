@@ -1,6 +1,7 @@
 import './style.css';
 import { SoundEngine } from './audio';
 import { BotAI } from './botAi';
+import { detectMobileDevice } from './device';
 import { Hud } from './hud';
 import { InputController } from './input';
 import { Renderer } from './renderer';
@@ -51,41 +52,64 @@ function handleRestartRound(): void {
   renderer.resetVisuals();
 }
 
-const hud = new Hud({
-  onTogglePause: () => {
-    debug.paused = !debug.paused;
+const IS_DEBUG_MODE = import.meta.env.DEV;
+
+const hud = new Hud(
+  {
+    onTogglePause: () => {
+      debug.paused = !debug.paused;
+    },
+    onToggleSlowMo: () => {
+      debug.slowMo = !debug.slowMo;
+    },
+    onRestartRound: handleRestartRound,
+    onToggleSpectator: () => {
+      debug.spectatorMode = !debug.spectatorMode;
+    },
+    onToggleFogOfWar: (enabled) => {
+      debug.fogOfWar = enabled;
+    },
+    onToggleEnergyRegen: (enabled) => {
+      debug.energyRegen = enabled;
+    },
+    onToggleMute: (muted) => {
+      debug.muted = muted;
+      sound.setMuted(muted);
+    },
   },
-  onToggleSlowMo: () => {
-    debug.slowMo = !debug.slowMo;
-  },
-  onRestartRound: handleRestartRound,
-  onToggleSpectator: () => {
-    debug.spectatorMode = !debug.spectatorMode;
-  },
-  onToggleFogOfWar: (enabled) => {
-    debug.fogOfWar = enabled;
-  },
-  onToggleEnergyRegen: (enabled) => {
-    debug.energyRegen = enabled;
-  },
-  onToggleMute: (muted) => {
-    debug.muted = muted;
-    sound.setMuted(muted);
-  },
-});
+  IS_DEBUG_MODE,
+);
+
+function syncDeviceMode(): void {
+  const isMobile = detectMobileDevice();
+  document.documentElement.classList.toggle('is-mobile', isMobile);
+  input.setMobileMode(isMobile);
+  renderer.setMobileMode(isMobile);
+  hud.setMobileMode(isMobile);
+}
+
+syncDeviceMode();
 
 window.addEventListener('resize', () => {
+  syncDeviceMode();
   renderer.resize();
 });
 
-window.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  if (e.code === 'KeyP') {
-    debug.paused = !debug.paused;
-  } else if (e.code === 'Backspace') {
-    handleRestartRound();
-  }
+window.addEventListener('orientationchange', () => {
+  syncDeviceMode();
+  renderer.resize();
 });
+
+if (IS_DEBUG_MODE) {
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'KeyP') {
+      debug.paused = !debug.paused;
+    } else if (e.code === 'Backspace') {
+      handleRestartRound();
+    }
+  });
+}
 
 let accumulator = 0;
 let lastFrameTime = performance.now();
