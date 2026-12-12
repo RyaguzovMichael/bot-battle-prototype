@@ -471,7 +471,13 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 2px;
+  width: 398px;
+  max-width: calc(100vw - 36px);
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  backdrop-filter: blur(8px);
 }
 
 .energy-label,
@@ -971,7 +977,7 @@ html.is-mobile .fighter-hud.left {
   left: max(
     10px,
     env(safe-area-inset-left),
-    calc(50vw - var(--arena-radius-px, 135px) - 56px)
+    calc(50vw - var(--arena-radius-px, 135px) - 44px)
   );
   align-items: flex-start;
 }
@@ -980,7 +986,7 @@ html.is-mobile .fighter-hud.right {
   right: max(
     10px,
     env(safe-area-inset-right),
-    calc(50vw - var(--arena-radius-px, 135px) - 56px)
+    calc(50vw - var(--arena-radius-px, 135px) - 44px)
   );
   align-items: flex-end;
 }
@@ -1094,62 +1100,18 @@ html.is-mobile .hp-blocks.is-electrocuted .hp-lightning-svg.vert {
 }
 
 html.is-mobile .energy-row {
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 4px;
-  margin-top: 0;
-  height: 100%;
+  width: calc(100% - 14vw);
+  max-width: 360px;
+  padding: 5px 10px;
 }
 
-html.is-mobile .energy-label {
-  display: none;
-}
-
+html.is-mobile .energy-label,
 html.is-mobile .energy-value {
   font-size: 9px;
 }
 
 html.is-mobile .energy-track {
-  width: 8px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-
-html.is-mobile .energy-fill {
-  width: 100%;
-  height: var(--fill, 100%);
-  background: linear-gradient(0deg, var(--gold), var(--gold-bright));
-}
-
-html.is-mobile .energy-ticks span {
-  top: auto;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  width: auto;
-  height: 1px;
-}
-
-html.is-mobile .energy-ticks span:nth-child(1) {
-  left: 0;
-  bottom: 22.22%;
-}
-
-html.is-mobile .energy-ticks span:nth-child(2) {
-  left: 0;
-  bottom: 44.44%;
-}
-
-html.is-mobile .energy-ticks span:nth-child(3) {
-  left: 0;
-  bottom: 66.67%;
-}
-
-html.is-mobile .energy-ticks span:nth-child(4) {
-  left: 0;
-  bottom: 88.89%;
+  height: 8px;
 }
 
 html.is-mobile .abilities,
@@ -1285,6 +1247,11 @@ html.is-mobile .debug-panel {
   html.is-mobile .fighter-hud.right {
     top: var(--arena-center-y, 46vh);
     height: clamp(110px, calc(var(--arena-radius-px, 85px) * 1.6), 160px);
+  }
+
+  html.is-mobile .energy-row {
+    max-width: 240px;
+    padding: 3px 8px;
   }
 
   html.is-mobile .mobile-controls {
