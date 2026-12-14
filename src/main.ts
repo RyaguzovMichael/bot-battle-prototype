@@ -247,8 +247,12 @@ function processSimEvents(events: SimEvent[]): void {
 
   for (const ev of events) {
     if (ev.type === 'hit') {
-      sound.playHit(ev.heavy);
-      sound.boostCrowdExcitement(ev.heavy ? 0.55 : 0.3);
+      sound.playHit(ev.heavy, Boolean(ev.godMode));
+      sound.boostCrowdExcitement(ev.godMode ? 0.72 : ev.heavy ? 0.55 : 0.3);
+    } else if (ev.type === 'jab_active' && ev.godMode) {
+      sound.playGodSwing(false);
+    } else if (ev.type === 'push_active' && ev.godMode) {
+      sound.playGodSwing(true);
     } else if (ev.type === 'blocked_hit') {
       sound.playBlock();
       sound.boostCrowdExcitement(0.35);

@@ -116,7 +116,9 @@ export function drawDetailedFighter(
   if (ringScale <= 0.01) return;
 
   const pump = celebrating ? 0.5 + 0.5 * Math.sin(totalTime * 8.5) : 0;
-  const celebBodyScale = celebrating ? 1 + 0.025 * pump : 1;
+  const godActive = (isOverriding || f.godMode) && !f.ringOut;
+  const godScale = godActive ? 1.08 : 1.0;
+  const celebBodyScale = (celebrating ? 1 + 0.025 * pump : 1) * godScale;
   const handScale = celebrating ? 1.0 + 0.24 * pump : 1;
   const idleBob =
     f.speed < 12 && !f.action && !celebrating && !electrocuting
@@ -131,7 +133,7 @@ export function drawDetailedFighter(
   if (f.ringOut) {
     ctx.scale(ringScale, ringScale);
     ctx.globalAlpha = ringScale;
-  } else if (celebrating) {
+  } else if (celebrating || godActive) {
     ctx.scale(celebBodyScale, celebBodyScale);
   }
 
@@ -204,15 +206,15 @@ export function drawDetailedFighter(
     }
   }
 
-  // Override subtle gold body halo
-  if (isOverriding && !f.ringOut) {
+  // God Mode electric blue body halo
+  if (godActive) {
     ctx.save();
     ctx.rotate(f.lookAngle + pose.bodyTwist);
-    ctx.strokeStyle = PALETTE.overrideGold;
-    ctx.lineWidth = 4;
-    ctx.globalAlpha = 0.55;
-    ctx.shadowColor = PALETTE.overrideAmber;
-    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 3.5;
+    ctx.globalAlpha = 0.65 + 0.2 * Math.sin(totalTime * 20);
+    ctx.shadowColor = '#0EA5E9';
+    ctx.shadowBlur = 16;
     roundRectPath(ctx, -13, -19, 26, 38, 9);
     ctx.stroke();
     ctx.restore();
@@ -275,13 +277,13 @@ export function drawDetailedFighter(
     ctx.lineTo(-19, -13 + antWobble);
     ctx.stroke();
 
-    ctx.fillStyle = isOverriding ? PALETTE.overrideGold : '#38BDF8';
-    if (isOverriding) {
-      ctx.shadowColor = PALETTE.overrideAmber;
-      ctx.shadowBlur = 10;
+    ctx.fillStyle = godActive ? '#E0F2FE' : '#38BDF8';
+    if (godActive) {
+      ctx.shadowColor = '#38BDF8';
+      ctx.shadowBlur = 12;
     }
     ctx.beginPath();
-    ctx.arc(-19, -13 + antWobble, isOverriding ? 2.6 : 1.9, 0, Math.PI * 2);
+    ctx.arc(-19, -13 + antWobble, godActive ? 2.6 : 1.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
   } else if (!isBlue && !flash) {
@@ -329,11 +331,11 @@ export function drawDetailedFighter(
       }
       ctx.restore();
 
-      // Override electric seam pulse
-      if (isOverriding) {
-        ctx.strokeStyle = PALETTE.overrideGold;
-        ctx.lineWidth = 1.4;
-        ctx.globalAlpha = 0.75 + 0.25 * Math.sin(totalTime * 22);
+      // God Mode electric seam pulse
+      if (godActive) {
+        ctx.strokeStyle = '#E0F2FE';
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.78 + 0.22 * Math.sin(totalTime * 24);
         ctx.beginPath();
         ctx.moveTo(-9, 0);
         ctx.lineTo(9, 0);
@@ -404,12 +406,12 @@ export function drawDetailedFighter(
     const startAng = -Math.PI * 0.52;
     const endAng = Math.PI * 0.52;
     const pulse = 0.88 + 0.12 * Math.sin(totalTime * 18);
-    const isGold = isOverriding || f.godMode;
-    const rgb = isGold ? '252, 211, 77' : isBlue ? '56, 189, 248' : '251, 113, 133';
-    const edgeAlpha = (isGold ? 0.42 : 0.34) * pulse;
-    const outerStroke = isGold ? '#FCD34D' : isBlue ? '#38BDF8' : '#FB7185';
-    const glowColor = isGold ? '#F59E0B' : isBlue ? '#38BDF8' : '#FDA4AF';
-    const coreColor = isGold ? '#FEF3C7' : isBlue ? '#E0F2FE' : '#FFE4E6';
+    const isGodShield = godActive;
+    const rgb = isGodShield ? '56, 189, 248' : isBlue ? '56, 189, 248' : '251, 113, 133';
+    const edgeAlpha = (isGodShield ? 0.5 : 0.34) * pulse;
+    const outerStroke = isGodShield ? '#7DD3FC' : isBlue ? '#38BDF8' : '#FB7185';
+    const glowColor = isGodShield ? '#0EA5E9' : isBlue ? '#38BDF8' : '#FDA4AF';
+    const coreColor = isBlue ? '#E0F2FE' : '#FFE4E6';
 
     ctx.save();
 
@@ -476,6 +478,101 @@ export function drawDetailedFighter(
 
   drawDetailedHand(ctx, lx, ly, isBlue, 'left', f, flash, bodyColor, handScale, pump);
   drawDetailedHand(ctx, rx, ry, isBlue, 'right', f, flash, bodyColor, handScale, pump);
+
+  // God Mode lightning trails crackling along punching / pushing arms
+  if (
+    godActive &&
+    (f.action === 'jab' || f.action === 'push') &&
+    (f.actionPhase === 'windup' || f.actionPhase === 'active')
+  ) {
+    const armSeed = Math.floor(totalTime * 38);
+    const isStrike = f.actionPhase === 'active';
+    const armWidth = isStrike ? 1.55 : 1.05;
+    const armAlpha = isStrike ? 0.96 : 0.72;
+
+    if (f.action === 'jab') {
+      const useLeft = f.jabSeq % 2 === 0;
+      const hx = useLeft ? lx : rx;
+      const hy = useLeft ? ly : ry;
+      const shoulderY = useLeft ? -13 : 13;
+      drawLightningBolt(
+        ctx,
+        4,
+        shoulderY,
+        hx,
+        hy,
+        5,
+        isStrike ? 4.5 : 3.0,
+        armSeed + 11,
+        '#38BDF8',
+        '#FFFFFF',
+        armWidth,
+        armAlpha,
+      );
+      if (isStrike) {
+        drawLightningBolt(
+          ctx,
+          hx - 6,
+          hy,
+          hx + 16,
+          hy + Math.sin(armSeed * 2.1) * 5,
+          4,
+          4.0,
+          armSeed + 29,
+          '#7DD3FC',
+          '#FFFFFF',
+          1.35,
+          0.95,
+        );
+      }
+    } else {
+      // Push: both arms crackle during wide windup & twin-palm blast
+      drawLightningBolt(
+        ctx,
+        2,
+        -13,
+        lx,
+        ly,
+        5,
+        isStrike ? 5.0 : 3.5,
+        armSeed + 7,
+        '#38BDF8',
+        '#FFFFFF',
+        armWidth,
+        armAlpha,
+      );
+      drawLightningBolt(
+        ctx,
+        2,
+        13,
+        rx,
+        ry,
+        5,
+        isStrike ? 5.0 : 3.5,
+        armSeed + 19,
+        '#38BDF8',
+        '#FFFFFF',
+        armWidth,
+        armAlpha,
+      );
+      if (isStrike) {
+        drawLightningBolt(
+          ctx,
+          lx + 2,
+          ly,
+          rx + 2,
+          ry,
+          6,
+          5.5,
+          armSeed + 41,
+          '#7DD3FC',
+          '#FFFFFF',
+          1.45,
+          0.95,
+        );
+      }
+    }
+  }
 
   ctx.restore(); // exit lookAngle space so head displacement is in world space
 
@@ -618,19 +715,19 @@ export function drawDetailedFighter(
     }
   }
 
-  // Crackling God Mode lightning arcs snapping outward from chassis
-  if ((isOverriding || f.godMode) && !f.ringOut && !electrocuting) {
-    const godQuant = Math.floor(totalTime * 22);
-    const arcCount = 3 + (godQuant % 2);
+  // God Mode: electric blue lightning tendrils seeping outward in all directions
+  if (godActive && !electrocuting) {
+    const godQuant = Math.floor(totalTime * 26);
+    const arcCount = 5 + (godQuant % 2);
     for (let k = 0; k < arcCount; k++) {
-      const seed = godQuant * 31 + k * 47;
+      const seed = godQuant * 37 + k * 53;
       const hash = Math.sin(seed * 12.9898) * 43758.5453;
       const rand = hash - Math.floor(hash);
       const baseAngle = rand * Math.PI * 2 + k * ((Math.PI * 2) / arcCount);
-      const sweep = Math.sin(seed * 3.7) * 0.35;
-      const rIn = 14;
-      const rOut = 28 + Math.abs(Math.sin(seed * 7.13)) * 10;
-      const outerColor = k % 2 === 0 ? '#38BDF8' : PALETTE.overrideGold;
+      const sweep = Math.sin(seed * 4.1) * 0.42;
+      const rIn = 12 + (k % 2) * 3;
+      const rOut = 24 + Math.abs(Math.sin(seed * 7.13)) * 14;
+      const outerColor = k % 2 === 0 ? '#38BDF8' : '#7DD3FC';
       drawLightningBolt(
         ctx,
         Math.cos(baseAngle) * rIn,
@@ -638,12 +735,12 @@ export function drawDetailedFighter(
         Math.cos(baseAngle + sweep) * rOut,
         Math.sin(baseAngle + sweep) * rOut,
         5,
-        4,
+        3.8,
         seed,
         outerColor,
         '#FFFFFF',
-        1.25,
-        0.9,
+        1.05,
+        0.78,
       );
     }
   }

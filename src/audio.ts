@@ -479,7 +479,7 @@ export class SoundEngine {
     }
   }
 
-  playHit(heavy: boolean): void {
+  playHit(heavy: boolean, godMode = false): void {
     const ctx = this.ensureContext();
     const out = this.output;
     if (!ctx || !out) return;
@@ -487,15 +487,24 @@ export class SoundEngine {
     const now = ctx.currentTime;
     const pVar = 0.94 + Math.random() * 0.12;
 
-    // Layer 1: Weighty low mechanical thud
-    const subDur = heavy ? 0.18 : 0.12;
+    // Layer 1: Weighty low mechanical thud (deeper & heavier in God Mode)
+    const subDur = godMode ? (heavy ? 0.28 : 0.20) : heavy ? 0.18 : 0.12;
     const subOsc = ctx.createOscillator();
     const subGain = ctx.createGain();
     subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime((heavy ? 115 : 145) * pVar, now);
-    subOsc.frequency.exponentialRampToValueAtTime((heavy ? 32 : 44) * pVar, now + subDur);
+    subOsc.frequency.setValueAtTime(
+      (godMode ? (heavy ? 128 : 158) : heavy ? 115 : 145) * pVar,
+      now,
+    );
+    subOsc.frequency.exponentialRampToValueAtTime(
+      (godMode ? (heavy ? 24 : 30) : heavy ? 32 : 44) * pVar,
+      now + subDur,
+    );
 
-    subGain.gain.setValueAtTime(heavy ? 0.36 : 0.25, now);
+    subGain.gain.setValueAtTime(
+      godMode ? (heavy ? 0.56 : 0.42) : heavy ? 0.36 : 0.25,
+      now,
+    );
     subGain.gain.exponentialRampToValueAtTime(0.001, now + subDur);
 
     subOsc.connect(subGain);
@@ -503,19 +512,25 @@ export class SoundEngine {
     subOsc.start(now);
     subOsc.stop(now + subDur + 0.01);
 
-    // Layer 2: Dull metallic clang (chunky inharmonic thick-steel partials, lowpass-damped)
+    // Layer 2: Metallic clang (brighter & punchier in God Mode)
     const metalBase = (heavy ? 245 : 330) * pVar;
     const metalFilter = ctx.createBiquadFilter();
     metalFilter.type = 'lowpass';
-    metalFilter.Q.setValueAtTime(1.8, now);
-    metalFilter.frequency.setValueAtTime(heavy ? 1050 : 1350, now);
-    metalFilter.frequency.exponentialRampToValueAtTime(420, now + (heavy ? 0.15 : 0.10));
+    metalFilter.Q.setValueAtTime(godMode ? 2.4 : 1.8, now);
+    metalFilter.frequency.setValueAtTime(
+      godMode ? (heavy ? 2200 : 2700) : heavy ? 1050 : 1350,
+      now,
+    );
+    metalFilter.frequency.exponentialRampToValueAtTime(
+      godMode ? 620 : 420,
+      now + (godMode ? (heavy ? 0.22 : 0.15) : heavy ? 0.15 : 0.10),
+    );
     metalFilter.connect(out);
 
     const ratios = [1.0, 1.48, 2.17];
     const weights = [0.55, 0.32, 0.18];
-    const metalDur = heavy ? 0.14 : 0.09;
-    const metalGainTotal = heavy ? 0.13 : 0.095;
+    const metalDur = godMode ? (heavy ? 0.20 : 0.14) : heavy ? 0.14 : 0.09;
+    const metalGainTotal = godMode ? (heavy ? 0.23 : 0.17) : heavy ? 0.13 : 0.095;
 
     for (let i = 0; i < ratios.length; i++) {
       const mOsc = ctx.createOscillator();
@@ -543,19 +558,84 @@ export class SoundEngine {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(heavy ? 680 : 950, now);
-      filter.Q.setValueAtTime(1.3, now);
+      filter.frequency.setValueAtTime(
+        godMode ? (heavy ? 1150 : 1500) : heavy ? 680 : 950,
+        now,
+      );
+      filter.Q.setValueAtTime(1.2, now);
 
       const nGain = ctx.createGain();
-      nGain.gain.setValueAtTime(heavy ? 0.20 : 0.13, now);
-      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      nGain.gain.setValueAtTime(
+        godMode ? (heavy ? 0.32 : 0.23) : heavy ? 0.20 : 0.13,
+        now,
+      );
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + (godMode ? 0.10 : 0.065));
 
       noise.connect(filter);
       filter.connect(nGain);
       nGain.connect(out);
-      noise.start(now, Math.random() * 1.5, 0.075);
-      noise.stop(now + 0.075);
+      noise.start(now, Math.random() * 1.5, 0.11);
+      noise.stop(now + 0.11);
     }
+
+    // Layer 4 (God Mode only): High-voltage electric thunder crack
+    if (godMode) {
+      const zapDur = heavy ? 0.14 : 0.095;
+      const zapOsc = ctx.createOscillator();
+      const zapGain = ctx.createGain();
+      zapOsc.type = 'sawtooth';
+      zapOsc.frequency.setValueAtTime((heavy ? 880 : 1080) * pVar, now);
+      zapOsc.frequency.exponentialRampToValueAtTime((heavy ? 110 : 150) * pVar, now + zapDur);
+
+      const zapFilter = ctx.createBiquadFilter();
+      zapFilter.type = 'bandpass';
+      zapFilter.frequency.setValueAtTime(heavy ? 1800 : 2400, now);
+      zapFilter.Q.setValueAtTime(1.6, now);
+
+      zapGain.gain.setValueAtTime(heavy ? 0.18 : 0.13, now);
+      zapGain.gain.exponentialRampToValueAtTime(0.001, now + zapDur);
+
+      zapOsc.connect(zapFilter);
+      zapFilter.connect(zapGain);
+      zapGain.connect(out);
+      zapOsc.start(now);
+      zapOsc.stop(now + zapDur + 0.01);
+
+      this.playElectricSnap(heavy ? 1.0 : 0.78, 0);
+      if (heavy) {
+        this.playElectricSnap(0.85, 0.025);
+      }
+    }
+  }
+
+  playGodSwing(heavy: boolean): void {
+    const ctx = this.ensureContext();
+    const out = this.output;
+    if (!ctx || !out || !this.noiseBuffer) return;
+
+    const now = ctx.currentTime;
+    const dur = heavy ? 0.11 : 0.075;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(2.2, now);
+    bp.frequency.setValueAtTime(heavy ? 2400 : 3000, now);
+    bp.frequency.exponentialRampToValueAtTime(heavy ? 700 : 1100, now + dur);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(heavy ? 0.11 : 0.075, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(out);
+    src.start(now, Math.random() * 1.4, dur + 0.01);
+    src.stop(now + dur + 0.01);
+
+    this.playElectricSnap(heavy ? 0.65 : 0.45, 0);
   }
 
   playBlock(): void {

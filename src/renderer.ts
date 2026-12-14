@@ -13,7 +13,6 @@ import {
   FighterId,
   FighterState,
   GOD_ACTIVATION_DURATION,
-  MAX_ENERGY,
   MAX_HP,
   PALETTE,
   SimEvent,
@@ -461,10 +460,16 @@ export class Renderer {
           v.headOffY = clamp(v.headOffY + ev.dirY * impulse, -10, 10);
           v.headRotVel += (Math.random() > 0.5 ? 1 : -1) * (ev.heavy ? 8.5 : 5.5);
 
-          this.hitstopTimer = Math.max(this.hitstopTimer, ev.heavy ? 0.03 : 0.018);
-          this.shakeAmp = Math.max(this.shakeAmp, ev.heavy ? 5.0 : 3.2);
-          this.shakeDuration = 0.15;
-          this.shakeTimer = 0.15;
+          this.hitstopTimer = Math.max(
+            this.hitstopTimer,
+            ev.godMode ? (ev.heavy ? 0.045 : 0.03) : ev.heavy ? 0.03 : 0.018,
+          );
+          this.shakeAmp = Math.max(
+            this.shakeAmp,
+            ev.godMode ? (ev.heavy ? 7.2 : 5.2) : ev.heavy ? 5.0 : 3.2,
+          );
+          this.shakeDuration = ev.godMode ? 0.19 : 0.15;
+          this.shakeTimer = ev.godMode ? 0.19 : 0.15;
 
           // Stamp oil splatter decal & excite scrapyard crowd
           this.scrapyard.stampOilSplatter(ev.x, ev.y, ev.dirX, ev.dirY, ev.heavy);
@@ -478,7 +483,7 @@ export class Renderer {
           const sparkColor = ev.attacker === 'blue' ? PALETTE.blueVisor : PALETTE.redVisor;
           const bodyColor = ev.attacker === 'blue' ? PALETTE.blueBody : PALETTE.redBody;
           const baseAngle = Math.atan2(ev.dirY, ev.dirX);
-          const count = ev.heavy ? 12 : 9;
+          const count = ev.godMode ? (ev.heavy ? 18 : 14) : ev.heavy ? 12 : 9;
           for (let i = 0; i < count; i++) {
             const spread = (Math.random() - 0.5) * 1.1;
             const ang = baseAngle + spread;
@@ -489,7 +494,17 @@ export class Renderer {
               vx: Math.cos(ang) * spd,
               vy: Math.sin(ang) * spd,
               size: 3 + Math.random() * 3.5,
-              color: i % 3 === 0 ? '#FCD34D' : i % 2 === 0 ? bodyColor : sparkColor,
+              color: ev.godMode
+                ? i % 3 === 0
+                  ? '#FFFFFF'
+                  : i % 2 === 0
+                    ? '#38BDF8'
+                    : '#7DD3FC'
+                : i % 3 === 0
+                  ? '#FCD34D'
+                  : i % 2 === 0
+                    ? bodyColor
+                    : sparkColor,
               age: 0,
               life: 0.22 + Math.random() * 0.16,
               rotation: Math.random() * Math.PI,
@@ -677,7 +692,7 @@ export class Renderer {
               size: 2.5 + Math.random() * 2.2,
               color:
                 i % 3 === 0
-                  ? PALETTE.overrideGold
+                  ? '#7DD3FC'
                   : i % 3 === 1
                     ? '#38BDF8'
                     : '#FFFFFF',
@@ -694,7 +709,7 @@ export class Renderer {
             x: ev.x,
             y: ev.y,
             angle: 0,
-            color: PALETTE.overrideGold,
+            color: '#0EA5E9',
             age: 0,
             life: 0.48,
             kind: 'god_blast',
@@ -717,7 +732,7 @@ export class Renderer {
               size: 3 + Math.random() * 3.5,
               color:
                 i % 3 === 0
-                  ? PALETTE.overrideGold
+                  ? '#7DD3FC'
                   : i % 3 === 1
                     ? '#38BDF8'
                     : '#FFFFFF',
@@ -1002,7 +1017,7 @@ export class Renderer {
         const spd = 65 + Math.random() * 115;
         const roll = Math.random();
         const color =
-          roll < 0.36 ? PALETTE.overrideGold : roll < 0.72 ? '#38BDF8' : '#FFFFFF';
+          roll < 0.36 ? '#7DD3FC' : roll < 0.72 ? '#38BDF8' : '#FFFFFF';
         this.particles.push({
           x: f.x + Math.cos(ang) * r,
           y: f.y + Math.sin(ang) * r,
@@ -1111,9 +1126,9 @@ export class Renderer {
       );
     }
 
-    v.leftHandX = clamp(v.leftHandX, -18, 58);
+    v.leftHandX = clamp(v.leftHandX, -18, 70);
     v.leftHandY = clamp(v.leftHandY, -34, 34);
-    v.rightHandX = clamp(v.rightHandX, -18, 58);
+    v.rightHandX = clamp(v.rightHandX, -18, 70);
     v.rightHandY = clamp(v.rightHandY, -34, 34);
   }
 
@@ -1146,7 +1161,7 @@ export class Renderer {
           pose.bodyTwist = ((-12 * Math.PI) / 180) * p;
         } else if (f.actionPhase === 'active') {
           const p = easeOutExpo((t - spec.windup) / spec.active);
-          pose.rightX = -2 + 52 * p;
+          pose.rightX = -2 + (f.godMode ? 64 : 52) * p;
           pose.rightY = 17 - 10 * p;
           pose.leftX = 11 - 4 * p;
           pose.bodyTwist = ((15 * Math.PI) / 180) * p;
@@ -1160,7 +1175,7 @@ export class Renderer {
           pose.bodyTwist = ((12 * Math.PI) / 180) * p;
         } else if (f.actionPhase === 'active') {
           const p = easeOutExpo((t - spec.windup) / spec.active);
-          pose.leftX = -2 + 52 * p;
+          pose.leftX = -2 + (f.godMode ? 64 : 52) * p;
           pose.leftY = -17 + 10 * p;
           pose.rightX = 11 - 4 * p;
           pose.bodyTwist = ((-15 * Math.PI) / 180) * p;
@@ -1214,7 +1229,7 @@ export class Renderer {
     prev: SimState,
     curr: SimState,
     alpha: number,
-    energy: number,
+    _energy: number,
     overrideActive: boolean,
   ): void {
     const ctx = this.ctx;
@@ -1251,10 +1266,10 @@ export class Renderer {
 
     // 3. Cached arena lift platform + live battle decals + electric wall & spotlight lighting + neon rim
     this.scrapyard.drawArenaAndDecals(ctx);
-    this.scrapyard.drawRimWallLight(ctx, blue, red, this.totalTime);
+    this.scrapyard.drawRimWallLight(ctx, blue, red, this.totalTime, overrideActive);
     this.scrapyard.drawSpotlightFloorPools(ctx, this.totalTime);
     this.scrapyard.drawOverrideCableSurge(ctx, blue, overrideActive, this.totalTime);
-    this.scrapyard.drawNeonRim(ctx, blue, red, this.totalTime);
+    this.scrapyard.drawNeonRim(ctx, blue, red, this.totalTime, overrideActive);
 
     // 4. Reactive scrapyard spectator crowd around the ring
     this.scrapyard.drawSpectators(ctx, blue, red, this.totalTime);
@@ -1263,12 +1278,7 @@ export class Renderer {
     this.drawSmoke(ctx);
     this.drawGhostsAndAfterimages(ctx);
 
-    // 6. Override floor aura & radial energy gauge under Blue
-    if (overrideActive && !blue.ringOut) {
-      this.drawOverrideAura(ctx, blue, energy);
-    }
-
-    // 7. Shattered KO scrap parts + Detailed procedural scrap-bots
+    // 6. Shattered KO scrap parts + Detailed procedural scrap-bots
     for (const part of this.scrapParts) {
       drawScrapPart(ctx, part, this.totalTime);
     }
@@ -1347,6 +1357,11 @@ export class Renderer {
 
     ctx.restore();
     ctx.restore();
+
+    // Screen-space blue electric vignette enveloping the entire scene during God Mode
+    if (overrideActive) {
+      this.drawGodVignette(ctx, width, height);
+    }
   }
 
   private interpolateFighter(
@@ -1466,50 +1481,25 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawOverrideAura(
+  private drawGodVignette(
     ctx: CanvasRenderingContext2D,
-    f: FighterState,
-    energy: number,
+    width: number,
+    height: number,
   ): void {
-    const ratio = clamp(energy / MAX_ENERGY, 0, 1);
-    const pulse = 0.78 + 0.22 * Math.sin(this.totalTime * 9);
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const outerR = Math.hypot(cx, cy) * 1.06;
+    const innerR = Math.min(width, height) * 0.28;
+    const pulse = 0.88 + 0.12 * Math.sin(this.totalTime * 6.5);
 
     ctx.save();
-    ctx.translate(f.x, f.y);
-
-    ctx.strokeStyle = PALETTE.overrideAmber;
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.45 * pulse;
-    ctx.shadowColor = PALETTE.overrideGold;
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    ctx.arc(0, 0, FIGHTER_RADIUS + 7, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.globalAlpha = 0.92;
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
-    ctx.lineWidth = 3;
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.arc(0, 0, FIGHTER_RADIUS + 12, 0, Math.PI * 2);
-    ctx.stroke();
-
-    if (ratio > 0) {
-      ctx.strokeStyle = PALETTE.overrideGold;
-      ctx.lineWidth = 3.2;
-      ctx.shadowColor = PALETTE.overrideAmber;
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(
-        0,
-        0,
-        FIGHTER_RADIUS + 12,
-        -Math.PI / 2,
-        -Math.PI / 2 + Math.PI * 2 * ratio,
-      );
-      ctx.stroke();
-    }
-
+    const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+    grad.addColorStop(0, 'rgba(14, 165, 233, 0)');
+    grad.addColorStop(0.55, `rgba(14, 165, 233, ${(0.07 * pulse).toFixed(3)})`);
+    grad.addColorStop(0.82, `rgba(14, 165, 233, ${(0.22 * pulse).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(56, 189, 248, ${(0.38 * pulse).toFixed(3)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
 
@@ -1593,7 +1583,7 @@ export class Renderer {
       const ang = k * ((Math.PI * 2) / 7) + p * 0.35;
       const rimX = Math.cos(ang) * ARENA_RADIUS;
       const rimY = Math.sin(ang) * ARENA_RADIUS;
-      const outerColor = k % 2 === 0 ? '#38BDF8' : PALETTE.overrideGold;
+      const outerColor = k % 2 === 0 ? '#38BDF8' : '#7DD3FC';
       drawLightningBolt(
         ctx,
         rimX,
@@ -1615,9 +1605,9 @@ export class Renderer {
     ctx.globalCompositeOperation = 'lighter';
     const grad = ctx.createRadialGradient(blue.x, blue.y, 0, blue.x, blue.y, radius);
     grad.addColorStop(0, `rgba(255, 255, 255, ${(0.55 + 0.4 * p).toFixed(3)})`);
-    grad.addColorStop(0.32, `rgba(252, 211, 77, ${(0.48 + 0.35 * p).toFixed(3)})`);
-    grad.addColorStop(0.68, `rgba(56, 189, 248, ${(0.28 + 0.25 * p).toFixed(3)})`);
-    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    grad.addColorStop(0.35, `rgba(125, 211, 252, ${(0.5 + 0.35 * p).toFixed(3)})`);
+    grad.addColorStop(0.7, `rgba(14, 165, 233, ${(0.32 + 0.25 * p).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(blue.x, blue.y, radius, 0, Math.PI * 2);

@@ -21,6 +21,8 @@ export const GOD_ACTION_ENERGY_COST = 3.2;
 export const GOD_ACTIVATION_DURATION = 0.50;
 export const GOD_MOVE_SPEED_MULT = 1.2;
 export const GOD_JAB_DAMAGE = 2;
+export const GOD_JAB_EXTRA_REACH = 14;
+export const GOD_JAB_KB_MULT = 1.45;
 export const GOD_PUSH_KB_MULT = 1.5;
 export const GOD_PUSH_BLOCKED_KB_MULT = 0.5;
 export const GOD_INCOMING_KB_MULT = 0.5;
@@ -143,8 +145,8 @@ export interface ControlCommand {
 }
 
 export type SimEvent =
-  | { type: 'jab_active'; attacker: FighterId; x: number; y: number; angle: number; hand: 'left' | 'right' }
-  | { type: 'push_active'; attacker: FighterId; x: number; y: number; angle: number }
+  | { type: 'jab_active'; attacker: FighterId; x: number; y: number; angle: number; hand: 'left' | 'right'; godMode?: boolean }
+  | { type: 'push_active'; attacker: FighterId; x: number; y: number; angle: number; godMode?: boolean }
   | { type: 'dash_start'; fighter: FighterId; x: number; y: number; angle: number }
   | { type: 'block_start'; fighter: FighterId }
   | {
@@ -158,6 +160,7 @@ export type SimEvent =
       x: number;
       y: number;
       heavy: boolean;
+      godMode?: boolean;
     }
   | {
       type: 'blocked_hit';
@@ -237,6 +240,9 @@ export function clamp(val: number, min: number, max: number): number {
 export function getEffectiveAbilitySpec(ability: AbilityType, godMode = false): AbilitySpec {
   const base = ABILITY_SPECS[ability];
   if (!godMode) return base;
+  if (ability === 'jab') {
+    return { ...base, reach: base.reach + GOD_JAB_EXTRA_REACH };
+  }
   if (ability === 'block') {
     return { ...base, active: base.active * GOD_BLOCK_ACTIVE_MULT };
   }

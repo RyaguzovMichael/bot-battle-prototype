@@ -15,6 +15,7 @@ import {
   GOD_DASH_CD_MULT,
   GOD_INCOMING_KB_MULT,
   GOD_JAB_DAMAGE,
+  GOD_JAB_KB_MULT,
   GOD_MOVE_SPEED_MULT,
   GOD_PASSIVE_DRAIN_PER_SEC,
   GOD_PUSH_BLOCKED_KB_MULT,
@@ -316,7 +317,7 @@ function evaluateAttackHit(
   if (activeAction !== 'jab' && activeAction !== 'push') return empty;
   if (attacker.hitApplied || attacker.hitstun > 0) return empty;
 
-  const spec = ABILITY_SPECS[activeAction];
+  const spec = getEffectiveAbilitySpec(activeAction, attacker.godMode);
   const activeStart = spec.windup;
   const activeEnd = spec.windup + spec.active;
 
@@ -333,6 +334,7 @@ function evaluateAttackHit(
       y: attacker.y,
       angle: attacker.lookAngle,
       hand: attacker.jabSeq % 2 === 1 ? 'right' : 'left',
+      godMode: attacker.godMode,
     });
   } else {
     outEvents.push({
@@ -341,6 +343,7 @@ function evaluateAttackHit(
       x: attacker.x,
       y: attacker.y,
       angle: attacker.lookAngle,
+      godMode: attacker.godMode,
     });
   }
 
@@ -401,8 +404,11 @@ function evaluateAttackHit(
 
   // Unblocked hit
   const damage = attacker.godMode && activeAction === 'jab' ? GOD_JAB_DAMAGE : spec.damage;
-  const attackKbMult =
-    attacker.godMode && activeAction === 'push' ? GOD_PUSH_KB_MULT : 1.0;
+  const attackKbMult = attacker.godMode
+    ? activeAction === 'push'
+      ? GOD_PUSH_KB_MULT
+      : GOD_JAB_KB_MULT
+    : 1.0;
 
   outEvents.push({
     type: 'hit',
@@ -415,6 +421,7 @@ function evaluateAttackHit(
     x: hitX,
     y: hitY,
     heavy: activeAction === 'push',
+    godMode: attacker.godMode,
   });
 
   return {

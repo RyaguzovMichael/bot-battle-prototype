@@ -17,6 +17,8 @@ import {
   GOD_DASH_CD_MULT,
   GOD_INCOMING_KB_MULT,
   GOD_JAB_DAMAGE,
+  GOD_JAB_EXTRA_REACH,
+  GOD_JAB_KB_MULT,
   GOD_MOVE_SPEED_MULT,
   GOD_PASSIVE_DRAIN_PER_SEC,
   GOD_PUSH_BLOCKED_KB_MULT,
@@ -252,6 +254,50 @@ test('God Mode jab deals GOD_JAB_DAMAGE on unblocked hit', () => {
   assert.ok(hitEvent && hitEvent.type === 'hit');
   assert.equal(hitEvent.damage, GOD_JAB_DAMAGE);
   assert.equal(state.red.hp, startHp - GOD_JAB_DAMAGE);
+});
+
+test('God Mode jab hits beyond normal jab reach by one hand diameter', () => {
+  const extendedDist = ABILITY_SPECS.jab.reach + GOD_JAB_EXTRA_REACH * 0.6;
+
+  const normalState = createInitialSimState();
+  positionCloseForDuel(normalState, extendedDist);
+  const normalEvents = stepTicks(
+    normalState,
+    10,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    () => idleCmd(Math.PI),
+  );
+  assert.equal(normalEvents.some((e) => e.type === 'hit' && e.attacker === 'blue'), false);
+
+  const godState = createInitialSimState();
+  activateGodModeImmediately(godState);
+  positionCloseForDuel(godState, extendedDist);
+  const godEvents = stepTicks(
+    godState,
+    10,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    () => idleCmd(Math.PI),
+  );
+  assert.equal(godEvents.some((e) => e.type === 'hit' && e.attacker === 'blue'), true);
+});
+
+test('God Mode jab applies stronger knockback and tags hit event as godMode', () => {
+  const godState = createInitialSimState();
+  activateGodModeImmediately(godState);
+  positionCloseForDuel(godState);
+
+  const events = stepTicks(
+    godState,
+    9,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    () => idleCmd(Math.PI),
+  );
+
+  const hitEvent = events.find((e) => e.type === 'hit' && e.attacker === 'blue');
+  assert.ok(hitEvent && hitEvent.type === 'hit');
+  assert.equal(hitEvent.godMode, true);
+  const expectedKb = ABILITY_SPECS.jab.knockback * GOD_JAB_KB_MULT;
+  assert.ok(Math.abs(godState.red.vx - expectedKb) < 1e-6);
 });
 
 test('God Mode push deals 1.5x knockback on unblocked hit', () => {

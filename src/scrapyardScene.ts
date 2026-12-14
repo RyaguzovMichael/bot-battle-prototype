@@ -1196,21 +1196,25 @@ export class ScrapyardScene {
     blue: FighterState,
     red: FighterState,
     totalTime: number,
+    godMode = false,
   ): void {
     const segDanger = this.computeSegmentDanger(blue, red);
     const flickerIndices = new Set<number>();
 
-    // 1. Calm cyan neon rim tubes batched into minimal shadowBlur pass
+    // 1. Base rim neon tubes: white by default, vivid electric blue during God Mode
+    const baseTubeColor = godMode ? '#38BDF8' : '#E2E8F0';
+    const baseGlowColor = godMode ? '#0EA5E9' : '#F8FAFC';
+
     ctx.save();
-    ctx.strokeStyle = PALETTE.rimCalm;
-    ctx.globalAlpha = 0.95;
-    ctx.lineWidth = 3;
-    ctx.shadowColor = PALETTE.rimCalm;
-    ctx.shadowBlur = 11;
+    ctx.strokeStyle = baseTubeColor;
+    ctx.globalAlpha = godMode ? 0.98 : 0.9;
+    ctx.lineWidth = godMode ? 3.8 : 3;
+    ctx.shadowColor = baseGlowColor;
+    ctx.shadowBlur = godMode ? 18 : 10;
     ctx.beginPath();
     for (let i = 0; i < this.rimSegments.length; i++) {
       if (segDanger[i].danger > 0) continue;
-      const isFlickerTube = i === 4 || i === 10;
+      const isFlickerTube = !godMode && (i === 4 || i === 10);
       if (isFlickerTube && Math.sin(totalTime * 27 + i * 3.1) > 0.92) {
         flickerIndices.add(i);
         continue;
@@ -1252,9 +1256,9 @@ export class ScrapyardScene {
       ctx.restore();
     }
 
-    // 3. Segment-bound lightning arcs (idle static hum, periodic tremor, or danger bow)
-    const quantTremor = Math.floor(totalTime * 26);
-    const quantDanger = Math.floor(totalTime * 24);
+    // 3. Segment-bound lightning arcs (white calm by default; hyper-agitated blue in God Mode)
+    const quantTremor = Math.floor(totalTime * (godMode ? 44 : 26));
+    const quantDanger = Math.floor(totalTime * (godMode ? 36 : 24));
 
     for (let i = 0; i < this.rimSegments.length; i++) {
       const seg = this.rimSegments[i];
@@ -1264,7 +1268,7 @@ export class ScrapyardScene {
       if (info.danger > 0 && info.target) {
         const targetAngle = Math.atan2(info.target.y, info.target.x);
         const inwardPull = 5 + info.proximity * 14;
-        const jitterAmp = 3.5 + info.danger * 5.5;
+        const jitterAmp = (3.5 + info.danger * 5.5) * (godMode ? 1.35 : 1.0);
         for (let k = 0; k <= RIM_ARC_STEPS; k++) {
           const t = k / RIM_ARC_STEPS;
           const a = seg.a0 + (seg.a1 - seg.a0) * t;
@@ -1291,6 +1295,36 @@ export class ScrapyardScene {
           1.35 + info.danger * 0.55,
           0.65 + info.danger * 0.35,
         );
+      } else if (godMode) {
+        const jitterAmp = seg.tremorRemaining > 0 ? 10.5 : 7.2;
+        const seed = quantTremor + seg.index * 19 + seg.tremorSeed;
+        for (let k = 0; k <= RIM_ARC_STEPS; k++) {
+          const t = k / RIM_ARC_STEPS;
+          const a = seg.a0 + (seg.a1 - seg.a0) * t;
+          const edgeFade = k === 0 || k === RIM_ARC_STEPS ? 0 : Math.sin(t * Math.PI);
+          const wave =
+            Math.sin(seed * 11.7 + k * 6.3) * Math.cos(seed * 5.1 + k * 9.7);
+          const r =
+            ARENA_RADIUS +
+            seg.baseOffsets[k] * 0.8 +
+            wave * jitterAmp * edgeFade;
+          pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+        }
+        drawLightningPolyline(ctx, pts, '#38BDF8', '#FFFFFF', 1.65, 0.92);
+
+        // Secondary crackle strand for high-voltage God Mode agitation
+        const pts2: Array<{ x: number; y: number }> = [];
+        const seed2 = seed + 37;
+        for (let k = 0; k <= RIM_ARC_STEPS; k++) {
+          const t = k / RIM_ARC_STEPS;
+          const a = seg.a0 + (seg.a1 - seg.a0) * t;
+          const edgeFade = k === 0 || k === RIM_ARC_STEPS ? 0 : Math.sin(t * Math.PI);
+          const wave =
+            Math.sin(seed2 * 8.9 + k * 7.1) * Math.cos(seed2 * 4.3 + k * 5.9);
+          const r = ARENA_RADIUS + wave * (jitterAmp * 0.72) * edgeFade;
+          pts2.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+        }
+        drawLightningPolyline(ctx, pts2, '#0EA5E9', '#E0F2FE', 1.05, 0.65);
       } else if (seg.tremorRemaining > 0) {
         const env = Math.sin((seg.tremorRemaining / seg.tremorDuration) * Math.PI);
         const jitterAmp = 4.2 + env * 5.2;
@@ -1310,10 +1344,10 @@ export class ScrapyardScene {
         drawLightningPolyline(
           ctx,
           pts,
-          '#38BDF8',
+          '#CBD5E1',
           '#FFFFFF',
           1.2 + env * 0.55,
-          0.48 + env * 0.48,
+          0.5 + env * 0.48,
         );
       } else {
         for (let k = 0; k <= RIM_ARC_STEPS; k++) {
@@ -1324,7 +1358,7 @@ export class ScrapyardScene {
           const r = ARENA_RADIUS + seg.baseOffsets[k] + hum;
           pts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
         }
-        drawLightningPolyline(ctx, pts, '#38BDF8', '#E0F2FE', 1.05, 0.42);
+        drawLightningPolyline(ctx, pts, '#CBD5E1', '#FFFFFF', 1.05, 0.45);
       }
     }
   }
@@ -1483,16 +1517,16 @@ export class ScrapyardScene {
     const ty = Math.sin(-2.55) * ARENA_RADIUS;
 
     ctx.save();
-    // Generator coil amber glow
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.38)';
-    ctx.shadowColor = PALETTE.overrideGold;
-    ctx.shadowBlur = 18;
+    // Generator coil electric blue glow
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+    ctx.shadowColor = '#38BDF8';
+    ctx.shadowBlur = 20;
     ctx.beginPath();
     ctx.arc(GENERATOR_X, GENERATOR_Y, 26, 0, Math.PI * 2);
     ctx.fill();
 
-    // Animated golden surge traveling along power cable
-    ctx.strokeStyle = PALETTE.overrideGold;
+    // Animated electric blue surge traveling along power cable
+    ctx.strokeStyle = '#38BDF8';
     ctx.lineWidth = 3;
     ctx.setLineDash([14, 14]);
     ctx.lineDashOffset = -totalTime * 160;
@@ -1501,10 +1535,10 @@ export class ScrapyardScene {
     ctx.quadraticCurveTo(-275, -115, tx, ty);
     ctx.stroke();
 
-    // Faint arc tether from cable junction toward Blue's antenna
+    // Faint electric blue arc tether from cable junction toward Blue's antenna
     ctx.setLineDash([]);
-    ctx.globalAlpha = 0.24 + 0.14 * Math.sin(totalTime * 24);
-    ctx.strokeStyle = PALETTE.overrideAmber;
+    ctx.globalAlpha = 0.28 + 0.14 * Math.sin(totalTime * 24);
+    ctx.strokeStyle = '#7DD3FC';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(tx, ty);
@@ -1959,25 +1993,29 @@ export class ScrapyardScene {
     blue: FighterState,
     red: FighterState,
     totalTime: number,
+    godMode = false,
   ): void {
     const segInfos = this.computeSegmentDanger(blue, red);
-    const hum = 0.9 + 0.1 * Math.sin(totalTime * 4.2);
+    const hum = 0.9 + 0.1 * Math.sin(totalTime * (godMode ? 12 : 4.2));
+    const rgb = godMode ? '56, 189, 248' : '226, 232, 240';
+    const peakRgb = godMode ? '125, 211, 252' : '248, 250, 252';
+    const boost = godMode ? 1.55 : 0.85;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // 1. Seamless electric cyan glow peaking at ARENA_RADIUS, fading smoothly both inward to center and outward into pit
+    // 1. Seamless electric rim glow: cool white by default, vivid blue during God Mode
     const outerR = ARENA_RADIUS + 64;
     const rimStop = ARENA_RADIUS / outerR;
     const rimGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
-    rimGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-    rimGrad.addColorStop(0.36, 'rgba(56, 189, 248, 0)');
-    rimGrad.addColorStop(0.58, `rgba(56, 189, 248, ${(0.045 * hum).toFixed(3)})`);
-    rimGrad.addColorStop(0.71, `rgba(56, 189, 248, ${(0.125 * hum).toFixed(3)})`);
-    rimGrad.addColorStop(rimStop, `rgba(125, 211, 252, ${(0.21 * hum).toFixed(3)})`);
-    rimGrad.addColorStop(rimStop + 0.06, `rgba(56, 189, 248, ${(0.095 * hum).toFixed(3)})`);
-    rimGrad.addColorStop(rimStop + 0.14, `rgba(56, 189, 248, ${(0.03 * hum).toFixed(3)})`);
-    rimGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    rimGrad.addColorStop(0, `rgba(${rgb}, 0)`);
+    rimGrad.addColorStop(0.36, `rgba(${rgb}, 0)`);
+    rimGrad.addColorStop(0.58, `rgba(${rgb}, ${(0.045 * hum * boost).toFixed(3)})`);
+    rimGrad.addColorStop(0.71, `rgba(${rgb}, ${(0.125 * hum * boost).toFixed(3)})`);
+    rimGrad.addColorStop(rimStop, `rgba(${peakRgb}, ${(0.21 * hum * boost).toFixed(3)})`);
+    rimGrad.addColorStop(rimStop + 0.06, `rgba(${rgb}, ${(0.095 * hum * boost).toFixed(3)})`);
+    rimGrad.addColorStop(rimStop + 0.14, `rgba(${rgb}, ${(0.03 * hum * boost).toFixed(3)})`);
+    rimGrad.addColorStop(1, `rgba(${rgb}, 0)`);
     ctx.fillStyle = rimGrad;
     ctx.beginPath();
     ctx.arc(0, 0, outerR, 0, Math.PI * 2);
