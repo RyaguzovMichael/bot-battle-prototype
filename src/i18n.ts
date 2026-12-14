@@ -1,6 +1,5 @@
 export type Locale = 'ru' | 'en';
 
-export type OverridePhraseKind = 'hit' | 'push' | 'block' | 'ring_out';
 export type CrowdChantKind = 'hit' | 'block' | 'ring_out';
 
 export interface TranslationStrings {
@@ -34,33 +33,26 @@ export interface TranslationStrings {
   'result.redWins': string;
   'result.draw': string;
   'energy.label': string;
-  'energy.unit': string;
-  'ability.jab.key': string;
+  'power.unlock': string;
   'ability.jab.name': string;
-  'ability.push.key': string;
   'ability.push.name': string;
-  'ability.block.key': string;
   'ability.block.name': string;
-  'ability.dash.key': string;
   'ability.dash.name': string;
   'mobile.controlsAria': string;
   'mobile.tag.jab': string;
   'mobile.tag.push': string;
   'mobile.tag.block': string;
   'mobile.tag.dash': string;
-  'hint.move': string;
-  'hint.aim': string;
-  'hint.override': string;
   'debug.title': string;
   'debug.toggleTitle': string;
   'debug.slowmo': string;
+  'debug.fillEnergy': string;
 }
 
 export type TranslationKey = keyof TranslationStrings;
 
 interface LocalePack {
   strings: TranslationStrings;
-  overridePhrases: Record<OverridePhraseKind, readonly string[]>;
   crowdChants: Record<CrowdChantKind, readonly string[]>;
 }
 
@@ -96,33 +88,21 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'result.blueWins': 'УТИЛИЗАТОР ПОБЕДИЛ',
       'result.redWins': 'СВАРЩИК ПОБЕДИЛ',
       'result.draw': 'НИЧЬЯ',
-      'energy.label': 'ПЕРЕХВАТ',
-      'energy.unit': 'с',
-      'ability.jab.key': 'ЛКМ / Q',
+      'energy.label': 'ЭНЕРГИЯ',
+      'power.unlock': 'UNLOCK POWER',
       'ability.jab.name': 'Джеб',
-      'ability.push.key': 'ПКМ / E',
       'ability.push.name': 'Толчок',
-      'ability.block.key': 'Space / F',
       'ability.block.name': 'Щит',
-      'ability.dash.key': 'Shift / R',
       'ability.dash.name': 'Рывок',
       'mobile.controlsAria': 'Мобильное управление',
       'mobile.tag.jab': 'ATK',
       'mobile.tag.push': 'SUMO',
       'mobile.tag.block': 'DEF',
       'mobile.tag.dash': 'EVA',
-      'hint.move': '[WASD / Стрелки] Движение',
-      'hint.aim': '[Мышь / Авто] Прицел',
-      'hint.override': 'Любое нажатие перехватывает управление',
       'debug.title': 'DEBUG // ПОЛИГОН',
       'debug.toggleTitle': 'Свернуть/развернуть',
       'debug.slowmo': 'Слоу-мо 0.25x',
-    },
-    overridePhrases: {
-      hit: ['+ ТАЙМИНГ УСВОЕН', '+ ПАТТЕРН ЗАПИСАН'],
-      push: ['+ ИМПУЛЬС ЗАКРЕПЛЁН', '+ ВЕКТОР УСВОЕН'],
-      block: ['+ БЛОК ОТКАЛИБРОВАН'],
-      ring_out: ['+ ПАТТЕРН ЗАПИСАН', '+ ДОМИНИРОВАНИЕ'],
+      'debug.fillEnergy': 'Зарядить 100%',
     },
     crowdChants: {
       hit: ['!!', 'ХРУСТ!', '>>', 'БАХ!'],
@@ -161,33 +141,21 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'result.blueWins': 'SCRAPPER WINS',
       'result.redWins': 'WELDER WINS',
       'result.draw': 'DRAW',
-      'energy.label': 'OVERRIDE',
-      'energy.unit': 's',
-      'ability.jab.key': 'LMB / Q',
+      'energy.label': 'ENERGY',
+      'power.unlock': 'UNLOCK POWER',
       'ability.jab.name': 'Jab',
-      'ability.push.key': 'RMB / E',
       'ability.push.name': 'Push',
-      'ability.block.key': 'Space / F',
       'ability.block.name': 'Shield',
-      'ability.dash.key': 'Shift / R',
       'ability.dash.name': 'Dash',
       'mobile.controlsAria': 'Mobile controls',
       'mobile.tag.jab': 'ATK',
       'mobile.tag.push': 'SUMO',
       'mobile.tag.block': 'DEF',
       'mobile.tag.dash': 'EVA',
-      'hint.move': '[WASD / Arrows] Move',
-      'hint.aim': '[Mouse / Auto] Aim',
-      'hint.override': 'Any input overrides AI control',
       'debug.title': 'DEBUG // POLYGON',
       'debug.toggleTitle': 'Collapse/expand',
       'debug.slowmo': 'Slow-mo 0.25x',
-    },
-    overridePhrases: {
-      hit: ['+ TIMING LEARNED', '+ PATTERN SAVED'],
-      push: ['+ IMPULSE LOCKED', '+ VECTOR LEARNED'],
-      block: ['+ GUARD CALIBRATED'],
-      ring_out: ['+ PATTERN SAVED', '+ DOMINANCE'],
+      'debug.fillEnergy': 'Charge 100%',
     },
     crowdChants: {
       hit: ['!!', 'CRUNCH!', '>>', 'SMASH!'],
@@ -221,10 +189,6 @@ export function getLocale(): Locale {
 
 export function t(key: TranslationKey): string {
   return LOCALE_PACKS[currentLocale].strings[key];
-}
-
-export function getOverridePhrases(kind: OverridePhraseKind): readonly string[] {
-  return LOCALE_PACKS[currentLocale].overridePhrases[kind];
 }
 
 export function getCrowdChants(kind: CrowdChantKind): readonly string[] {

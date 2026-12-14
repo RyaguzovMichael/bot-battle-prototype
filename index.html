@@ -227,51 +227,184 @@
         <div id="debug-body" class="debug-body">
           <div class="debug-buttons">
             <button id="btn-slowmo" type="button" data-i18n="debug.slowmo">Слоу-мо 0.25x</button>
+            <button id="btn-fill-energy" type="button" data-i18n="debug.fillEnergy">Зарядить 100%</button>
           </div>
         </div>
       </aside>
 
       <!-- Bottom Ability Bar -->
-      <footer class="bottom-dock">
+      <footer id="bottom-dock" class="bottom-dock" data-mode="auto" data-power-ready="false">
         <div class="energy-row">
-          <span class="energy-label" data-i18n="energy.label">ПЕРЕХВАТ</span>
+          <span class="energy-label" data-i18n="energy.label">ЭНЕРГИЯ</span>
           <div class="bar-track energy-track">
             <div id="energy-fill" class="bar-fill energy-fill"></div>
             <div class="energy-ticks">
               <span></span><span></span><span></span><span></span>
             </div>
           </div>
-          <span id="energy-text" class="energy-value">4.5s</span>
         </div>
 
-        <div class="abilities">
-          <div id="ab-jab" class="ability-card ready">
-            <div class="ab-cd"></div>
-            <div class="ab-key" data-i18n="ability.jab.key">ЛКМ / Q</div>
-            <div class="ab-name" data-i18n="ability.jab.name">Джеб</div>
-          </div>
-          <div id="ab-push" class="ability-card ready">
-            <div class="ab-cd"></div>
-            <div class="ab-key" data-i18n="ability.push.key">ПКМ / E</div>
-            <div class="ab-name" data-i18n="ability.push.name">Толчок</div>
-          </div>
-          <div id="ab-block" class="ability-card ready">
-            <div class="ab-cd"></div>
-            <div class="ab-key" data-i18n="ability.block.key">Space / F</div>
-            <div class="ab-name" data-i18n="ability.block.name">Щит</div>
-          </div>
-          <div id="ab-dash" class="ability-card ready">
-            <div class="ab-cd"></div>
-            <div class="ab-key" data-i18n="ability.dash.key">Shift / R</div>
-            <div class="ab-name" data-i18n="ability.dash.name">Рывок</div>
-          </div>
+        <div id="unlock-power-wrap" class="unlock-power-wrap">
+          <button
+            id="btn-unlock-power"
+            class="unlock-power-btn"
+            type="button"
+            disabled
+          >
+            <svg
+              class="btn-lightning-overlay"
+              viewBox="0 0 340 52"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                class="bolt-a"
+                d="M 8 18 L 36 9 L 62 24 L 96 10 L 132 27 L 170 8 L 210 25 L 248 11 L 286 24 L 332 13"
+              />
+              <path
+                class="bolt-b"
+                d="M 14 38 L 48 28 L 80 43 L 118 27 L 154 41 L 194 26 L 234 42 L 274 29 L 326 39"
+              />
+              <path
+                class="bolt-c"
+                d="M 108 4 L 122 22 L 112 26 L 130 48"
+              />
+            </svg>
+            <span class="unlock-power-text" data-i18n="power.unlock">UNLOCK POWER</span>
+            <span class="key-litho space-litho" aria-hidden="true">
+              <svg viewBox="0 0 28 10" width="22" height="8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 3V7H26V3" />
+              </svg>
+            </span>
+          </button>
         </div>
-        <div class="controls-hint">
-          <span data-i18n="hint.move">[WASD / Стрелки] Движение</span>
-          <span>•</span>
-          <span data-i18n="hint.aim">[Мышь / Авто] Прицел</span>
-          <span>•</span>
-          <span data-i18n="hint.override">Любое нажатие перехватывает управление</span>
+
+        <div id="pc-god-controls" class="pc-god-controls">
+          <div class="wasd-cluster">
+            <button
+              type="button"
+              class="keycap-btn move-key key-w"
+              data-move-dir="up"
+              id="key-w"
+              aria-label="W"
+            >
+              <svg class="btn-lightning-overlay" viewBox="0 0 64 64" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 6 18 L 20 11 L 32 23 L 48 10 L 58 19" />
+                <path class="bolt-b" d="M 10 46 L 24 38 L 38 49 L 54 39" />
+              </svg>
+              <svg class="move-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 15 12 9 18 15" />
+              </svg>
+              <span class="key-litho">W</span>
+            </button>
+            <button
+              type="button"
+              class="keycap-btn move-key key-a"
+              data-move-dir="left"
+              id="key-a"
+              aria-label="A"
+            >
+              <svg class="btn-lightning-overlay" viewBox="0 0 64 64" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 16 L 22 10 L 34 22 L 50 11 L 58 20" />
+                <path class="bolt-b" d="M 8 47 L 26 39 L 40 50 L 56 41" />
+              </svg>
+              <svg class="move-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 6 9 12 15 18" />
+              </svg>
+              <span class="key-litho">A</span>
+            </button>
+            <button
+              type="button"
+              class="keycap-btn move-key key-s"
+              data-move-dir="down"
+              id="key-s"
+              aria-label="S"
+            >
+              <svg class="btn-lightning-overlay" viewBox="0 0 64 64" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 6 19 L 22 11 L 36 24 L 49 12 L 58 21" />
+                <path class="bolt-b" d="M 10 45 L 25 37 L 41 49 L 55 40" />
+              </svg>
+              <svg class="move-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+              <span class="key-litho">S</span>
+            </button>
+            <button
+              type="button"
+              class="keycap-btn move-key key-d"
+              data-move-dir="right"
+              id="key-d"
+              aria-label="D"
+            >
+              <svg class="btn-lightning-overlay" viewBox="0 0 64 64" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 7 17 L 21 10 L 35 23 L 48 11 L 58 18" />
+                <path class="bolt-b" d="M 9 46 L 23 38 L 39 48 L 54 39" />
+              </svg>
+              <svg class="move-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 6 15 12 9 18" />
+              </svg>
+              <span class="key-litho">D</span>
+            </button>
+          </div>
+
+          <div class="diamond-abilities">
+            <button
+              type="button"
+              id="ab-push"
+              class="keycap-btn pc-ab-btn pos-north ready"
+              data-ability="push"
+            >
+              <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 18 L 24 10 L 38 22 L 54 11 L 64 20" />
+                <path class="bolt-b" d="M 10 52 L 28 43 L 44 55 L 62 45" />
+              </svg>
+              <span class="ab-name" data-i18n="ability.push.name">Толчок</span>
+              <span class="key-litho">I</span>
+            </button>
+            <button
+              type="button"
+              id="ab-jab"
+              class="keycap-btn pc-ab-btn pos-west ready"
+              data-ability="jab"
+            >
+              <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 19 L 25 11 L 40 23 L 55 10 L 64 19" />
+                <path class="bolt-b" d="M 10 53 L 26 44 L 43 56 L 62 46" />
+              </svg>
+              <span class="ab-name" data-i18n="ability.jab.name">Джеб</span>
+              <span class="key-litho">J</span>
+            </button>
+            <button
+              type="button"
+              id="ab-dash"
+              class="keycap-btn pc-ab-btn pos-east ready"
+              data-ability="dash"
+            >
+              <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 7 18 L 23 10 L 37 22 L 53 11 L 65 20" />
+                <path class="bolt-b" d="M 9 52 L 27 43 L 42 54 L 61 44" />
+              </svg>
+              <span class="ab-name" data-i18n="ability.dash.name">Рывок</span>
+              <span class="key-litho">L</span>
+            </button>
+            <button
+              type="button"
+              id="ab-block"
+              class="keycap-btn pc-ab-btn pos-south ready"
+              data-ability="block"
+            >
+              <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 17 L 24 9 L 39 21 L 54 10 L 64 18" />
+                <path class="bolt-b" d="M 11 53 L 29 44 L 45 55 L 62 46" />
+              </svg>
+              <span class="ab-name" data-i18n="ability.block.name">Щит</span>
+              <span class="key-litho">K</span>
+            </button>
+          </div>
         </div>
 
         <div
@@ -293,6 +426,10 @@
               type="button"
             >
               <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 19 L 25 11 L 40 23 L 55 10 L 64 19" />
+                <path class="bolt-b" d="M 10 53 L 26 44 L 43 56 L 62 46" />
+              </svg>
               <span class="mab-tag" data-i18n="mobile.tag.jab">ATK</span>
               <span class="mab-name" data-i18n="ability.jab.name">Джеб</span>
             </button>
@@ -303,6 +440,10 @@
               type="button"
             >
               <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 18 L 24 10 L 38 22 L 54 11 L 64 20" />
+                <path class="bolt-b" d="M 10 52 L 28 43 L 44 55 L 62 45" />
+              </svg>
               <span class="mab-tag" data-i18n="mobile.tag.push">SUMO</span>
               <span class="mab-name" data-i18n="ability.push.name">Толчок</span>
             </button>
@@ -313,6 +454,10 @@
               type="button"
             >
               <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 8 17 L 24 9 L 39 21 L 54 10 L 64 18" />
+                <path class="bolt-b" d="M 11 53 L 29 44 L 45 55 L 62 46" />
+              </svg>
               <span class="mab-tag" data-i18n="mobile.tag.block">DEF</span>
               <span class="mab-name" data-i18n="ability.block.name">Щит</span>
             </button>
@@ -323,6 +468,10 @@
               type="button"
             >
               <div class="ab-cd"></div>
+              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
+                <path class="bolt-a" d="M 7 18 L 23 10 L 37 22 L 53 11 L 65 20" />
+                <path class="bolt-b" d="M 9 52 L 27 43 L 42 54 L 61 44" />
+              </svg>
               <span class="mab-tag" data-i18n="mobile.tag.dash">EVA</span>
               <span class="mab-name" data-i18n="ability.dash.name">Рывок</span>
             </button>

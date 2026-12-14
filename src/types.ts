@@ -28,9 +28,6 @@ export const GOD_DASH_CD_MULT = 0.5;
 export const GOD_BLOCK_ACTIVE_MULT = 2.0;
 export const GOD_BLAST_KNOCKBACK = 680;
 
-// TODO(3.1): remove once hud updated
-export const OVERRIDE_DURATION_SEC = 4.5;
-
 export const PALETTE = {
   abyssBg: '#0B0E14',
   gridColor: '#131822',

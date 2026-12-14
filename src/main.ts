@@ -338,7 +338,7 @@ function frame(now: number): void {
     currState.energy,
     currState.godMode,
   );
-  hud.update(currState, currState.energy, debug);
+  hud.update(currState, input, debug);
 
   requestAnimationFrame(frame);
 }

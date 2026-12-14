@@ -1,16 +1,16 @@
 import { t } from './i18n';
+import { InputController, MoveDir } from './input';
 import {
-  ABILITY_SPECS,
   AbilityType,
   DebugSettings,
   FighterId,
   HP_BLOCKS,
   HP_PER_BLOCK,
   MAX_ENERGY,
-  OVERRIDE_DURATION_SEC,
   SimEvent,
   SimState,
   clamp,
+  getEffectiveAbilitySpec,
 } from './types';
 
 type BlockState = 'intact' | 'cracked' | 'broken';
@@ -87,8 +87,11 @@ export interface HudCallbacks {
 
 export class Hud {
   private hpBars: Record<FighterId, HpBarHandle>;
+  private bottomDock: HTMLElement;
+  private energyRow: HTMLElement;
   private energyFill: HTMLElement;
-  private energyText: HTMLElement;
+  private btnUnlockPower: HTMLButtonElement;
+  private moveKeys: Record<MoveDir, HTMLButtonElement>;
   private timerEl: HTMLElement;
   private scoreBlueEl: HTMLElement;
   private scoreRedEl: HTMLElement;
@@ -98,12 +101,13 @@ export class Hud {
 
   private abilityCards: Record<
     AbilityType,
-    Array<{ el: HTMLElement; cdFill: HTMLElement }>
+    Array<{ el: HTMLElement; cdFill: HTMLElement; syncPressed: boolean }>
   >;
   private userSpeedBtns: HTMLButtonElement[];
 
   private debugPanel: HTMLElement | null;
   private btnSlowMo: HTMLButtonElement | null = null;
+  private btnFillEnergy: HTMLButtonElement | null = null;
   private debugBody: HTMLElement | null = null;
   private debugToggleBtn: HTMLButtonElement | null = null;
 
@@ -112,8 +116,16 @@ export class Hud {
       blue: this.buildHpBar(this.q('#blue-hp-bar')),
       red: this.buildHpBar(this.q('#red-hp-bar')),
     };
+    this.bottomDock = this.q('#bottom-dock');
+    this.energyRow = this.q('.energy-row');
     this.energyFill = this.q('#energy-fill');
-    this.energyText = this.q('#energy-text');
+    this.btnUnlockPower = this.q('#btn-unlock-power') as HTMLButtonElement;
+    this.moveKeys = {
+      up: this.q('#key-w') as HTMLButtonElement,
+      down: this.q('#key-s') as HTMLButtonElement,
+      left: this.q('#key-a') as HTMLButtonElement,
+      right: this.q('#key-d') as HTMLButtonElement,
+    };
     this.timerEl = this.q('#round-timer');
     this.scoreBlueEl = this.q('#score-blue');
     this.scoreRedEl = this.q('#score-red');
@@ -123,20 +135,20 @@ export class Hud {
 
     this.abilityCards = {
       jab: [
-        { el: this.q('#ab-jab'), cdFill: this.q('#ab-jab .ab-cd') },
-        { el: this.q('#mab-jab'), cdFill: this.q('#mab-jab .ab-cd') },
+        { el: this.q('#ab-jab'), cdFill: this.q('#ab-jab .ab-cd'), syncPressed: true },
+        { el: this.q('#mab-jab'), cdFill: this.q('#mab-jab .ab-cd'), syncPressed: false },
       ],
       push: [
-        { el: this.q('#ab-push'), cdFill: this.q('#ab-push .ab-cd') },
-        { el: this.q('#mab-push'), cdFill: this.q('#mab-push .ab-cd') },
+        { el: this.q('#ab-push'), cdFill: this.q('#ab-push .ab-cd'), syncPressed: true },
+        { el: this.q('#mab-push'), cdFill: this.q('#mab-push .ab-cd'), syncPressed: false },
       ],
       block: [
-        { el: this.q('#ab-block'), cdFill: this.q('#ab-block .ab-cd') },
-        { el: this.q('#mab-block'), cdFill: this.q('#mab-block .ab-cd') },
+        { el: this.q('#ab-block'), cdFill: this.q('#ab-block .ab-cd'), syncPressed: true },
+        { el: this.q('#mab-block'), cdFill: this.q('#mab-block .ab-cd'), syncPressed: false },
       ],
       dash: [
-        { el: this.q('#ab-dash'), cdFill: this.q('#ab-dash .ab-cd') },
-        { el: this.q('#mab-dash'), cdFill: this.q('#mab-dash .ab-cd') },
+        { el: this.q('#ab-dash'), cdFill: this.q('#ab-dash .ab-cd'), syncPressed: true },
+        { el: this.q('#mab-dash'), cdFill: this.q('#mab-dash .ab-cd'), syncPressed: false },
       ],
     };
 
@@ -163,10 +175,12 @@ export class Hud {
     }
 
     this.btnSlowMo = this.q('#btn-slowmo') as HTMLButtonElement;
+    this.btnFillEnergy = document.querySelector<HTMLButtonElement>('#btn-fill-energy');
     this.debugBody = this.q('#debug-body');
     this.debugToggleBtn = this.q('#debug-toggle') as HTMLButtonElement;
 
     this.btnSlowMo.addEventListener('click', () => callbacks.onToggleSlowMo());
+    this.btnFillEnergy?.addEventListener('click', () => callbacks.onFillEnergy?.());
 
     this.debugToggleBtn.addEventListener('click', () => {
       if (!this.debugBody || !this.debugToggleBtn) return;
@@ -305,30 +319,45 @@ export class Hud {
     return el;
   }
 
-  update(sim: SimState, energy: number, debug: DebugSettings): void {
+  update(sim: SimState, input: InputController, debug: DebugSettings): void {
     this.updateHpBar('blue', sim.blue.hp);
     this.updateHpBar('red', sim.red.hp);
 
-    const energyPct = clamp((energy / MAX_ENERGY) * 100, 0, 100);
-    const secLeft = (energy / MAX_ENERGY) * OVERRIDE_DURATION_SEC;
+    const energyPct = clamp((sim.energy / MAX_ENERGY) * 100, 0, 100);
     this.energyFill.style.setProperty('--fill', `${energyPct.toFixed(1)}%`);
-    this.energyText.textContent = `${secLeft.toFixed(1)}${t('energy.unit')}`;
+
+    const isEnergyFull = sim.energy >= MAX_ENERGY && !sim.godMode;
+    const powerReady = isEnergyFull && !sim.roundOver;
+    this.energyRow.classList.toggle('is-full', isEnergyFull);
+    this.energyRow.classList.toggle('is-burning', sim.godMode);
+
+    this.bottomDock.dataset.mode = sim.godMode ? 'god' : 'auto';
+    this.bottomDock.dataset.powerReady = powerReady ? 'true' : 'false';
+    this.btnUnlockPower.disabled = !powerReady;
+    this.btnUnlockPower.classList.toggle('is-ready', powerReady);
 
     this.timerEl.textContent = sim.timeLeft.toFixed(1);
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
     this.scoreBlueEl.textContent = String(sim.scores.blue);
     this.scoreRedEl.textContent = String(sim.scores.red);
 
-    // Ability cooldown overlays (desktop cards + mobile buttons)
+    for (const dir of ['up', 'down', 'left', 'right'] as const) {
+      this.moveKeys[dir].classList.toggle('pressed', input.isMoveDirActive(dir));
+    }
+
+    // Ability cooldown overlays (desktop keycaps + mobile buttons)
     const abilities: AbilityType[] = ['jab', 'push', 'block', 'dash'];
     for (const ab of abilities) {
       const cd = sim.blue.cooldowns[ab];
-      const maxCd = ABILITY_SPECS[ab].cooldown;
+      const maxCd = getEffectiveAbilitySpec(ab, sim.godMode).cooldown;
       const ratio = clamp(cd / maxCd, 0, 1);
       for (const card of this.abilityCards[ab]) {
         card.cdFill.style.height = `${(ratio * 100).toFixed(1)}%`;
         card.el.classList.toggle('ready', cd <= 0.01);
         card.el.classList.toggle('active', sim.blue.action === ab);
+        if (card.syncPressed) {
+          card.el.classList.toggle('pressed', input.isAbilityInputPressed(ab));
+        }
       }
     }
 
