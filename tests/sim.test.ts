@@ -1040,3 +1040,52 @@ test('losing a round does not grant Blue round-win bonus energy', () => {
   assert.equal(state.energy, 30);
   assert.equal(events.some((e) => e.type === 'energy_gain'), false);
 });
+
+test('BotAI holds off attacking during enemy windup when block is ready', () => {
+  const ai = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 52);
+  state.red.action = 'jab';
+  state.red.actionPhase = 'windup';
+  state.red.actionElapsed = 0.05;
+  state.red.attackSeq = 1;
+
+  // Step a few ticks while enemy is still early in windup; bot should stay free to parry
+  for (let i = 0; i < 4; i++) {
+    const cmd = ai.decide(state.blue, state.red, true);
+    assert.equal(cmd.ability, null);
+  }
+});
+
+test('BotAI blocks incoming enemy windup near the arena edge', () => {
+  const origRandom = Math.random;
+  Math.random = () => 0.1;
+  try {
+    const ai = new BotAI(0);
+    const state = createInitialSimState();
+    groundFighters(state);
+    state.blue.x = ARENA_RADIUS - 30;
+    state.blue.y = 0;
+    state.red.x = ARENA_RADIUS - 82;
+    state.red.y = 0;
+    state.red.action = 'push';
+    state.red.actionPhase = 'windup';
+    state.red.actionElapsed = ABILITY_SPECS.push.windup - 0.10;
+    state.red.attackSeq = 2;
+
+    const cmd = ai.decide(state.blue, state.red, true);
+    assert.equal(cmd.ability, 'block');
+  } finally {
+    Math.random = origRandom;
+  }
+});
+
+test('BotAI immediately punishes a stunned enemy with push when ready', () => {
+  const ai = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 52);
+  state.red.hitstun = 0.9;
+
+  const cmd = ai.decide(state.blue, state.red, true);
+  assert.equal(cmd.ability, 'push');
+});

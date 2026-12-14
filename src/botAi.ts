@@ -61,7 +61,48 @@ export class BotAI {
     let moveY = 0;
     let ability: AbilityType | null = null;
 
-    // Priority 1: Edge instinct (< 45px from arena rim)
+    const enemyWindingUp =
+      (enemy.action === 'jab' || enemy.action === 'push') &&
+      enemy.actionPhase === 'windup';
+    const enemyWindupLeft =
+      enemyWindingUp && (enemy.action === 'jab' || enemy.action === 'push')
+        ? ABILITY_SPECS[enemy.action].windup - enemy.actionElapsed
+        : Infinity;
+    const blockReady = self.cooldowns.block <= 0;
+    const blockWindow = ABILITY_SPECS.block.active * 0.85; // 0.17s — fires right before impact
+    const inBlockRange = enemyDist < 88;
+
+    // Decide once per enemy swing whether we intend to bait & block it (85% normal, 92% near edge or vs push)
+    const shouldBaitBlock =
+      effectiveAllowAbilities &&
+      enemyWindingUp &&
+      inBlockRange &&
+      blockReady &&
+      self.hitstun <= 0;
+
+    let reactiveBlockOrDash: AbilityType | null = null;
+    if (
+      effectiveAllowAbilities &&
+      enemyWindingUp &&
+      enemyWindupLeft <= blockWindow &&
+      inBlockRange &&
+      self.action === null &&
+      self.hitstun <= 0 &&
+      enemy.attackSeq !== this.reactedEnemyAttackSeq
+    ) {
+      this.reactedEnemyAttackSeq = enemy.attackSeq;
+      const reactionChance =
+        distToEdge < 55 || enemy.action === 'push' ? 0.92 : 0.85;
+      if (Math.random() < reactionChance) {
+        if (blockReady) {
+          reactiveBlockOrDash = 'block';
+        } else if (self.cooldowns.dash <= 0) {
+          reactiveBlockOrDash = 'dash';
+        }
+      }
+    }
+
+    // Priority 1: Edge instinct (< 45px from arena rim) — still blocks incoming strikes!
     if (distToEdge < 45 && myCenterDist > 0.001) {
       const toCenterX = -self.x / myCenterDist;
       const toCenterY = -self.y / myCenterDist;
@@ -80,55 +121,42 @@ export class BotAI {
         moveY = toCenterY * 0.88 + tangentY * 0.28;
       }
 
-      // Emergency dash inward if critically close to edge
-      if (effectiveAllowAbilities && distToEdge < 26 && self.cooldowns.dash <= 0 && self.action === null) {
+      if (reactiveBlockOrDash === 'block') {
+        ability = 'block';
+      } else if (
+        effectiveAllowAbilities &&
+        distToEdge < 26 &&
+        self.cooldowns.dash <= 0 &&
+        self.action === null
+      ) {
         ability = 'dash';
       }
 
       return { moveX, moveY, lookAngle, ability };
     }
 
-    // Priority 2: Reaction to enemy attack windup (65% chance rolled once near impact window)
-    const enemyWindingUp =
-      (enemy.action === 'jab' || enemy.action === 'push') &&
-      enemy.actionPhase === 'windup';
-    const enemyWindupLeft =
-      enemyWindingUp && (enemy.action === 'jab' || enemy.action === 'push')
-        ? ABILITY_SPECS[enemy.action].windup - enemy.actionElapsed
-        : Infinity;
-
-    if (
-      effectiveAllowAbilities &&
-      enemyWindingUp &&
-      enemyWindupLeft <= ABILITY_SPECS.block.active * 0.9 &&
-      enemyDist < 84 &&
-      enemy.attackSeq !== this.reactedEnemyAttackSeq
-    ) {
-      this.reactedEnemyAttackSeq = enemy.attackSeq;
-      if (Math.random() < 0.65 && self.action === null && self.hitstun <= 0) {
-        if (self.cooldowns.block <= 0) {
-          ability = 'block';
-        } else if (self.cooldowns.dash <= 0) {
-          ability = 'dash';
-          // Lateral dash away from attack line
-          moveX = -dirToEnemyY * this.strafeDir;
-          moveY = dirToEnemyX * this.strafeDir;
-          return { moveX, moveY, lookAngle, ability };
-        }
-      }
+    // Priority 2: Reaction to enemy attack windup
+    if (reactiveBlockOrDash === 'block') {
+      ability = 'block';
+    } else if (reactiveBlockOrDash === 'dash') {
+      ability = 'dash';
+      moveX = -dirToEnemyY * this.strafeDir;
+      moveY = dirToEnemyX * this.strafeDir;
+      return { moveX, moveY, lookAngle, ability };
     }
 
-    // Priority 3: Positioning & Strafe (keep 65-85px mid-range, close in to attack)
+    // Priority 3: Positioning & Strafe (close in immediately to punish stunned enemy)
     const perpX = -dirToEnemyY * this.strafeDir;
     const perpY = dirToEnemyX * this.strafeDir;
+    const enemyStunned = enemy.hitstun > 0.25;
 
     const readyToAttack =
-      self.cooldowns.jab <= 0 || self.cooldowns.push <= 0;
-    const targetDist = readyToAttack ? 56 : this.preferredRange;
+      enemyStunned || self.cooldowns.jab <= 0 || self.cooldowns.push <= 0;
+    const targetDist = enemyStunned ? 48 : readyToAttack ? 56 : this.preferredRange;
 
     if (enemyDist > targetDist + 10) {
-      moveX = dirToEnemyX * 0.88 + perpX * 0.35;
-      moveY = dirToEnemyY * 0.88 + perpY * 0.35;
+      moveX = dirToEnemyX * (enemyStunned ? 0.98 : 0.88) + perpX * (enemyStunned ? 0.12 : 0.35);
+      moveY = dirToEnemyY * (enemyStunned ? 0.98 : 0.88) + perpY * (enemyStunned ? 0.12 : 0.35);
     } else if (enemyDist < targetDist - 14) {
       moveX = -dirToEnemyX * 0.55 + perpX * 0.80;
       moveY = -dirToEnemyY * 0.55 + perpY * 0.80;
@@ -137,14 +165,19 @@ export class BotAI {
       moveY = perpY * 0.85 + dirToEnemyY * 0.15;
     }
 
-    // Priority 4: Attack decision when in strike range (< 62px)
+    // Priority 4: Attack decision when in strike range (< 64px)
+    // Hold attack while waiting to parry an incoming windup with ready block
+    const waitingToParry =
+      shouldBaitBlock && enemy.attackSeq !== this.reactedEnemyAttackSeq;
+
     if (
       effectiveAllowAbilities &&
       ability === null &&
-      enemyDist < 62 &&
+      !waitingToParry &&
+      enemyDist < 64 &&
       self.action === null &&
       self.hitstun <= 0 &&
-      this.attackDelayTimer <= 0
+      (enemyStunned || this.attackDelayTimer <= 0)
     ) {
       const enemyBlocking =
         enemy.action === 'block' && enemy.actionPhase === 'active';
@@ -153,7 +186,7 @@ export class BotAI {
         const enemyCloserToEdge =
           enemyCenterDist > myCenterDist + 10 || enemyCenterDist > 135;
 
-        if (enemyCloserToEdge && self.cooldowns.push <= 0) {
+        if ((enemyStunned || enemyCloserToEdge) && self.cooldowns.push <= 0) {
           ability = 'push';
           this.attackDelayTimer = 0.08 + Math.random() * 0.14;
         } else if (self.cooldowns.jab <= 0) {
