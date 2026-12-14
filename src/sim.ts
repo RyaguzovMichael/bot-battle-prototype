@@ -82,7 +82,7 @@ export function createInitialSimState(): SimState {
     scores: { blue: 0, red: 0 },
     blue: createFighter('blue', -110, 0, 0),
     red: createFighter('red', 110, 0, Math.PI),
-    energy: 0,
+    energy: MAX_ENERGY,
     godMode: false,
     godActivationTimer: 0,
   };
@@ -93,7 +93,7 @@ export function resetRound(state: SimState, resetScores = false): void {
     state.scores.blue = 0;
     state.scores.red = 0;
     state.roundNumber = 1;
-    state.energy = 0;
+    state.energy = MAX_ENERGY;
     state.godMode = false;
     state.godActivationTimer = 0;
   } else {

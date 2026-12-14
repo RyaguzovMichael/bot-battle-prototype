@@ -76,9 +76,17 @@ function activateGodModeImmediately(state: SimState): SimEvent[] {
   return events;
 }
 
-test('initial energy starts at 0 and charges on Blue unblocked jab in auto mode', () => {
+test('initial sim state starts with full energy ready to unlock God Mode', () => {
   const state = createInitialSimState();
-  assert.equal(state.energy, 0);
+
+  assert.equal(state.energy, MAX_ENERGY);
+  assert.equal(state.godMode, false);
+  assert.equal(state.blue.godMode, false);
+});
+
+test('energy charges on Blue unblocked jab in auto mode', () => {
+  const state = createInitialSimState();
+  state.energy = 0;
   positionCloseForDuel(state);
 
   const events = stepTicks(
@@ -94,6 +102,7 @@ test('initial energy starts at 0 and charges on Blue unblocked jab in auto mode'
 
 test('energy charges on Blue unblocked push in auto mode', () => {
   const state = createInitialSimState();
+  state.energy = 0;
   positionCloseForDuel(state);
 
   const events = stepTicks(
@@ -125,6 +134,7 @@ test('energy_full event emits once when Blue reaches MAX_ENERGY in auto mode', (
 
 test('energy does not charge when Red hits Blue in auto mode', () => {
   const state = createInitialSimState();
+  state.energy = 0;
   positionCloseForDuel(state);
 
   const events = stepTicks(
@@ -140,6 +150,7 @@ test('energy does not charge when Red hits Blue in auto mode', () => {
 
 test('energy does not charge when Blue attack is blocked by Red', () => {
   const state = createInitialSimState();
+  state.energy = 0;
   positionCloseForDuel(state);
 
   const events = stepTicks(
@@ -164,15 +175,15 @@ test('energy persists across normal round reset', () => {
   assert.equal(state.roundNumber, 2);
 });
 
-test('energy and godMode clear on full match reset', () => {
+test('full match reset restores full energy and clears godMode', () => {
   const state = createInitialSimState();
-  state.energy = 85;
+  state.energy = 35;
   state.godMode = true;
   state.blue.godMode = true;
 
   resetRound(state, true);
 
-  assert.equal(state.energy, 0);
+  assert.equal(state.energy, MAX_ENERGY);
   assert.equal(state.godMode, false);
   assert.equal(state.blue.godMode, false);
 });
