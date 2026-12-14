@@ -1,4 +1,9 @@
 export const ARENA_RADIUS = 230;
+export const SPAWN_RADIUS = 110;
+export const DROP_IN_DURATION = 0.55;
+export const GOD_RESPAWN_MIN_DIST = 105;
+export const GOD_RESPAWN_MAX_DIST = 190;
+export const GOD_RESPAWN_EDGE_MARGIN = 62;
 export const EDGE_DANGER_RATIO = 0.45;
 export const EDGE_DANGER_THRESHOLD = ARENA_RADIUS * (1 - EDGE_DANGER_RATIO);
 export const FIGHTER_RADIUS = 24;
@@ -133,6 +138,7 @@ export interface FighterState {
   jabSeq: number;
   godMode: boolean;
   ringOut: boolean;
+  dropTimer: number;
   cooldowns: Record<AbilityType, number>;
 }
 
@@ -197,7 +203,9 @@ export type SimEvent =
   | { type: 'energy_full' }
   | { type: 'god_activate_start'; x: number; y: number }
   | { type: 'god_blast'; x: number; y: number }
-  | { type: 'god_mode_end' };
+  | { type: 'god_mode_end' }
+  | { type: 'drop_land'; fighter: FighterId; x: number; y: number }
+  | { type: 'god_enemy_respawn'; x: number; y: number };
 
 export interface SimState {
   tick: number;

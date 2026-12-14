@@ -3,12 +3,18 @@ import test from 'node:test';
 
 import { BotAI } from '../src/botAi';
 import { InputLogic } from '../src/input';
-import { createInitialSimState, resetRound, stepSim } from '../src/sim';
+import {
+  createInitialSimState,
+  pickGodRespawnPosition,
+  resetRound,
+  stepSim,
+} from '../src/sim';
 import {
   ABILITY_SPECS,
   ARENA_RADIUS,
   BLOCK_COUNTER_STUN,
   ControlCommand,
+  DROP_IN_DURATION,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
   GOD_ACTION_ENERGY_COST,
@@ -23,10 +29,13 @@ import {
   GOD_PASSIVE_DRAIN_PER_SEC,
   GOD_PUSH_BLOCKED_KB_MULT,
   GOD_PUSH_KB_MULT,
+  GOD_RESPAWN_EDGE_MARGIN,
+  GOD_RESPAWN_MIN_DIST,
   HP_PER_BLOCK,
   MAX_ENERGY,
   MAX_HP,
   SIM_DT,
+  SPAWN_RADIUS,
   SimEvent,
   SimState,
   clamp,
@@ -37,7 +46,13 @@ function idleCmd(lookAngle = 0): ControlCommand {
   return { moveX: 0, moveY: 0, lookAngle, ability: null };
 }
 
+function groundFighters(state: SimState): void {
+  state.blue.dropTimer = 0;
+  state.red.dropTimer = 0;
+}
+
 function positionCloseForDuel(state: SimState, dist = 52): void {
+  groundFighters(state);
   state.blue.x = -dist * 0.5;
   state.blue.y = 0;
   state.blue.vx = 0;
@@ -68,6 +83,7 @@ function stepTicks(
 }
 
 function activateGodModeImmediately(state: SimState): SimEvent[] {
+  groundFighters(state);
   state.energy = MAX_ENERGY;
   const freezeTicks = Math.round(GOD_ACTIVATION_DURATION / SIM_DT);
   const events = stepTicks(
@@ -241,6 +257,7 @@ test('God Mode freezes Blue during activation and blasts Red away when activatio
 
 test('God Mode activation restores Blue HP to full', () => {
   const state = createInitialSimState();
+  groundFighters(state);
   state.blue.hp = 2;
   state.energy = MAX_ENERGY;
 
@@ -506,17 +523,19 @@ test('God Mode resets immediately when Blue loses by timeout', () => {
   assert.equal(events.some((e) => e.type === 'god_mode_end'), true);
 });
 
-test('God Mode persists into the next round when Blue wins the round', () => {
+test('God Mode persists into the next round when Blue wins the round by timeout', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
-  state.red.x = ARENA_RADIUS + 5;
-  state.red.y = 0;
+  state.blue.hp = 8;
+  state.red.hp = 4;
+  state.timeLeft = SIM_DT * 0.5;
 
   const events: SimEvent[] = [];
   stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
 
   assert.equal(state.roundOver, true);
   assert.equal(state.lastWinner, 'blue');
+  assert.equal(state.lastEndReason, 'timeout');
   assert.equal(state.godMode, true);
   assert.equal(state.blue.godMode, true);
   assert.ok(state.energy > 0);
@@ -561,6 +580,7 @@ test('God Mode attacker is immune to block counter-stun', () => {
 
 test('dash completes instantaneously on a single tick with full burst velocity', () => {
   const state = createInitialSimState();
+  positionCloseForDuel(state, 160);
   const startX = state.blue.x;
 
   stepSim(state, { ...idleCmd(0), ability: 'dash' }, idleCmd(Math.PI), []);
@@ -855,4 +875,120 @@ test('InputLogic resets manual takeover flag when God Mode ends', () => {
   const cmd = input.buildBlueCommand(state, bot);
   assert.equal(cmd.ability, null);
   assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
+});
+
+test('initial state spawns Blue and Red opposite each other on SPAWN_RADIUS with dropTimer active', () => {
+  const state = createInitialSimState();
+
+  assert.ok(Math.abs(Math.hypot(state.blue.x, state.blue.y) - SPAWN_RADIUS) < 1e-6);
+  assert.ok(Math.abs(state.red.x + state.blue.x) < 1e-6);
+  assert.ok(Math.abs(state.red.y + state.blue.y) < 1e-6);
+  assert.equal(state.blue.dropTimer, DROP_IN_DURATION);
+  assert.equal(state.red.dropTimer, DROP_IN_DURATION);
+});
+
+test('resetRound spawns fighters opposite each other on SPAWN_RADIUS with dropTimer active', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.roundOver = true;
+
+  resetRound(state, false);
+
+  assert.ok(Math.abs(Math.hypot(state.blue.x, state.blue.y) - SPAWN_RADIUS) < 1e-6);
+  assert.ok(Math.abs(state.red.x + state.blue.x) < 1e-6);
+  assert.ok(Math.abs(state.red.y + state.blue.y) < 1e-6);
+  assert.equal(state.blue.dropTimer, DROP_IN_DURATION);
+  assert.equal(state.red.dropTimer, DROP_IN_DURATION);
+});
+
+test('falling fighters stay immobile and emit drop_land when dropTimer finishes', () => {
+  const state = createInitialSimState();
+  const startBlueX = state.blue.x;
+  const startBlueY = state.blue.y;
+  const dropTicks = Math.round(DROP_IN_DURATION / SIM_DT);
+
+  const midEvents = stepTicks(
+    state,
+    dropTicks - 1,
+    () => ({ moveX: 1, moveY: 0, lookAngle: 0, ability: 'jab' }),
+    () => ({ moveX: -1, moveY: 0, lookAngle: Math.PI, ability: 'push' }),
+  );
+
+  assert.ok(state.blue.dropTimer > 0);
+  assert.equal(state.blue.x, startBlueX);
+  assert.equal(state.blue.y, startBlueY);
+  assert.equal(state.blue.action, null);
+  assert.equal(midEvents.some((e) => e.type === 'drop_land'), false);
+
+  const landEvents: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), landEvents);
+
+  assert.equal(state.blue.dropTimer, 0);
+  assert.equal(state.red.dropTimer, 0);
+  assert.equal(landEvents.filter((e) => e.type === 'drop_land').length, 2);
+});
+
+test('God Mode keeps round active and drops a new Red enemy on KO', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  positionCloseForDuel(state);
+  state.red.hp = GOD_JAB_DAMAGE;
+
+  const events = stepTicks(
+    state,
+    10,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    () => idleCmd(Math.PI),
+  );
+
+  assert.equal(state.roundOver, false);
+  assert.equal(state.scores.blue, 1);
+  assert.equal(state.godMode, true);
+  assert.equal(events.some((e) => e.type === 'ko_explode' && e.loser === 'red'), true);
+  assert.equal(events.some((e) => e.type === 'god_enemy_respawn'), true);
+  assert.equal(state.red.hp, MAX_HP);
+  assert.equal(state.red.ringOut, false);
+  assert.ok(state.red.dropTimer > 0);
+});
+
+test('God Mode keeps round active and drops a new Red enemy on ring-out', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  state.blue.x = 0;
+  state.blue.y = 0;
+  state.red.x = ARENA_RADIUS + 5;
+  state.red.y = 0;
+
+  const events: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+
+  assert.equal(state.roundOver, false);
+  assert.equal(state.scores.blue, 1);
+  assert.equal(state.godMode, true);
+  assert.equal(events.some((e) => e.type === 'ring_out' && e.loser === 'red'), true);
+  assert.equal(events.some((e) => e.type === 'god_enemy_respawn'), true);
+  assert.equal(state.red.hp, MAX_HP);
+  assert.equal(state.red.ringOut, false);
+  assert.equal(state.red.dropTimer, DROP_IN_DURATION);
+});
+
+test('pickGodRespawnPosition stays away from arena edge and not too close to Blue', () => {
+  const state = createInitialSimState();
+  const maxArenaR = ARENA_RADIUS - GOD_RESPAWN_EDGE_MARGIN;
+  const bluePositions = [
+    { x: 0, y: 0 },
+    { x: 120, y: 0 },
+    { x: -150, y: 90 },
+    { x: 0, y: -195 },
+  ];
+
+  for (const bp of bluePositions) {
+    state.blue.x = bp.x;
+    state.blue.y = bp.y;
+    for (let i = 0; i < 20; i++) {
+      const pos = pickGodRespawnPosition(state.blue);
+      assert.ok(Math.hypot(pos.x, pos.y) <= maxArenaR + 1e-6);
+      assert.ok(Math.hypot(pos.x - bp.x, pos.y - bp.y) >= GOD_RESPAWN_MIN_DIST - 1e-6);
+    }
+  }
 });

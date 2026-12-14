@@ -1,6 +1,7 @@
 import { SpotlightState, drawLightningBolt } from './scrapyardScene';
 import {
   ARENA_RADIUS,
+  DROP_IN_DURATION,
   EDGE_DANGER_THRESHOLD,
   FIGHTER_RADIUS,
   FighterId,
@@ -128,17 +129,76 @@ export function drawDetailedFighter(
   const shudderX = electrocuting ? Math.sin(totalTime * 95) * 3.5 : 0;
   const shudderY = electrocuting ? Math.cos(totalTime * 113) * 3.5 : 0;
 
+  const isDropping = f.dropTimer > 0 && !f.ringOut;
+  let dropOffsetY = 0;
+  let dropScale = 1;
+  let dropAlpha = 1;
+
+  if (isDropping) {
+    const progress = 1 - clamp(f.dropTimer / DROP_IN_DURATION, 0, 1);
+    const fallT = progress * progress;
+    const alt = 1 - fallT;
+    dropOffsetY = -alt * 270;
+    dropScale = 1 + alt * 0.52;
+    dropAlpha = clamp(progress / 0.14, 0, 1);
+
+    // Ground landing shadow & shrinking drop-zone reticle at (f.x, f.y)
+    ctx.save();
+    ctx.translate(f.x, f.y);
+
+    const shadowRx = 7 + fallT * 15;
+    const shadowRy = 5.5 + fallT * 11.5;
+    ctx.fillStyle = `rgba(3, 5, 10, ${(0.14 + fallT * 0.44).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 1.5, shadowRx, shadowRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const ringR = 19 + alt * 18;
+    ctx.strokeStyle = isBlue ? '#38BDF8' : '#F43F5E';
+    ctx.globalAlpha = (0.3 + (1 - alt) * 0.4) * dropAlpha;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Vertical air-entry streak trailing behind the falling bot
+    if (alt > 0.04) {
+      const streakTop = dropOffsetY - 68 * alt;
+      const streakGrad = ctx.createLinearGradient(0, dropOffsetY, 0, streakTop);
+      streakGrad.addColorStop(
+        0,
+        isBlue ? 'rgba(125, 211, 252, 0.55)' : 'rgba(251, 113, 133, 0.55)',
+      );
+      streakGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.strokeStyle = streakGrad;
+      ctx.globalAlpha = dropAlpha * 0.85;
+      ctx.lineWidth = 4.5 * (0.5 + alt * 0.5);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, dropOffsetY);
+      ctx.lineTo(0, streakTop);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
   ctx.save();
-  ctx.translate(f.x + shudderX, f.y + shudderY);
+  ctx.translate(f.x + shudderX, f.y + shudderY + dropOffsetY);
   if (f.ringOut) {
     ctx.scale(ringScale, ringScale);
     ctx.globalAlpha = ringScale;
+  } else if (isDropping) {
+    ctx.scale(dropScale * godScale, dropScale * godScale);
+    ctx.globalAlpha = dropAlpha;
   } else if (celebrating || godActive) {
     ctx.scale(celebBodyScale, celebBodyScale);
   }
 
   // 0. Dynamic directional shadows cast away from each tracking spotlight + contact shadow
-  if (!f.ringOut) {
+  if (!f.ringOut && !isDropping) {
     // Grounding contact shadow directly beneath the chassis
     ctx.save();
     ctx.fillStyle = 'rgba(4, 6, 12, 0.34)';

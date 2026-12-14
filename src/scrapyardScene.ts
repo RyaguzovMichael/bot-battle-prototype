@@ -994,6 +994,86 @@ export class ScrapyardScene {
     ctx.restore();
   }
 
+  stampDropCrater(x: number, y: number): void {
+    const ctx = this.decalCtx;
+    ctx.save();
+    ctx.scale(DECAL_TEX_SCALE, DECAL_TEX_SCALE);
+    ctx.translate(DECAL_WORLD_SIZE * 0.5, DECAL_WORLD_SIZE * 0.5);
+    ctx.beginPath();
+    ctx.arc(0, 0, ARENA_RADIUS - 4, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.translate(x, y);
+
+    // 1. Outer scorched impact dust ring
+    const scorch = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+    scorch.addColorStop(0, 'rgba(4, 7, 13, 0.68)');
+    scorch.addColorStop(0.55, 'rgba(10, 14, 24, 0.42)');
+    scorch.addColorStop(1, 'rgba(10, 14, 24, 0)');
+    ctx.fillStyle = scorch;
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Dented metal crater lip (recessed dark ring + subtle steel highlight)
+    ctx.strokeStyle = 'rgba(3, 6, 12, 0.62)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 19, 17, this.rng() * Math.PI, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0.8, 0.8, 18.5, -0.4, Math.PI * 0.85);
+    ctx.stroke();
+
+    // 3. Jagged radial impact cracks in the steel deck
+    const cracks = 7;
+    const baseRot = this.rng() * Math.PI * 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < cracks; i++) {
+      const ang = baseRot + (i / cracks) * Math.PI * 2 + (this.rng() - 0.5) * 0.35;
+      const len = 21 + this.rng() * 14;
+      const midR = len * (0.48 + this.rng() * 0.14);
+      const midAng = ang + (this.rng() - 0.5) * 0.26;
+      const mx = Math.cos(midAng) * midR;
+      const my = Math.sin(midAng) * midR;
+      const ex = Math.cos(ang) * len;
+      const ey = Math.sin(ang) * len;
+
+      ctx.strokeStyle = 'rgba(3, 5, 10, 0.72)';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * 4, Math.sin(ang) * 4);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * 5 + 0.6, Math.sin(ang) * 5 + 0.6);
+      ctx.lineTo(mx + 0.6, my + 0.6);
+      ctx.lineTo(ex + 0.6, ey + 0.6);
+      ctx.stroke();
+    }
+
+    // 4. Small soot & gravel flecks around impact rim
+    for (let i = 0; i < 8; i++) {
+      const ang = this.rng() * Math.PI * 2;
+      const dist = 16 + this.rng() * 14;
+      const r = 1.1 + this.rng() * 1.9;
+      ctx.fillStyle = 'rgba(5, 8, 15, 0.42)';
+      ctx.beginPath();
+      ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   triggerExcitement(
     intensity: number,
     worldX: number,

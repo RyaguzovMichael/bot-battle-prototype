@@ -271,6 +271,10 @@ function processSimEvents(events: SimEvent[]): void {
       sound.playGodActivate();
     } else if (ev.type === 'god_blast') {
       sound.playGodBlast();
+    } else if (ev.type === 'drop_land') {
+      sound.playDropImpact();
+    } else if (ev.type === 'god_enemy_respawn') {
+      botRed.reset();
     }
   }
 }
@@ -321,7 +325,7 @@ function frame(now: number): void {
   if (!currState.roundOver) {
     let maxDist = 0;
     for (const f of [currState.blue, currState.red]) {
-      if (!f.ringOut && f.hp > 0) {
+      if (!f.ringOut && f.hp > 0 && f.dropTimer <= 0) {
         maxDist = Math.max(maxDist, Math.hypot(f.x, f.y));
       }
     }

@@ -4,6 +4,7 @@ import {
   AbilityType,
   BLOCK_COUNTER_STUN,
   ControlCommand,
+  DROP_IN_DURATION,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
   FIGHTER_RADIUS,
@@ -20,12 +21,16 @@ import {
   GOD_PASSIVE_DRAIN_PER_SEC,
   GOD_PUSH_BLOCKED_KB_MULT,
   GOD_PUSH_KB_MULT,
+  GOD_RESPAWN_EDGE_MARGIN,
+  GOD_RESPAWN_MAX_DIST,
+  GOD_RESPAWN_MIN_DIST,
   MAX_ENERGY,
   MAX_HP,
   ROUND_DURATION,
   ROUND_END_DELAY,
   RoundEndReason,
   SIM_DT,
+  SPAWN_RADIUS,
   SimEvent,
   SimState,
   clamp,
@@ -41,7 +46,13 @@ const MOVE_ACCEL_RATE = 14;
 const VELOCITY_DRAG = 4.5;
 const BLOCK_FACING_COS = Math.cos((105 * Math.PI) / 180);
 
-function createFighter(id: FighterId, x: number, y: number, lookAngle: number): FighterState {
+function createFighter(
+  id: FighterId,
+  x: number,
+  y: number,
+  lookAngle: number,
+  dropTimer = DROP_IN_DURATION,
+): FighterState {
   return {
     id,
     x,
@@ -63,6 +74,7 @@ function createFighter(id: FighterId, x: number, y: number, lookAngle: number): 
     jabSeq: 0,
     godMode: false,
     ringOut: false,
+    dropTimer,
     cooldowns: {
       jab: 0,
       push: 0,
@@ -72,7 +84,68 @@ function createFighter(id: FighterId, x: number, y: number, lookAngle: number): 
   };
 }
 
+function computeSpawnPair(): {
+  blueX: number;
+  blueY: number;
+  blueLook: number;
+  redX: number;
+  redY: number;
+  redLook: number;
+} {
+  const angle = Math.random() * Math.PI * 2;
+  const blueX = Math.cos(angle) * SPAWN_RADIUS;
+  const blueY = Math.sin(angle) * SPAWN_RADIUS;
+  return {
+    blueX,
+    blueY,
+    blueLook: normalizeAngle(angle + Math.PI),
+    redX: -blueX,
+    redY: -blueY,
+    redLook: normalizeAngle(angle),
+  };
+}
+
+export function pickGodRespawnPosition(blue: FighterState): { x: number; y: number } {
+  const maxArenaR = ARENA_RADIUS - GOD_RESPAWN_EDGE_MARGIN;
+  const minDist = GOD_RESPAWN_MIN_DIST;
+  const maxDist = GOD_RESPAWN_MAX_DIST;
+
+  for (let i = 0; i < 40; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = minDist + Math.random() * (maxDist - minDist);
+    const cx = blue.x + Math.cos(ang) * dist;
+    const cy = blue.y + Math.sin(ang) * dist;
+    if (Math.hypot(cx, cy) <= maxArenaR) {
+      return { x: cx, y: cy };
+    }
+  }
+
+  // Fallback: place opposite Blue toward the arena interior, safely inside maxArenaR
+  const blueDist = Math.hypot(blue.x, blue.y);
+  const baseAngle =
+    blueDist > 1 ? Math.atan2(-blue.y, -blue.x) : Math.random() * Math.PI * 2;
+  const jitter = (Math.random() - 0.5) * 0.7;
+  const dirAngle = baseAngle + jitter;
+  const targetDist = Math.min(maxDist, Math.max(minDist, blueDist + 30));
+  let x = blue.x + Math.cos(dirAngle) * targetDist;
+  let y = blue.y + Math.sin(dirAngle) * targetDist;
+  const r = Math.hypot(x, y);
+  if (r > maxArenaR && r > 0.001) {
+    x = (x / r) * maxArenaR;
+    y = (y / r) * maxArenaR;
+  }
+  return { x, y };
+}
+
+function respawnRedDuringGodMode(state: SimState, events: SimEvent[]): void {
+  const pos = pickGodRespawnPosition(state.blue);
+  const lookAngle = Math.atan2(state.blue.y - pos.y, state.blue.x - pos.x);
+  state.red = createFighter('red', pos.x, pos.y, lookAngle, DROP_IN_DURATION);
+  events.push({ type: 'god_enemy_respawn', x: pos.x, y: pos.y });
+}
+
 export function createInitialSimState(): SimState {
+  const spawn = computeSpawnPair();
   return {
     tick: 0,
     roundNumber: 1,
@@ -82,8 +155,8 @@ export function createInitialSimState(): SimState {
     lastWinner: null,
     lastEndReason: null,
     scores: { blue: 0, red: 0 },
-    blue: createFighter('blue', -110, 0, 0),
-    red: createFighter('red', 110, 0, Math.PI),
+    blue: createFighter('blue', spawn.blueX, spawn.blueY, spawn.blueLook),
+    red: createFighter('red', spawn.redX, spawn.redY, spawn.redLook),
     energy: MAX_ENERGY,
     godMode: false,
     godActivationTimer: 0,
@@ -104,14 +177,15 @@ export function resetRound(state: SimState, resetScores = false): void {
     }
     state.godActivationTimer = 0;
   }
+  const spawn = computeSpawnPair();
   state.timeLeft = ROUND_DURATION;
   state.roundOver = false;
   state.roundOverTimer = 0;
   state.lastWinner = null;
   state.lastEndReason = null;
-  state.blue = createFighter('blue', -110, 0, 0);
+  state.blue = createFighter('blue', spawn.blueX, spawn.blueY, spawn.blueLook);
   state.blue.godMode = state.godMode;
-  state.red = createFighter('red', 110, 0, Math.PI);
+  state.red = createFighter('red', spawn.redX, spawn.redY, spawn.redLook);
 }
 
 export function cloneFighterState(f: FighterState): FighterState {
@@ -189,6 +263,23 @@ function updateFighterStep(
   events: SimEvent[],
 ): { prevElapsed: number; currElapsed: number; activeAction: AbilityType | null; startedAbility: boolean } {
   tickFighterCooldowns(f);
+
+  if (f.dropTimer > 0) {
+    const nextDrop = f.dropTimer - SIM_DT;
+    f.dropTimer = nextDrop <= 1e-6 ? 0 : nextDrop;
+    f.vx = 0;
+    f.vy = 0;
+    f.speed = 0;
+    f.hitstun = 0;
+    f.action = null;
+    f.actionPhase = 'none';
+    f.actionElapsed = 0;
+    f.lookAngle = normalizeAngle(lerpAngle(f.lookAngle, cmd.lookAngle, 0.5));
+    if (f.dropTimer <= 0) {
+      events.push({ type: 'drop_land', fighter: f.id, x: f.x, y: f.y });
+    }
+    return { prevElapsed: 0, currElapsed: 0, activeAction: null, startedAbility: false };
+  }
 
   if (f.hitstun > 0) {
     f.hitstun = Math.max(0, f.hitstun - SIM_DT);
@@ -315,6 +406,7 @@ function evaluateAttackHit(
   };
 
   if (activeAction !== 'jab' && activeAction !== 'push') return empty;
+  if (attacker.dropTimer > 0 || target.dropTimer > 0) return empty;
   if (attacker.hitApplied || attacker.hitstun > 0) return empty;
 
   const spec = getEffectiveAbilitySpec(activeAction, attacker.godMode);
@@ -482,6 +574,8 @@ function applyAttackOutcome(
 }
 
 function resolveBodyCollision(a: FighterState, b: FighterState, aAnchored = false): void {
+  if (a.dropTimer > 0 || b.dropTimer > 0) return;
+
   let dx = b.x - a.x;
   let dy = b.y - a.y;
   let dist = Math.hypot(dx, dy);
@@ -639,7 +733,6 @@ function resolveRoundEndChecks(
   }
 
   if (redOut) {
-    state.red.ringOut = true;
     events.push({
       type: 'ring_out',
       loser: 'red',
@@ -648,6 +741,12 @@ function resolveRoundEndChecks(
       y: state.red.y,
       exitAngle: Math.atan2(state.red.y, state.red.x),
     });
+    if (state.godMode) {
+      state.scores.blue += 1;
+      respawnRedDuringGodMode(state, events);
+      return;
+    }
+    state.red.ringOut = true;
     finishRound(state, 'blue', 'ring_out', events);
     return;
   }
@@ -700,6 +799,11 @@ function resolveRoundEndChecks(
       vy: state.red.vy,
       lookAngle: state.red.lookAngle,
     });
+    if (state.godMode) {
+      state.scores.blue += 1;
+      respawnRedDuringGodMode(state, events);
+      return;
+    }
     finishRound(state, 'blue', 'ko', events);
     return;
   }
@@ -772,10 +876,17 @@ export function stepSim(
     return;
   }
 
-  state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
+  if (!(state.blue.dropTimer > 0 && state.red.dropTimer > 0)) {
+    state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
+  }
 
-  // Trigger God Mode activation when energy is full
-  if (blueCmd.activateGodMode && !state.godMode && state.energy >= MAX_ENERGY) {
+  // Trigger God Mode activation when energy is full and Blue has landed
+  if (
+    blueCmd.activateGodMode &&
+    !state.godMode &&
+    state.energy >= MAX_ENERGY &&
+    state.blue.dropTimer <= 0
+  ) {
     state.godMode = true;
     state.blue.godMode = true;
     state.blue.hp = MAX_HP;
@@ -828,20 +939,22 @@ export function stepSim(
     state.godActivationTimer = nextTimer <= 1e-6 ? 0 : nextTimer;
 
     if (state.godActivationTimer <= 0) {
-      const dx = state.red.x - state.blue.x;
-      const dy = state.red.y - state.blue.y;
-      const dist = Math.hypot(dx, dy);
-      const dirX = dist < 0.0001 ? Math.cos(state.blue.lookAngle) : dx / dist;
-      const dirY = dist < 0.0001 ? Math.sin(state.blue.lookAngle) : dy / dist;
-      const atten = clamp(1.15 - dist / (ARENA_RADIUS * 2.4), 0.65, 1.0);
+      if (state.red.dropTimer <= 0) {
+        const dx = state.red.x - state.blue.x;
+        const dy = state.red.y - state.blue.y;
+        const dist = Math.hypot(dx, dy);
+        const dirX = dist < 0.0001 ? Math.cos(state.blue.lookAngle) : dx / dist;
+        const dirY = dist < 0.0001 ? Math.sin(state.blue.lookAngle) : dy / dist;
+        const atten = clamp(1.15 - dist / (ARENA_RADIUS * 2.4), 0.65, 1.0);
 
-      state.red.vx += dirX * GOD_BLAST_KNOCKBACK * atten;
-      state.red.vy += dirY * GOD_BLAST_KNOCKBACK * atten;
-      state.red.hitstun = Math.max(state.red.hitstun, 0.28);
-      if (state.red.action && state.red.actionPhase === 'windup') {
-        state.red.action = null;
-        state.red.actionPhase = 'none';
-        state.red.actionElapsed = 0;
+        state.red.vx += dirX * GOD_BLAST_KNOCKBACK * atten;
+        state.red.vy += dirY * GOD_BLAST_KNOCKBACK * atten;
+        state.red.hitstun = Math.max(state.red.hitstun, 0.28);
+        if (state.red.action && state.red.actionPhase === 'windup') {
+          state.red.action = null;
+          state.red.actionPhase = 'none';
+          state.red.actionElapsed = 0;
+        }
       }
 
       events.push({ type: 'god_blast', x: state.blue.x, y: state.blue.y });

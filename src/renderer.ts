@@ -84,7 +84,7 @@ interface ShockwaveArc {
   color: string;
   age: number;
   life: number;
-  kind: 'push' | 'shield_ring' | 'edge_flash' | 'god_blast';
+  kind: 'push' | 'shield_ring' | 'edge_flash' | 'god_blast' | 'drop_impact';
 }
 
 interface BlockLightningArc {
@@ -584,6 +584,22 @@ export class Renderer {
             life: 0.55,
             kind: 'edge_flash',
           });
+          for (let i = 0; i < 14; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 85 + Math.random() * 195;
+            this.particles.push({
+              x: edgeX + (Math.random() - 0.5) * 10,
+              y: edgeY + (Math.random() - 0.5) * 10,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              size: 2.8 + Math.random() * 2.8,
+              color: i % 2 === 0 ? '#FFFFFF' : '#38BDF8',
+              age: 0,
+              life: 0.22 + Math.random() * 0.16,
+              rotation: Math.random() * Math.PI,
+              rotSpeed: (Math.random() - 0.5) * 14,
+            });
+          }
           this.shakeAmp = 6.0;
           this.shakeDuration = 0.28;
           this.shakeTimer = 0.28;
@@ -742,6 +758,68 @@ export class Renderer {
               rotSpeed: (Math.random() - 0.5) * 16,
             });
           }
+          break;
+        }
+        case 'drop_land': {
+          this.scrapyard.stampDropCrater(ev.x, ev.y);
+          this.scrapyard.triggerExcitement(0.45, ev.x, ev.y, 'hit');
+          this.shakeAmp = Math.max(this.shakeAmp, 4.8);
+          this.shakeDuration = 0.20;
+          this.shakeTimer = 0.20;
+
+          this.shockwaves.push({
+            x: ev.x,
+            y: ev.y,
+            angle: 0,
+            color: ev.fighter === 'blue' ? '#7DD3FC' : '#FDA4AF',
+            age: 0,
+            life: 0.28,
+            kind: 'drop_impact',
+          });
+
+          for (let i = 0; i < 10; i++) {
+            const ang = (i / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+            const spd = 45 + Math.random() * 65;
+            this.smoke.push({
+              x: ev.x + Math.cos(ang) * 8,
+              y: ev.y + Math.sin(ang) * 8,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              radius: 5 + Math.random() * 4.5,
+              alpha: 0.42,
+              age: 0,
+              life: 0.38 + Math.random() * 0.2,
+            });
+          }
+
+          for (let i = 0; i < 14; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 95 + Math.random() * 175;
+            this.particles.push({
+              x: ev.x + (Math.random() - 0.5) * 8,
+              y: ev.y + (Math.random() - 0.5) * 8,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              size: 2.5 + Math.random() * 3,
+              color:
+                i % 3 === 0
+                  ? '#FFFFFF'
+                  : i % 2 === 0
+                    ? '#FCD34D'
+                    : ev.fighter === 'blue'
+                      ? '#38BDF8'
+                      : '#FB7185',
+              age: 0,
+              life: 0.22 + Math.random() * 0.16,
+              rotation: Math.random() * Math.PI,
+              rotSpeed: (Math.random() - 0.5) * 14,
+            });
+          }
+          break;
+        }
+        case 'god_enemy_respawn': {
+          this.visuals.red = createFighterVisual();
+          this.dashTrailAccum.red = 0;
           break;
         }
         default:
@@ -1353,7 +1431,7 @@ export class Renderer {
     this.scrapyard.drawFloodlights(ctx, this.totalTime);
 
     // 9. Overhead player triangle & Floating terminal feedback texts
-    if (!blue.ringOut && !this.visuals.blue.shattered) {
+    if (!blue.ringOut && !this.visuals.blue.shattered && blue.dropTimer <= 0) {
       this.drawPlayerTriangle(ctx, blue);
     }
     this.drawFloatingTexts(ctx);
@@ -1373,6 +1451,11 @@ export class Renderer {
     b: FighterState,
     alpha: number,
   ): FighterState {
+    // Snap cleanly on mid-round respawn (e.g. Red respawning from the sky in God Mode)
+    if (b.dropTimer > a.dropTimer || Math.hypot(b.x - a.x, b.y - a.y) > 95) {
+      return { ...b };
+    }
+
     const actionElapsed =
       a.action === b.action
         ? a.actionElapsed + (b.actionElapsed - a.actionElapsed) * alpha
@@ -1387,6 +1470,7 @@ export class Renderer {
       lookAngle: lerpAngle(a.lookAngle, b.lookAngle, alpha),
       moveAngle: lerpAngle(a.moveAngle, b.moveAngle, alpha),
       stepPhase: a.stepPhase + (b.stepPhase - a.stepPhase) * alpha,
+      dropTimer: a.dropTimer + (b.dropTimer - a.dropTimer) * alpha,
       actionElapsed,
       actionPhase: b.action
         ? computeActionPhase(b.action, actionElapsed, b.godMode)
@@ -1550,6 +1634,11 @@ export class Renderer {
         ctx.lineWidth = 1.4 * (1 - p * 0.6);
         ctx.beginPath();
         ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (s.kind === 'drop_impact') {
+        ctx.lineWidth = 3.5 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, 14 + p * 38, 0, Math.PI * 2);
         ctx.stroke();
       } else {
         ctx.lineWidth = 5 * (1 - p * 0.5);

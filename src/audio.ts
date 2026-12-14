@@ -968,4 +968,49 @@ export class SoundEngine {
 
     this.playElectricSnap(1.0, 0);
   }
+
+  playDropImpact(): void {
+    const ctx = this.ensureContext();
+    const out = this.output;
+    if (!ctx || !out) return;
+
+    const now = ctx.currentTime;
+
+    // Heavy steel-platform sub-bass thud
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(125, now);
+    subOsc.frequency.exponentialRampToValueAtTime(30, now + 0.24);
+    subGain.gain.setValueAtTime(0.32, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    subOsc.connect(subGain);
+    subGain.connect(out);
+    subOsc.start(now);
+    subOsc.stop(now + 0.27);
+
+    // Metallic deck clang
+    this.scheduleScrapClank(ctx, now, 0.14, 235 + Math.random() * 55);
+
+    // Filtered dust & gravel crunch
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1100, now);
+      lp.frequency.exponentialRampToValueAtTime(180, now + 0.18);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.22, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+
+      noise.connect(lp);
+      lp.connect(nGain);
+      nGain.connect(out);
+      noise.start(now, Math.random() * 1.4, 0.20);
+      noise.stop(now + 0.20);
+    }
+  }
 }

@@ -47,6 +47,12 @@ export class BotAI {
     const dirToEnemyY = toEnemyY / enemyDist;
     const lookAngle = Math.atan2(toEnemyY, toEnemyX);
 
+    if (self.dropTimer > 0) {
+      return { moveX: 0, moveY: 0, lookAngle, ability: null };
+    }
+
+    const effectiveAllowAbilities = allowAbilities && enemy.dropTimer <= 0;
+
     const myCenterDist = Math.hypot(self.x, self.y);
     const enemyCenterDist = Math.hypot(enemy.x, enemy.y);
     const distToEdge = ARENA_RADIUS - myCenterDist;
@@ -75,7 +81,7 @@ export class BotAI {
       }
 
       // Emergency dash inward if critically close to edge
-      if (allowAbilities && distToEdge < 26 && self.cooldowns.dash <= 0 && self.action === null) {
+      if (effectiveAllowAbilities && distToEdge < 26 && self.cooldowns.dash <= 0 && self.action === null) {
         ability = 'dash';
       }
 
@@ -92,7 +98,7 @@ export class BotAI {
         : Infinity;
 
     if (
-      allowAbilities &&
+      effectiveAllowAbilities &&
       enemyWindingUp &&
       enemyWindupLeft <= ABILITY_SPECS.block.active * 0.9 &&
       enemyDist < 84 &&
@@ -133,7 +139,7 @@ export class BotAI {
 
     // Priority 4: Attack decision when in strike range (< 62px)
     if (
-      allowAbilities &&
+      effectiveAllowAbilities &&
       ability === null &&
       enemyDist < 62 &&
       self.action === null &&
