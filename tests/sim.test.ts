@@ -504,46 +504,32 @@ test('God Mode resets immediately when Blue is defeated by ring-out', () => {
   assert.equal(events.some((e) => e.type === 'god_mode_end'), true);
 });
 
-test('God Mode resets immediately when Blue loses by timeout', () => {
+test('round timer pauses and does not trigger timeout while God Mode is active', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
-  state.blue.hp = 4;
-  state.red.hp = 8;
-  state.timeLeft = SIM_DT * 0.5;
+  state.timeLeft = 12.5;
 
-  const events: SimEvent[] = [];
-  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+  stepTicks(state, 10, () => idleCmd(0), () => idleCmd(Math.PI));
 
-  assert.equal(state.roundOver, true);
-  assert.equal(state.lastWinner, 'red');
-  assert.equal(state.lastEndReason, 'timeout');
-  assert.equal(state.godMode, false);
-  assert.equal(state.blue.godMode, false);
-  assert.equal(state.energy, 0);
-  assert.equal(events.some((e) => e.type === 'god_mode_end'), true);
+  assert.equal(state.timeLeft, 12.5);
+  assert.equal(state.roundOver, false);
+  assert.equal(state.godMode, true);
 });
 
-test('God Mode persists into the next round when Blue wins the round by timeout', () => {
+test('round timer resumes counting down once God Mode ends', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
-  state.blue.hp = 8;
-  state.red.hp = 4;
-  state.timeLeft = SIM_DT * 0.5;
+  state.timeLeft = 10.0;
+  state.energy = GOD_PASSIVE_DRAIN_PER_SEC * SIM_DT * 0.5;
 
-  const events: SimEvent[] = [];
-  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+  // Tick 1: energy runs out and God Mode ends; timer was still paused during this tick
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  assert.equal(state.godMode, false);
+  assert.equal(state.timeLeft, 10.0);
 
-  assert.equal(state.roundOver, true);
-  assert.equal(state.lastWinner, 'blue');
-  assert.equal(state.lastEndReason, 'timeout');
-  assert.equal(state.godMode, true);
-  assert.equal(state.blue.godMode, true);
-  assert.ok(state.energy > 0);
-  assert.equal(events.some((e) => e.type === 'god_mode_end'), false);
-
-  resetRound(state, false);
-  assert.equal(state.godMode, true);
-  assert.equal(state.blue.godMode, true);
+  // Tick 2: God Mode is off, so timer resumes counting down
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  assert.ok(Math.abs(state.timeLeft - (10.0 - SIM_DT)) < 1e-9);
 });
 
 test('hitting an active block stuns the attacker for 1 second', () => {

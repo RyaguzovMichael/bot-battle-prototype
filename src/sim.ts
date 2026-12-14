@@ -808,8 +808,8 @@ function resolveRoundEndChecks(
     return;
   }
 
-  // Check Timeout
-  if (state.timeLeft <= 0) {
+  // Check Timeout (paused while God Mode is active)
+  if (!state.godMode && state.timeLeft <= 0) {
     if (state.blue.hp > state.red.hp) {
       finishRound(state, 'blue', 'timeout', events);
     } else if (state.red.hp > state.blue.hp) {
@@ -876,10 +876,6 @@ export function stepSim(
     return;
   }
 
-  if (!(state.blue.dropTimer > 0 && state.red.dropTimer > 0)) {
-    state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
-  }
-
   // Trigger God Mode activation when energy is full and Blue has landed
   if (
     blueCmd.activateGodMode &&
@@ -905,6 +901,10 @@ export function stepSim(
     );
 
     events.push({ type: 'god_activate_start', x: state.blue.x, y: state.blue.y });
+  }
+
+  if (!state.godMode && !(state.blue.dropTimer > 0 && state.red.dropTimer > 0)) {
+    state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
   }
 
   // Activation charge-freeze phase: Blue anchors in place and is invulnerable until radial blast
