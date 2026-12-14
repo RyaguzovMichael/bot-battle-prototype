@@ -883,6 +883,9 @@ export class Renderer {
       const refDist = Math.max(distBetweenBots, distPlayerToCam);
       const ratio = clamp(refDist / ARENA_RADIUS, 0, 1);
       targetDist = CAM_MIN_DIST + (CAM_MAX_DIST - CAM_MIN_DIST) * ratio;
+      if (sim.godMode) {
+        targetDist *= 1.16;
+      }
     } else if (this.cameraTarget.mode === 'fighter') {
       const f = sim[this.cameraTarget.id];
       const fLen = Math.hypot(f.x, f.y);
@@ -1356,12 +1359,13 @@ export class Renderer {
     this.drawFloatingTexts(ctx);
 
     ctx.restore();
-    ctx.restore();
 
     // Screen-space blue electric vignette enveloping the entire scene during God Mode
     if (overrideActive) {
       this.drawGodVignette(ctx, width, height);
     }
+
+    ctx.restore();
   }
 
   private interpolateFighter(
