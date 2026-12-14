@@ -368,6 +368,89 @@ test('God Mode drains energy passively, burns cost on ability start, and ends at
   assert.equal(endEvents.some((e) => e.type === 'god_mode_end'), true);
 });
 
+test('God Mode resets immediately and does not carry over when Blue is defeated by KO', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  positionCloseForDuel(state);
+  state.blue.hp = 1;
+
+  const events = stepTicks(
+    state,
+    8,
+    () => idleCmd(0),
+    (i) => ({ ...idleCmd(Math.PI), ability: i === 0 ? 'jab' : null }),
+  );
+
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'red');
+  assert.equal(state.godMode, false);
+  assert.equal(state.blue.godMode, false);
+  assert.equal(state.energy, 0);
+  assert.equal(events.some((e) => e.type === 'god_mode_end'), true);
+
+  resetRound(state, false);
+  assert.equal(state.godMode, false);
+  assert.equal(state.blue.godMode, false);
+  assert.equal(state.energy, 0);
+});
+
+test('God Mode resets immediately when Blue is defeated by ring-out', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  state.blue.x = ARENA_RADIUS + 5;
+  state.blue.y = 0;
+
+  const events: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'red');
+  assert.equal(state.godMode, false);
+  assert.equal(state.blue.godMode, false);
+  assert.equal(state.energy, 0);
+  assert.equal(events.some((e) => e.type === 'god_mode_end'), true);
+});
+
+test('God Mode resets immediately when Blue loses by timeout', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  state.blue.hp = 4;
+  state.red.hp = 8;
+  state.timeLeft = SIM_DT * 0.5;
+
+  const events: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'red');
+  assert.equal(state.lastEndReason, 'timeout');
+  assert.equal(state.godMode, false);
+  assert.equal(state.blue.godMode, false);
+  assert.equal(state.energy, 0);
+  assert.equal(events.some((e) => e.type === 'god_mode_end'), true);
+});
+
+test('God Mode persists into the next round when Blue wins the round', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  state.red.x = ARENA_RADIUS + 5;
+  state.red.y = 0;
+
+  const events: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'blue');
+  assert.equal(state.godMode, true);
+  assert.equal(state.blue.godMode, true);
+  assert.ok(state.energy > 0);
+  assert.equal(events.some((e) => e.type === 'god_mode_end'), false);
+
+  resetRound(state, false);
+  assert.equal(state.godMode, true);
+  assert.equal(state.blue.godMode, true);
+});
+
 test('jabSeq increments per jab and alternates right and left hands in jab_active events', () => {
   const state = createInitialSimState();
   positionCloseForDuel(state);

@@ -525,6 +525,17 @@ function finishRound(
   if (winner === 'blue') state.scores.blue += 1;
   else if (winner === 'red') state.scores.red += 1;
 
+  // Reset God Mode immediately if Blue was defeated
+  const blueDefeated =
+    state.blue.hp <= 0 || state.blue.ringOut || winner === 'red';
+  if (state.godMode && blueDefeated) {
+    state.energy = 0;
+    state.godMode = false;
+    state.blue.godMode = false;
+    state.godActivationTimer = 0;
+    events.push({ type: 'god_mode_end' });
+  }
+
   // Clear any mid-swing action so the winner transitions smoothly into celebration
   if (winner === 'blue' || winner === 'red') {
     const winFighter = state[winner];
