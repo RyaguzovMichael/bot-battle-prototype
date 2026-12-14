@@ -3,9 +3,22 @@ import {
   ARENA_RADIUS,
   AbilityType,
   ControlCommand,
+  ENERGY_GAIN_JAB,
+  ENERGY_GAIN_PUSH,
   FIGHTER_RADIUS,
   FighterId,
   FighterState,
+  GOD_ACTION_ENERGY_COST,
+  GOD_ACTIVATION_DURATION,
+  GOD_BLAST_KNOCKBACK,
+  GOD_DASH_CD_MULT,
+  GOD_INCOMING_KB_MULT,
+  GOD_JAB_DAMAGE,
+  GOD_MOVE_SPEED_MULT,
+  GOD_PASSIVE_DRAIN_PER_SEC,
+  GOD_PUSH_BLOCKED_KB_MULT,
+  GOD_PUSH_KB_MULT,
+  MAX_ENERGY,
   MAX_HP,
   ROUND_DURATION,
   ROUND_END_DELAY,
@@ -13,7 +26,9 @@ import {
   SIM_DT,
   SimEvent,
   SimState,
+  clamp,
   computeActionPhase,
+  getEffectiveAbilitySpec,
   getPhaseDuration,
   lerpAngle,
   normalizeAngle,
@@ -43,6 +58,8 @@ function createFighter(id: FighterId, x: number, y: number, lookAngle: number): 
     hitstun: 0,
     dashAngle: lookAngle,
     attackSeq: 0,
+    jabSeq: 0,
+    godMode: false,
     ringOut: false,
     cooldowns: {
       jab: 0,
@@ -65,6 +82,9 @@ export function createInitialSimState(): SimState {
     scores: { blue: 0, red: 0 },
     blue: createFighter('blue', -110, 0, 0),
     red: createFighter('red', 110, 0, Math.PI),
+    energy: 0,
+    godMode: false,
+    godActivationTimer: 0,
     blueOverriding: false,
   };
 }
@@ -74,8 +94,16 @@ export function resetRound(state: SimState, resetScores = false): void {
     state.scores.blue = 0;
     state.scores.red = 0;
     state.roundNumber = 1;
-  } else if (state.roundOver) {
-    state.roundNumber += 1;
+    state.energy = 0;
+    state.godMode = false;
+    state.blueOverriding = false;
+    state.godActivationTimer = 0;
+  } else {
+    if (state.roundOver) {
+      state.roundNumber += 1;
+    }
+    state.blueOverriding = state.godMode;
+    state.godActivationTimer = 0;
   }
   state.timeLeft = ROUND_DURATION;
   state.roundOver = false;
@@ -83,6 +111,7 @@ export function resetRound(state: SimState, resetScores = false): void {
   state.lastWinner = null;
   state.lastEndReason = null;
   state.blue = createFighter('blue', -110, 0, 0);
+  state.blue.godMode = state.godMode;
   state.red = createFighter('red', 110, 0, Math.PI);
 }
 
@@ -102,25 +131,37 @@ export function cloneSimState(s: SimState): SimState {
   };
 }
 
+function tickFighterCooldowns(f: FighterState): void {
+  const abilities: AbilityType[] = ['jab', 'push', 'block', 'dash'];
+  for (const ab of abilities) {
+    if (f.cooldowns[ab] > 0) {
+      f.cooldowns[ab] = Math.max(0, f.cooldowns[ab] - SIM_DT);
+    }
+  }
+}
+
 function tryStartAbility(
   f: FighterState,
   ability: AbilityType | null,
   moveX: number,
   moveY: number,
   events: SimEvent[],
-): void {
+): boolean {
   if (!ability || f.action !== null || f.hitstun > 0 || f.cooldowns[ability] > 0) {
-    return;
+    return false;
   }
 
-  const spec = ABILITY_SPECS[ability];
+  const spec = getEffectiveAbilitySpec(ability, f.godMode);
   f.action = ability;
   f.actionElapsed = 0;
-  f.actionPhase = computeActionPhase(ability, 0);
+  f.actionPhase = computeActionPhase(ability, 0, f.godMode);
   f.hitApplied = false;
   f.cooldowns[ability] = spec.cooldown;
 
-  if (ability === 'jab' || ability === 'push') {
+  if (ability === 'jab') {
+    f.attackSeq += 1;
+    f.jabSeq += 1;
+  } else if (ability === 'push') {
     f.attackSeq += 1;
   } else if (ability === 'block') {
     events.push({ type: 'block_start', fighter: f.id });
@@ -139,19 +180,16 @@ function tryStartAbility(
       angle: dashAngle,
     });
   }
+
+  return true;
 }
 
 function updateFighterStep(
   f: FighterState,
   cmd: ControlCommand,
   events: SimEvent[],
-): { prevElapsed: number; currElapsed: number; activeAction: AbilityType | null } {
-  const abilities: AbilityType[] = ['jab', 'push', 'block', 'dash'];
-  for (const ab of abilities) {
-    if (f.cooldowns[ab] > 0) {
-      f.cooldowns[ab] = Math.max(0, f.cooldowns[ab] - SIM_DT);
-    }
-  }
+): { prevElapsed: number; currElapsed: number; activeAction: AbilityType | null; startedAbility: boolean } {
+  tickFighterCooldowns(f);
 
   if (f.hitstun > 0) {
     f.hitstun = Math.max(0, f.hitstun - SIM_DT);
@@ -164,7 +202,7 @@ function updateFighterStep(
   const moveMag = Math.min(1, rawLen);
 
   // Trigger new ability if requested
-  tryStartAbility(f, cmd.ability, moveX, moveY, events);
+  const startedAbility = tryStartAbility(f, cmd.ability, moveX, moveY, events);
 
   // Rotation
   if (f.hitstun <= 0) {
@@ -182,19 +220,20 @@ function updateFighterStep(
     f.actionElapsed += SIM_DT;
     currElapsed = f.actionElapsed;
 
-    const totalDur = getPhaseDuration(f.action);
+    const totalDur = getPhaseDuration(f.action, f.godMode);
     if (f.actionElapsed >= totalDur) {
       f.action = null;
       f.actionPhase = 'none';
       f.actionElapsed = 0;
     } else {
-      f.actionPhase = computeActionPhase(f.action, f.actionElapsed);
+      f.actionPhase = computeActionPhase(f.action, f.actionElapsed, f.godMode);
     }
   }
 
   // Movement & physics
   const dragFactor = Math.exp(-VELOCITY_DRAG * SIM_DT);
   const isDashing = f.action === 'dash' && f.actionPhase === 'active';
+  const moveSpeed = MOVE_SPEED * (f.godMode ? GOD_MOVE_SPEED_MULT : 1.0);
 
   if (isDashing) {
     const dashSpeed = ABILITY_SPECS.dash.speed ?? 560;
@@ -209,13 +248,13 @@ function updateFighterStep(
     else if (f.action === 'push' && f.actionPhase === 'windup') speedMult = 0.35;
     else if (f.action === 'jab' || f.action === 'push') speedMult = 0.65;
 
-    const desiredVx = moveX * MOVE_SPEED * speedMult;
-    const desiredVy = moveY * MOVE_SPEED * speedMult;
+    const desiredVx = moveX * moveSpeed * speedMult;
+    const desiredVy = moveY * moveSpeed * speedMult;
     const blend = 1 - Math.exp(-MOVE_ACCEL_RATE * SIM_DT);
 
     // Preserve excessive external knockback while letting controlled movement catch up
     const currentSpeed = Math.hypot(f.vx, f.vy);
-    if (currentSpeed > MOVE_SPEED * 1.15 && moveMag > 0.05) {
+    if (currentSpeed > moveSpeed * 1.15 && moveMag > 0.05) {
       f.vx = f.vx * dragFactor + desiredVx * 0.18;
       f.vy = f.vy * dragFactor + desiredVy * 0.18;
     } else if (moveMag > 0.05) {
@@ -236,7 +275,7 @@ function updateFighterStep(
     f.stepPhase += f.speed * SIM_DT * 0.14;
   }
 
-  return { prevElapsed, currElapsed, activeAction };
+  return { prevElapsed, currElapsed, activeAction, startedAbility };
 }
 
 interface PendingAttackOutcome {
@@ -292,6 +331,7 @@ function evaluateAttackHit(
       x: attacker.x,
       y: attacker.y,
       angle: attacker.lookAngle,
+      hand: attacker.jabSeq % 2 === 1 ? 'right' : 'left',
     });
   } else {
     outEvents.push({
@@ -328,8 +368,11 @@ function evaluateAttackHit(
 
   const hitX = attacker.x + dirX * Math.min(dist * 0.55, FIGHTER_RADIUS + 8);
   const hitY = attacker.y + dirY * Math.min(dist * 0.55, FIGHTER_RADIUS + 8);
+  const targetKbMult = target.godMode ? GOD_INCOMING_KB_MULT : 1.0;
 
   if (targetIsBlocking && facingAttackerDot >= BLOCK_FACING_COS) {
+    const blockedKbMult =
+      attacker.godMode && activeAction === 'push' ? GOD_PUSH_BLOCKED_KB_MULT : 0.3;
     outEvents.push({
       type: 'blocked_hit',
       attacker: attacker.id,
@@ -344,8 +387,8 @@ function evaluateAttackHit(
       triggered: true,
       outcome: 'blocked',
       damage: 0,
-      targetKnockbackX: dirX * spec.knockback * 0.3,
-      targetKnockbackY: dirY * spec.knockback * 0.3,
+      targetKnockbackX: dirX * spec.knockback * blockedKbMult * targetKbMult,
+      targetKnockbackY: dirY * spec.knockback * blockedKbMult * targetKbMult,
       attackerRecoilX: -dirX * 80,
       attackerRecoilY: -dirY * 80,
       targetHitstun: 0,
@@ -355,12 +398,16 @@ function evaluateAttackHit(
   }
 
   // Unblocked hit
+  const damage = attacker.godMode && activeAction === 'jab' ? GOD_JAB_DAMAGE : spec.damage;
+  const attackKbMult =
+    attacker.godMode && activeAction === 'push' ? GOD_PUSH_KB_MULT : 1.0;
+
   outEvents.push({
     type: 'hit',
     attacker: attacker.id,
     target: target.id,
     ability: activeAction,
-    damage: spec.damage,
+    damage,
     dirX,
     dirY,
     x: hitX,
@@ -380,13 +427,13 @@ function evaluateAttackHit(
   return {
     triggered: true,
     outcome: 'hit',
-    damage: spec.damage,
-    targetKnockbackX: dirX * spec.knockback,
-    targetKnockbackY: dirY * spec.knockback,
+    damage,
+    targetKnockbackX: dirX * spec.knockback * attackKbMult * targetKbMult,
+    targetKnockbackY: dirY * spec.knockback * attackKbMult * targetKbMult,
     attackerRecoilX: 0,
     attackerRecoilY: 0,
-    targetHitstun: activeAction === 'push' ? 0.22 : 0.12,
-    cancelTargetWindup: true,
+    targetHitstun: target.godMode ? 0 : activeAction === 'push' ? 0.22 : 0.12,
+    cancelTargetWindup: !target.godMode,
     events: outEvents,
   };
 }
@@ -427,7 +474,7 @@ function applyAttackOutcome(
   }
 }
 
-function resolveBodyCollision(a: FighterState, b: FighterState): void {
+function resolveBodyCollision(a: FighterState, b: FighterState, aAnchored = false): void {
   let dx = b.x - a.x;
   let dy = b.y - a.y;
   let dist = Math.hypot(dx, dy);
@@ -444,6 +491,20 @@ function resolveBodyCollision(a: FighterState, b: FighterState): void {
   const nx = dx / dist;
   const ny = dy / dist;
   const overlap = minDist - dist;
+
+  if (aAnchored) {
+    b.x += nx * overlap;
+    b.y += ny * overlap;
+
+    const relVx = b.vx - a.vx;
+    const relVy = b.vy - a.vy;
+    const relAlongNormal = relVx * nx + relVy * ny;
+    if (relAlongNormal < 0) {
+      b.vx -= nx * relAlongNormal;
+      b.vy -= ny * relAlongNormal;
+    }
+    return;
+  }
 
   // Equal mass separation: 0.5 * d each
   a.x -= nx * overlap * 0.5;
@@ -492,91 +553,11 @@ function finishRound(
   });
 }
 
-export function stepSim(
+function resolveRoundEndChecks(
   state: SimState,
   blueCmd: ControlCommand,
-  redCmd: ControlCommand,
   events: SimEvent[],
 ): void {
-  state.tick += 1;
-  state.blueOverriding = Boolean(blueCmd.isOverride) && !state.roundOver;
-
-  if (state.roundOver) {
-    const electocuteElapsed = ROUND_END_DELAY - state.roundOverTimer;
-
-    for (const f of [state.blue, state.red]) {
-      if (f.ringOut) {
-        const exitAngle = Math.atan2(f.y, f.x);
-        if (electocuteElapsed < 0.95) {
-          // Pinned convulsing at the electrified rim
-          f.x = Math.cos(exitAngle) * (ARENA_RADIUS - 1);
-          f.y = Math.sin(exitAngle) * (ARENA_RADIUS - 1);
-          f.vx = 0;
-          f.vy = 0;
-          f.speed = 0;
-        } else {
-          // Launched outward into the abyss after electrocution
-          f.vx = Math.cos(exitAngle) * 145;
-          f.vy = Math.sin(exitAngle) * 145;
-          f.x += f.vx * SIM_DT;
-          f.y += f.vy * SIM_DT;
-          f.speed = 145;
-        }
-      } else if (f.hp > 0) {
-        // Smooth deceleration instead of stiff freeze for winner/survivor
-        const decel = Math.exp(-7 * SIM_DT);
-        f.vx *= decel;
-        f.vy *= decel;
-        f.x += f.vx * SIM_DT;
-        f.y += f.vy * SIM_DT;
-        const dist = Math.hypot(f.x, f.y);
-        const maxR = ARENA_RADIUS - 14;
-        if (dist > maxR && dist > 0.001) {
-          f.x = (f.x / dist) * maxR;
-          f.y = (f.y / dist) * maxR;
-        }
-        f.speed = Math.hypot(f.vx, f.vy);
-        if (f.speed > 12) {
-          f.stepPhase += f.speed * SIM_DT * 0.14;
-        }
-      }
-    }
-
-    state.roundOverTimer -= SIM_DT;
-    if (state.roundOverTimer <= 0) {
-      resetRound(state, false);
-    }
-    return;
-  }
-
-  state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
-
-  const blueStep = updateFighterStep(state.blue, blueCmd, events);
-  const redStep = updateFighterStep(state.red, redCmd, events);
-
-  // Evaluate both attacks against unmutated pre-hit state, then apply simultaneously
-  const blueAttack = evaluateAttackHit(
-    state.blue,
-    state.red,
-    blueStep.activeAction,
-    blueStep.prevElapsed,
-    blueStep.currElapsed,
-    Boolean(blueCmd.isOverride),
-  );
-  const redAttack = evaluateAttackHit(
-    state.red,
-    state.blue,
-    redStep.activeAction,
-    redStep.prevElapsed,
-    redStep.currElapsed,
-    false,
-  );
-
-  applyAttackOutcome(state.blue, state.red, blueAttack, events);
-  applyAttackOutcome(state.red, state.blue, redAttack, events);
-
-  resolveBodyCollision(state.blue, state.red);
-
   // Check Ring-Out first (center crossed arena radius)
   const blueDist = Math.hypot(state.blue.x, state.blue.y);
   const redDist = Math.hypot(state.red.x, state.red.y);
@@ -724,4 +705,190 @@ export function stepSim(
       finishRound(state, 'draw', 'timeout', events);
     }
   }
+}
+
+export function stepSim(
+  state: SimState,
+  blueCmd: ControlCommand,
+  redCmd: ControlCommand,
+  events: SimEvent[],
+): void {
+  state.tick += 1;
+
+  if (state.roundOver) {
+    const electocuteElapsed = ROUND_END_DELAY - state.roundOverTimer;
+
+    for (const f of [state.blue, state.red]) {
+      if (f.ringOut) {
+        const exitAngle = Math.atan2(f.y, f.x);
+        if (electocuteElapsed < 0.95) {
+          // Pinned convulsing at the electrified rim
+          f.x = Math.cos(exitAngle) * (ARENA_RADIUS - 1);
+          f.y = Math.sin(exitAngle) * (ARENA_RADIUS - 1);
+          f.vx = 0;
+          f.vy = 0;
+          f.speed = 0;
+        } else {
+          // Launched outward into the abyss after electrocution
+          f.vx = Math.cos(exitAngle) * 145;
+          f.vy = Math.sin(exitAngle) * 145;
+          f.x += f.vx * SIM_DT;
+          f.y += f.vy * SIM_DT;
+          f.speed = 145;
+        }
+      } else if (f.hp > 0) {
+        // Smooth deceleration instead of stiff freeze for winner/survivor
+        const decel = Math.exp(-7 * SIM_DT);
+        f.vx *= decel;
+        f.vy *= decel;
+        f.x += f.vx * SIM_DT;
+        f.y += f.vy * SIM_DT;
+        const dist = Math.hypot(f.x, f.y);
+        const maxR = ARENA_RADIUS - 14;
+        if (dist > maxR && dist > 0.001) {
+          f.x = (f.x / dist) * maxR;
+          f.y = (f.y / dist) * maxR;
+        }
+        f.speed = Math.hypot(f.vx, f.vy);
+        if (f.speed > 12) {
+          f.stepPhase += f.speed * SIM_DT * 0.14;
+        }
+      }
+    }
+
+    state.roundOverTimer -= SIM_DT;
+    if (state.roundOverTimer <= 0) {
+      resetRound(state, false);
+    }
+    return;
+  }
+
+  state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
+
+  // Trigger God Mode activation when energy is full
+  if (blueCmd.activateGodMode && !state.godMode && state.energy >= MAX_ENERGY) {
+    state.godMode = true;
+    state.blueOverriding = true;
+    state.blue.godMode = true;
+    state.godActivationTimer = GOD_ACTIVATION_DURATION;
+
+    state.blue.vx = 0;
+    state.blue.vy = 0;
+    state.blue.speed = 0;
+    state.blue.action = null;
+    state.blue.actionPhase = 'none';
+    state.blue.actionElapsed = 0;
+    state.blue.hitstun = 0;
+    state.blue.cooldowns.dash = Math.min(
+      state.blue.cooldowns.dash,
+      ABILITY_SPECS.dash.cooldown * GOD_DASH_CD_MULT,
+    );
+
+    events.push({ type: 'god_activate_start', x: state.blue.x, y: state.blue.y });
+  }
+
+  // Activation charge-freeze phase: Blue anchors in place and is invulnerable until radial blast
+  if (state.godMode && state.godActivationTimer > 0) {
+    state.blue.vx = 0;
+    state.blue.vy = 0;
+    state.blue.speed = 0;
+    state.blue.hitstun = 0;
+    tickFighterCooldowns(state.blue);
+    state.blue.lookAngle = normalizeAngle(lerpAngle(state.blue.lookAngle, blueCmd.lookAngle, 0.65));
+
+    const redStep = updateFighterStep(state.red, redCmd, events);
+    const redAttack = evaluateAttackHit(
+      state.red,
+      state.blue,
+      redStep.activeAction,
+      redStep.prevElapsed,
+      redStep.currElapsed,
+      false,
+    );
+    if (redAttack.triggered) {
+      state.red.hitApplied = true;
+      for (const ev of redAttack.events) {
+        if (ev.type === 'jab_active' || ev.type === 'push_active') {
+          events.push(ev);
+        }
+      }
+    }
+
+    resolveBodyCollision(state.blue, state.red, true);
+
+    const nextTimer = state.godActivationTimer - SIM_DT;
+    state.godActivationTimer = nextTimer <= 1e-6 ? 0 : nextTimer;
+
+    if (state.godActivationTimer <= 0) {
+      const dx = state.red.x - state.blue.x;
+      const dy = state.red.y - state.blue.y;
+      const dist = Math.hypot(dx, dy);
+      const dirX = dist < 0.0001 ? Math.cos(state.blue.lookAngle) : dx / dist;
+      const dirY = dist < 0.0001 ? Math.sin(state.blue.lookAngle) : dy / dist;
+      const atten = clamp(1.15 - dist / (ARENA_RADIUS * 2.4), 0.65, 1.0);
+
+      state.red.vx += dirX * GOD_BLAST_KNOCKBACK * atten;
+      state.red.vy += dirY * GOD_BLAST_KNOCKBACK * atten;
+      state.red.hitstun = Math.max(state.red.hitstun, 0.28);
+      if (state.red.action && state.red.actionPhase === 'windup') {
+        state.red.action = null;
+        state.red.actionPhase = 'none';
+        state.red.actionElapsed = 0;
+      }
+
+      events.push({ type: 'god_blast', x: state.blue.x, y: state.blue.y });
+    }
+
+    resolveRoundEndChecks(state, blueCmd, events);
+    return;
+  }
+
+  const blueStep = updateFighterStep(state.blue, blueCmd, events);
+  const redStep = updateFighterStep(state.red, redCmd, events);
+
+  // Evaluate both attacks against unmutated pre-hit state, then apply simultaneously
+  const blueAttack = evaluateAttackHit(
+    state.blue,
+    state.red,
+    blueStep.activeAction,
+    blueStep.prevElapsed,
+    blueStep.currElapsed,
+    Boolean(blueCmd.isOverride),
+  );
+  const redAttack = evaluateAttackHit(
+    state.red,
+    state.blue,
+    redStep.activeAction,
+    redStep.prevElapsed,
+    redStep.currElapsed,
+    false,
+  );
+
+  applyAttackOutcome(state.blue, state.red, blueAttack, events);
+  applyAttackOutcome(state.red, state.blue, redAttack, events);
+
+  resolveBodyCollision(state.blue, state.red);
+
+  if (state.godMode) {
+    state.energy = Math.max(0, state.energy - GOD_PASSIVE_DRAIN_PER_SEC * SIM_DT);
+    if (blueStep.startedAbility && state.blue.godMode) {
+      state.energy = Math.max(0, state.energy - GOD_ACTION_ENERGY_COST);
+    }
+    if (state.energy <= 0) {
+      state.energy = 0;
+      state.godMode = false;
+      state.blueOverriding = false;
+      state.blue.godMode = false;
+      events.push({ type: 'god_mode_end' });
+    }
+  } else if (blueAttack.outcome === 'hit') {
+    const prevEnergy = state.energy;
+    const gain = blueStep.activeAction === 'push' ? ENERGY_GAIN_PUSH : ENERGY_GAIN_JAB;
+    state.energy = Math.min(MAX_ENERGY, state.energy + gain);
+    if (prevEnergy < MAX_ENERGY && state.energy >= MAX_ENERGY) {
+      events.push({ type: 'energy_full' });
+    }
+  }
+
+  resolveRoundEndChecks(state, blueCmd, events);
 }

@@ -28,7 +28,7 @@ export class BotAI {
     this.preferredRange = 68 + Math.random() * 14;
   }
 
-  decide(self: FighterState, enemy: FighterState): ControlCommand {
+  decide(self: FighterState, enemy: FighterState, allowAbilities = true): ControlCommand {
     this.strafeTimer -= SIM_DT;
     if (this.strafeTimer <= 0) {
       this.strafeDir *= -1;
@@ -74,7 +74,7 @@ export class BotAI {
       }
 
       // Emergency dash inward if critically close to edge
-      if (distToEdge < 26 && self.cooldowns.dash <= 0 && self.action === null) {
+      if (allowAbilities && distToEdge < 26 && self.cooldowns.dash <= 0 && self.action === null) {
         ability = 'dash';
       }
 
@@ -87,6 +87,7 @@ export class BotAI {
       enemy.actionPhase === 'windup';
 
     if (
+      allowAbilities &&
       enemyWindingUp &&
       enemyDist < 84 &&
       enemy.attackSeq !== this.reactedEnemyAttackSeq
@@ -126,6 +127,7 @@ export class BotAI {
 
     // Priority 4: Attack decision when in strike range (< 62px)
     if (
+      allowAbilities &&
       ability === null &&
       enemyDist < 62 &&
       self.action === null &&

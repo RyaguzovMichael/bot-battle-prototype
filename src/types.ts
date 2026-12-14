@@ -11,8 +11,28 @@ export const MAX_HP = HP_BLOCKS * HP_PER_BLOCK;
 export const BASE_GAME_SPEED = 0.75;
 
 export const MAX_ENERGY = 100;
+export const ENERGY_BLOCKS = 5;
+export const ENERGY_PER_BLOCK = MAX_ENERGY / ENERGY_BLOCKS;
+export const ENERGY_GAIN_JAB = 0.65;
+export const ENERGY_GAIN_PUSH = 0.80;
+
+export const GOD_PASSIVE_DRAIN_PER_SEC = 2.8;
+export const GOD_ACTION_ENERGY_COST = 3.2;
+export const GOD_ACTIVATION_DURATION = 0.50;
+export const GOD_MOVE_SPEED_MULT = 1.2;
+export const GOD_JAB_DAMAGE = 2;
+export const GOD_PUSH_KB_MULT = 1.5;
+export const GOD_PUSH_BLOCKED_KB_MULT = 0.5;
+export const GOD_INCOMING_KB_MULT = 0.5;
+export const GOD_DASH_CD_MULT = 0.5;
+export const GOD_BLOCK_ACTIVE_MULT = 2.0;
+export const GOD_BLAST_KNOCKBACK = 680;
+
+// TODO(1.2/3.1): remove once input/hud updated
 export const OVERRIDE_DURATION_SEC = 4.5;
+// TODO(1.2/3.1): remove once input/hud updated
 export const ENERGY_DRAIN_PER_SEC = MAX_ENERGY / OVERRIDE_DURATION_SEC;
+// TODO(1.2/3.1): remove once input/hud updated
 export const ENERGY_REGEN_PER_SEC = 4;
 
 export const PALETTE = {
@@ -114,6 +134,8 @@ export interface FighterState {
   hitstun: number;
   dashAngle: number;
   attackSeq: number;
+  jabSeq: number;
+  godMode: boolean;
   ringOut: boolean;
   cooldowns: Record<AbilityType, number>;
 }
@@ -123,11 +145,13 @@ export interface ControlCommand {
   moveY: number;
   lookAngle: number;
   ability: AbilityType | null;
+  activateGodMode?: boolean;
+  // TODO(1.2/3.1): remove once input updated
   isOverride?: boolean;
 }
 
 export type SimEvent =
-  | { type: 'jab_active'; attacker: FighterId; x: number; y: number; angle: number }
+  | { type: 'jab_active'; attacker: FighterId; x: number; y: number; angle: number; hand: 'left' | 'right' }
   | { type: 'push_active'; attacker: FighterId; x: number; y: number; angle: number }
   | { type: 'dash_start'; fighter: FighterId; x: number; y: number; angle: number }
   | { type: 'block_start'; fighter: FighterId }
@@ -180,7 +204,11 @@ export type SimEvent =
       x: number;
       y: number;
       kind: 'hit' | 'push' | 'block' | 'ring_out';
-    };
+    }
+  | { type: 'energy_full' }
+  | { type: 'god_activate_start'; x: number; y: number }
+  | { type: 'god_blast'; x: number; y: number }
+  | { type: 'god_mode_end' };
 
 export interface SimState {
   tick: number;
@@ -193,6 +221,10 @@ export interface SimState {
   scores: Record<FighterId, number>;
   blue: FighterState;
   red: FighterState;
+  energy: number;
+  godMode: boolean;
+  godActivationTimer: number;
+  // TODO(1.2/3.1): remove once input/hud updated
   blueOverriding: boolean;
 }
 
@@ -218,13 +250,25 @@ export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-export function getPhaseDuration(ability: AbilityType): number {
-  const s = ABILITY_SPECS[ability];
+export function getEffectiveAbilitySpec(ability: AbilityType, godMode = false): AbilitySpec {
+  const base = ABILITY_SPECS[ability];
+  if (!godMode) return base;
+  if (ability === 'block') {
+    return { ...base, active: base.active * GOD_BLOCK_ACTIVE_MULT };
+  }
+  if (ability === 'dash') {
+    return { ...base, cooldown: base.cooldown * GOD_DASH_CD_MULT };
+  }
+  return base;
+}
+
+export function getPhaseDuration(ability: AbilityType, godMode = false): number {
+  const s = getEffectiveAbilitySpec(ability, godMode);
   return s.windup + s.active + s.recovery;
 }
 
-export function computeActionPhase(ability: AbilityType, elapsed: number): ActionPhase {
-  const spec = ABILITY_SPECS[ability];
+export function computeActionPhase(ability: AbilityType, elapsed: number, godMode = false): ActionPhase {
+  const spec = getEffectiveAbilitySpec(ability, godMode);
   if (elapsed < spec.windup) return 'windup';
   if (elapsed < spec.windup + spec.active) return 'active';
   if (elapsed < spec.windup + spec.active + spec.recovery) return 'recovery';
