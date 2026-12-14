@@ -27,6 +27,7 @@ export const GOD_INCOMING_KB_MULT = 0.5;
 export const GOD_DASH_CD_MULT = 0.5;
 export const GOD_BLOCK_ACTIVE_MULT = 2.0;
 export const GOD_BLAST_KNOCKBACK = 680;
+export const BLOCK_COUNTER_STUN = 1.0;
 
 export const PALETTE = {
   abyssBg: '#0B0E14',
@@ -67,9 +68,9 @@ export interface AbilitySpec {
 
 export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
   jab: {
-    windup: 0.32,
-    active: 0.06,
-    recovery: 0.20,
+    windup: 0.40,
+    active: 0.10,
+    recovery: 0.00,
     cooldown: 0.68,
     damage: 1,
     knockback: 270,
@@ -77,9 +78,9 @@ export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
     coneCos: Math.cos((55 * Math.PI) / 180),
   },
   push: {
-    windup: 0.42,
-    active: 0.08,
-    recovery: 0.32,
+    windup: 0.60,
+    active: 0.10,
+    recovery: 0.00,
     cooldown: 1.25,
     damage: 0,
     knockback: 580,
@@ -88,8 +89,8 @@ export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
   },
   block: {
     windup: 0.00,
-    active: 0.40,
-    recovery: 0.35,
+    active: 0.20,
+    recovery: 0.00,
     cooldown: 1.40,
     damage: 0,
     knockback: 0,
@@ -98,14 +99,14 @@ export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
   },
   dash: {
     windup: 0.00,
-    active: 0.14,
-    recovery: 0.16,
+    active: 0.05,
+    recovery: 0.00,
     cooldown: 1.50,
     damage: 0,
     knockback: 0,
     reach: 0,
     coneCos: 1,
-    speed: 560,
+    speed: 780,
   },
 };
 

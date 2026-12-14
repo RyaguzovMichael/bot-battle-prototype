@@ -7,6 +7,7 @@ import { createInitialSimState, resetRound, stepSim } from '../src/sim';
 import {
   ABILITY_SPECS,
   ARENA_RADIUS,
+  BLOCK_COUNTER_STUN,
   ControlCommand,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
@@ -25,6 +26,7 @@ import {
   SimEvent,
   SimState,
   clamp,
+  getPhaseDuration,
 } from '../src/types';
 
 function idleCmd(lookAngle = 0): ControlCommand {
@@ -91,7 +93,7 @@ test('energy charges on Blue unblocked jab in auto mode', () => {
 
   const events = stepTicks(
     state,
-    8,
+    10,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
     () => idleCmd(Math.PI),
   );
@@ -107,7 +109,7 @@ test('energy charges on Blue unblocked push in auto mode', () => {
 
   const events = stepTicks(
     state,
-    10,
+    14,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'push' : null }),
     () => idleCmd(Math.PI),
   );
@@ -123,7 +125,7 @@ test('energy_full event emits once when Blue reaches MAX_ENERGY in auto mode', (
 
   const events = stepTicks(
     state,
-    8,
+    10,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
     () => idleCmd(Math.PI),
   );
@@ -139,7 +141,7 @@ test('energy does not charge when Red hits Blue in auto mode', () => {
 
   const events = stepTicks(
     state,
-    8,
+    10,
     () => idleCmd(0),
     (i) => ({ ...idleCmd(Math.PI), ability: i === 0 ? 'jab' : null }),
   );
@@ -155,9 +157,9 @@ test('energy does not charge when Blue attack is blocked by Red', () => {
 
   const events = stepTicks(
     state,
-    8,
+    10,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
-    (i) => ({ ...idleCmd(Math.PI), ability: i === 4 ? 'block' : null }),
+    (i) => ({ ...idleCmd(Math.PI), ability: i === 7 ? 'block' : null }),
   );
 
   assert.equal(events.some((e) => e.type === 'blocked_hit' && e.attacker === 'blue'), true);
@@ -241,7 +243,7 @@ test('God Mode jab deals GOD_JAB_DAMAGE on unblocked hit', () => {
 
   const events = stepTicks(
     state,
-    8,
+    10,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
     () => idleCmd(Math.PI),
   );
@@ -259,7 +261,7 @@ test('God Mode push deals 1.5x knockback on unblocked hit', () => {
 
   const events = stepTicks(
     state,
-    9,
+    12,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'push' : null }),
     () => idleCmd(Math.PI),
   );
@@ -276,9 +278,9 @@ test('God Mode push deals 0.5x of standard push knockback against blocking targe
 
   const events = stepTicks(
     state,
-    9,
+    12,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'push' : null }),
-    (i) => ({ ...idleCmd(Math.PI), ability: i === 5 ? 'block' : null }),
+    (i) => ({ ...idleCmd(Math.PI), ability: i === 10 ? 'block' : null }),
   );
 
   assert.equal(events.some((e) => e.type === 'blocked_hit' && e.attacker === 'blue' && e.ability === 'push'), true);
@@ -293,7 +295,7 @@ test('God Mode Blue takes half knockback and zero hitstun from Red attacks', () 
 
   const events = stepTicks(
     state,
-    7,
+    9,
     () => idleCmd(0),
     (i) => ({ ...idleCmd(Math.PI), ability: i === 0 ? 'jab' : null }),
   );
@@ -344,14 +346,14 @@ test('God Mode halves dash cooldown to 0.75s', () => {
   assert.ok(Math.abs(state.blue.cooldowns.dash - expectedDashCd) < 1e-9);
 });
 
-test('God Mode doubles block active duration to 0.80s', () => {
+test('God Mode doubles block active duration to 0.40s', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
 
-  // Step 10 ticks (0.50s): normal block active is 0.40s, God Mode is 0.80s
+  // Step 6 ticks (0.30s): normal block active is 0.20s, God Mode is 0.40s
   stepTicks(
     state,
-    10,
+    6,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'block' : null }),
     () => idleCmd(Math.PI),
   );
@@ -387,7 +389,7 @@ test('God Mode resets immediately and does not carry over when Blue is defeated 
 
   const events = stepTicks(
     state,
-    8,
+    10,
     () => idleCmd(0),
     (i) => ({ ...idleCmd(Math.PI), ability: i === 0 ? 'jab' : null }),
   );
@@ -460,6 +462,61 @@ test('God Mode persists into the next round when Blue wins the round', () => {
   resetRound(state, false);
   assert.equal(state.godMode, true);
   assert.equal(state.blue.godMode, true);
+});
+
+test('hitting an active block stuns the attacker for 1 second', () => {
+  const state = createInitialSimState();
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    9,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    (i) => ({ ...idleCmd(Math.PI), ability: i === 7 ? 'block' : null }),
+  );
+
+  assert.equal(events.some((e) => e.type === 'blocked_hit' && e.attacker === 'blue'), true);
+  assert.ok(Math.abs(state.blue.hitstun - BLOCK_COUNTER_STUN) < 1e-6);
+  assert.equal(state.blue.action, null);
+});
+
+test('God Mode attacker is immune to block counter-stun', () => {
+  const state = createInitialSimState();
+  activateGodModeImmediately(state);
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    9,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    (i) => ({ ...idleCmd(Math.PI), ability: i === 7 ? 'block' : null }),
+  );
+
+  assert.equal(events.some((e) => e.type === 'blocked_hit' && e.attacker === 'blue'), true);
+  assert.equal(state.blue.hitstun, 0);
+});
+
+test('dash completes instantaneously on a single tick with full burst velocity', () => {
+  const state = createInitialSimState();
+  const startX = state.blue.x;
+
+  stepSim(state, { ...idleCmd(0), ability: 'dash' }, idleCmd(Math.PI), []);
+
+  assert.equal(state.blue.action, null);
+  assert.equal(state.blue.actionPhase, 'none');
+  const expectedSpeed = ABILITY_SPECS.dash.speed ?? 780;
+  assert.ok(Math.abs(state.blue.vx - expectedSpeed) < 1e-6);
+  assert.ok(Math.abs(state.blue.x - (startX + expectedSpeed * SIM_DT)) < 1e-6);
+});
+
+test('ability timings match 0.5s jab, 0.7s push, 0.2s block, and 0.1s strike windows', () => {
+  assert.ok(Math.abs(getPhaseDuration('jab') - 0.5) < 1e-9);
+  assert.ok(Math.abs(ABILITY_SPECS.jab.active - 0.1) < 1e-9);
+  assert.ok(Math.abs(ABILITY_SPECS.jab.windup - 0.4) < 1e-9);
+  assert.ok(Math.abs(getPhaseDuration('push') - 0.7) < 1e-9);
+  assert.ok(Math.abs(ABILITY_SPECS.push.active - 0.1) < 1e-9);
+  assert.ok(Math.abs(ABILITY_SPECS.push.windup - 0.6) < 1e-9);
+  assert.ok(Math.abs(getPhaseDuration('block') - 0.2) < 1e-9);
 });
 
 test('jabSeq increments per jab and alternates right and left hands in jab_active events', () => {

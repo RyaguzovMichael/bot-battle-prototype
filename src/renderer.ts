@@ -88,6 +88,15 @@ interface ShockwaveArc {
   kind: 'push' | 'shield_ring' | 'edge_flash' | 'god_blast';
 }
 
+interface BlockLightningArc {
+  fromX: number;
+  fromY: number;
+  attacker: FighterId;
+  color: string;
+  age: number;
+  life: number;
+}
+
 interface FloatingText {
   x: number;
   y: number;
@@ -216,6 +225,7 @@ export class Renderer {
   private afterimages: Afterimage[] = [];
   private ghosts: GhostTrail[] = [];
   private shockwaves: ShockwaveArc[] = [];
+  private blockBolts: BlockLightningArc[] = [];
   private floatingTexts: FloatingText[] = [];
   private scrapParts: ScrapPart[] = [];
 
@@ -339,6 +349,7 @@ export class Renderer {
     this.afterimages = [];
     this.ghosts = [];
     this.shockwaves = [];
+    this.blockBolts = [];
     this.floatingTexts = [];
     this.scrapParts = [];
     this.visuals.blue = createFighterVisual();
@@ -490,6 +501,18 @@ export class Renderer {
         case 'blocked_hit': {
           const v = this.visuals[ev.target];
           v.handBounceVel = -120;
+          this.visuals[ev.attacker].hitFlashTimer = Math.max(
+            this.visuals[ev.attacker].hitFlashTimer,
+            0.06,
+          );
+          this.blockBolts.push({
+            fromX: ev.x,
+            fromY: ev.y,
+            attacker: ev.attacker,
+            color: '#38BDF8',
+            age: 0,
+            life: 0.36,
+          });
           this.hitstopTimer = Math.max(this.hitstopTimer, 0.02);
           this.shakeAmp = Math.max(this.shakeAmp, 2.4);
           this.shakeDuration = 0.12;
@@ -771,6 +794,12 @@ export class Renderer {
       const s = this.shockwaves[i];
       s.age += dt;
       if (s.age >= s.life) this.shockwaves.splice(i, 1);
+    }
+
+    for (let i = this.blockBolts.length - 1; i >= 0; i--) {
+      const b = this.blockBolts[i];
+      b.age += dt;
+      if (b.age >= b.life) this.blockBolts.splice(i, 1);
     }
 
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
@@ -1305,6 +1334,7 @@ export class Renderer {
     if (curr.godActivationTimer > 0 && !blue.ringOut) {
       this.drawGodActivationConvergence(ctx, blue, curr.godActivationTimer);
     }
+    this.drawBlockLightningBolts(ctx, blue, red);
     this.drawShockwaves(ctx);
     this.drawParticles(ctx);
     this.scrapyard.drawFloodlights(ctx, this.totalTime);
@@ -1593,6 +1623,67 @@ export class Renderer {
     ctx.arc(blue.x, blue.y, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  private drawBlockLightningBolts(
+    ctx: CanvasRenderingContext2D,
+    blue: FighterState,
+    red: FighterState,
+  ): void {
+    if (this.blockBolts.length === 0) return;
+    const seedBase = Math.floor(this.totalTime * 36);
+
+    for (let idx = 0; idx < this.blockBolts.length; idx++) {
+      const arc = this.blockBolts[idx];
+      const attacker = arc.attacker === 'blue' ? blue : red;
+      const lifeRatio = 1 - clamp(arc.age / arc.life, 0, 1);
+      const alpha = clamp(lifeRatio * 1.15, 0, 1);
+
+      // Main counter-shock bolt from shield impact point into attacker body
+      drawLightningBolt(
+        ctx,
+        arc.fromX,
+        arc.fromY,
+        attacker.x,
+        attacker.y,
+        6,
+        5,
+        seedBase + idx * 19,
+        arc.color,
+        '#FFFFFF',
+        1.45,
+        alpha,
+      );
+
+      // Subtle secondary fork crackling around attacker's torso
+      const forkAng = (seedBase + idx * 11) * 0.9;
+      drawLightningBolt(
+        ctx,
+        arc.fromX,
+        arc.fromY,
+        attacker.x + Math.cos(forkAng) * 14,
+        attacker.y + Math.sin(forkAng) * 14,
+        5,
+        4,
+        seedBase + idx * 31 + 7,
+        '#E0F2FE',
+        '#FFFFFF',
+        0.95,
+        alpha * 0.72,
+      );
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glow = ctx.createRadialGradient(attacker.x, attacker.y, 0, attacker.x, attacker.y, 24);
+      glow.addColorStop(0, `rgba(224, 242, 254, ${(0.55 * alpha).toFixed(3)})`);
+      glow.addColorStop(0.55, `rgba(56, 189, 248, ${(0.3 * alpha).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(attacker.x, attacker.y, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   private drawRimElectrocutionBolts(

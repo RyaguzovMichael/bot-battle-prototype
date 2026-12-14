@@ -1,4 +1,5 @@
 import {
+  ABILITY_SPECS,
   ARENA_RADIUS,
   AbilityType,
   ControlCommand,
@@ -81,14 +82,19 @@ export class BotAI {
       return { moveX, moveY, lookAngle, ability };
     }
 
-    // Priority 2: Reaction to enemy attack windup (65% chance rolled once per windup)
+    // Priority 2: Reaction to enemy attack windup (65% chance rolled once near impact window)
     const enemyWindingUp =
       (enemy.action === 'jab' || enemy.action === 'push') &&
       enemy.actionPhase === 'windup';
+    const enemyWindupLeft =
+      enemyWindingUp && (enemy.action === 'jab' || enemy.action === 'push')
+        ? ABILITY_SPECS[enemy.action].windup - enemy.actionElapsed
+        : Infinity;
 
     if (
       allowAbilities &&
       enemyWindingUp &&
+      enemyWindupLeft <= ABILITY_SPECS.block.active * 0.9 &&
       enemyDist < 84 &&
       enemy.attackSeq !== this.reactedEnemyAttackSeq
     ) {

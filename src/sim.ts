@@ -2,6 +2,7 @@ import {
   ABILITY_SPECS,
   ARENA_RADIUS,
   AbilityType,
+  BLOCK_COUNTER_STUN,
   ControlCommand,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
@@ -229,7 +230,9 @@ function updateFighterStep(
 
   // Movement & physics
   const dragFactor = Math.exp(-VELOCITY_DRAG * SIM_DT);
-  const isDashing = f.action === 'dash' && f.actionPhase === 'active';
+  const isDashing =
+    (f.action === 'dash' && f.actionPhase === 'active') ||
+    (startedAbility && activeAction === 'dash');
   const moveSpeed = MOVE_SPEED * (f.godMode ? GOD_MOVE_SPEED_MULT : 1.0);
 
   if (isDashing) {
@@ -283,6 +286,7 @@ interface PendingAttackOutcome {
   targetKnockbackY: number;
   attackerRecoilX: number;
   attackerRecoilY: number;
+  attackerHitstun: number;
   targetHitstun: number;
   cancelTargetWindup: boolean;
   events: SimEvent[];
@@ -303,6 +307,7 @@ function evaluateAttackHit(
     targetKnockbackY: 0,
     attackerRecoilX: 0,
     attackerRecoilY: 0,
+    attackerHitstun: 0,
     targetHitstun: 0,
     cancelTargetWindup: false,
     events: [],
@@ -387,6 +392,7 @@ function evaluateAttackHit(
       targetKnockbackY: dirY * spec.knockback * blockedKbMult * targetKbMult,
       attackerRecoilX: -dirX * 80,
       attackerRecoilY: -dirY * 80,
+      attackerHitstun: attacker.godMode ? 0 : BLOCK_COUNTER_STUN,
       targetHitstun: 0,
       cancelTargetWindup: false,
       events: outEvents,
@@ -419,6 +425,7 @@ function evaluateAttackHit(
     targetKnockbackY: dirY * spec.knockback * attackKbMult * targetKbMult,
     attackerRecoilX: 0,
     attackerRecoilY: 0,
+    attackerHitstun: 0,
     targetHitstun: target.godMode ? 0 : activeAction === 'push' ? 0.22 : 0.12,
     cancelTargetWindup: !target.godMode,
     events: outEvents,
@@ -443,6 +450,12 @@ function applyAttackOutcome(
     target.vy += pending.targetKnockbackY;
     attacker.vx += pending.attackerRecoilX;
     attacker.vy += pending.attackerRecoilY;
+    if (pending.attackerHitstun > 0) {
+      attacker.hitstun = Math.max(attacker.hitstun, pending.attackerHitstun);
+      attacker.action = null;
+      attacker.actionPhase = 'none';
+      attacker.actionElapsed = 0;
+    }
     return;
   }
 
