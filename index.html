@@ -64,12 +64,33 @@
           </svg>
         </button>
         <div id="mobile-menu-popover" class="mobile-menu-popover" hidden>
-          <div class="mobile-menu-lang">
+          <div class="mobile-menu-row">
             <span class="mobile-menu-label" data-i18n="menu.language">Язык</span>
             <div class="lang-switcher" role="group" aria-label="Выбор языка" data-i18n-aria-label="lang.switchAria">
               <button type="button" class="lang-btn" data-set-locale="ru">RU</button>
               <button type="button" class="lang-btn" data-set-locale="en">EN</button>
             </div>
+          </div>
+          <div class="mobile-menu-row">
+            <span class="mobile-menu-label" data-i18n="menu.sound">Звук</span>
+            <button
+              id="btn-toggle-mute"
+              class="menu-toggle-btn is-on"
+              type="button"
+              aria-pressed="false"
+            >
+              <svg class="icon-sound-on" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+              <span id="mute-btn-text" data-i18n="menu.soundOn">ВКЛ</span>
+            </button>
           </div>
           <button
             id="btn-reset-match"
@@ -80,16 +101,6 @@
             Рестарт боя (0 : 0)
           </button>
         </div>
-      </div>
-
-      <div
-        class="lang-switcher desktop-lang"
-        role="group"
-        aria-label="Выбор языка"
-        data-i18n-aria-label="lang.switchAria"
-      >
-        <button type="button" class="lang-btn" data-set-locale="ru">RU</button>
-        <button type="button" class="lang-btn" data-set-locale="en">EN</button>
       </div>
 
       <!-- Top Bar -->
@@ -215,43 +226,8 @@
         </div>
         <div id="debug-body" class="debug-body">
           <div class="debug-buttons">
-            <button id="btn-pause" type="button" data-i18n="debug.pause">Пауза (P)</button>
             <button id="btn-slowmo" type="button" data-i18n="debug.slowmo">Слоу-мо 0.25x</button>
-            <button id="btn-restart" type="button" data-i18n="debug.restart">Рестарт</button>
-            <button id="btn-spectator" type="button" data-i18n="debug.spectator">Бот vs Бот</button>
           </div>
-          <div class="debug-speed">
-            <div class="debug-speed-head">
-              <span data-i18n="debug.speed">Скорость игры</span>
-              <span id="speed-value" class="debug-speed-val">1.00x</span>
-            </div>
-            <input
-              id="rng-speed"
-              type="range"
-              min="0.25"
-              max="3"
-              step="0.05"
-              value="1.0"
-            />
-            <div class="speed-presets">
-              <button type="button" data-speed="0.5">0.5x</button>
-              <button type="button" data-speed="1">1x</button>
-              <button type="button" data-speed="2">2x</button>
-              <button type="button" data-speed="3">3x</button>
-            </div>
-          </div>
-          <label class="debug-check">
-            <input id="chk-fog" type="checkbox" />
-            <span data-i18n="debug.fog">Туман войны (150°)</span>
-          </label>
-          <label class="debug-check">
-            <input id="chk-regen" type="checkbox" checked />
-            <span data-i18n="debug.regen">Реген энергии (+4%/с)</span>
-          </label>
-          <label class="debug-check">
-            <input id="chk-mute" type="checkbox" />
-            <span data-i18n="debug.mute">Без звука</span>
-          </label>
         </div>
       </aside>
 

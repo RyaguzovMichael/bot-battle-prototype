@@ -82,11 +82,6 @@ export interface HudCallbacks {
   onTogglePause: () => void;
   onToggleSlowMo: () => void;
   onSetGameSpeed: (speed: number) => void;
-  onRestartRound: () => void;
-  onToggleSpectator: () => void;
-  onToggleFogOfWar: (enabled: boolean) => void;
-  onToggleEnergyRegen: (enabled: boolean) => void;
-  onToggleMute: (muted: boolean) => void;
 }
 
 export class Hud {
@@ -107,15 +102,7 @@ export class Hud {
   private userSpeedBtns: HTMLButtonElement[];
 
   private debugPanel: HTMLElement | null;
-  private btnPause: HTMLButtonElement | null = null;
   private btnSlowMo: HTMLButtonElement | null = null;
-  private btnSpectator: HTMLButtonElement | null = null;
-  private rngSpeed: HTMLInputElement | null = null;
-  private speedValueEl: HTMLElement | null = null;
-  private speedPresetBtns: HTMLButtonElement[] = [];
-  private chkFog: HTMLInputElement | null = null;
-  private chkRegen: HTMLInputElement | null = null;
-  private chkMute: HTMLInputElement | null = null;
   private debugBody: HTMLElement | null = null;
   private debugToggleBtn: HTMLButtonElement | null = null;
 
@@ -174,48 +161,11 @@ export class Hud {
       return;
     }
 
-    this.btnPause = this.q('#btn-pause') as HTMLButtonElement;
     this.btnSlowMo = this.q('#btn-slowmo') as HTMLButtonElement;
-    const btnRestart = this.q('#btn-restart') as HTMLButtonElement;
-    this.btnSpectator = this.q('#btn-spectator') as HTMLButtonElement;
-    this.rngSpeed = this.q('#rng-speed') as HTMLInputElement;
-    this.speedValueEl = this.q('#speed-value');
-    this.speedPresetBtns = Array.from(
-      document.querySelectorAll<HTMLButtonElement>('.speed-presets button[data-speed]'),
-    );
-    this.chkFog = this.q('#chk-fog') as HTMLInputElement;
-    this.chkRegen = this.q('#chk-regen') as HTMLInputElement;
-    this.chkMute = this.q('#chk-mute') as HTMLInputElement;
     this.debugBody = this.q('#debug-body');
     this.debugToggleBtn = this.q('#debug-toggle') as HTMLButtonElement;
 
-    this.btnPause.addEventListener('click', () => callbacks.onTogglePause());
     this.btnSlowMo.addEventListener('click', () => callbacks.onToggleSlowMo());
-    btnRestart.addEventListener('click', () => callbacks.onRestartRound());
-    this.btnSpectator.addEventListener('click', () => callbacks.onToggleSpectator());
-    this.rngSpeed.addEventListener('input', () => {
-      const val = Number.parseFloat(this.rngSpeed?.value ?? '1');
-      if (Number.isFinite(val)) {
-        callbacks.onSetGameSpeed(val);
-      }
-    });
-    for (const btn of this.speedPresetBtns) {
-      btn.addEventListener('click', () => {
-        const val = Number.parseFloat(btn.dataset.speed ?? '1');
-        if (Number.isFinite(val)) {
-          callbacks.onSetGameSpeed(val);
-        }
-      });
-    }
-    this.chkFog.addEventListener('change', () =>
-      callbacks.onToggleFogOfWar(this.chkFog?.checked ?? false),
-    );
-    this.chkRegen.addEventListener('change', () =>
-      callbacks.onToggleEnergyRegen(this.chkRegen?.checked ?? true),
-    );
-    this.chkMute.addEventListener('change', () =>
-      callbacks.onToggleMute(this.chkMute?.checked ?? false),
-    );
 
     this.debugToggleBtn.addEventListener('click', () => {
       if (!this.debugBody || !this.debugToggleBtn) return;
@@ -416,33 +366,8 @@ export class Hud {
     }
 
     // Debug panel active state sync (dev-only)
-    if (
-      this.debugPanel &&
-      this.btnPause &&
-      this.btnSlowMo &&
-      this.btnSpectator &&
-      this.rngSpeed &&
-      this.speedValueEl &&
-      this.chkFog &&
-      this.chkRegen &&
-      this.chkMute
-    ) {
-      this.btnPause.classList.toggle('is-active', debug.paused);
-      this.btnPause.textContent = debug.paused ? t('debug.resume') : t('debug.pause');
+    if (this.debugPanel && this.btnSlowMo) {
       this.btnSlowMo.classList.toggle('is-active', Math.abs(debug.gameSpeed - 0.25) < 0.01);
-      this.btnSpectator.classList.toggle('is-active', debug.spectatorMode);
-      const speedStr = debug.gameSpeed.toFixed(2);
-      if (this.rngSpeed.value !== speedStr) {
-        this.rngSpeed.value = speedStr;
-      }
-      this.speedValueEl.textContent = `${speedStr}x`;
-      for (const btn of this.speedPresetBtns) {
-        const preset = Number.parseFloat(btn.dataset.speed ?? '1');
-        btn.classList.toggle('is-active', Math.abs(debug.gameSpeed - preset) < 0.01);
-      }
-      this.chkFog.checked = debug.fogOfWar;
-      this.chkRegen.checked = debug.energyRegen;
-      this.chkMute.checked = debug.muted;
     }
   }
 }

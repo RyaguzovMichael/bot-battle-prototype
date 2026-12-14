@@ -39,9 +39,6 @@ let prevState = cloneSimState(currState);
 const debug: DebugSettings = {
   paused: false,
   gameSpeed: 1.0,
-  spectatorMode: false,
-  fogOfWar: false,
-  energyRegen: true,
   muted: false,
 };
 
@@ -69,20 +66,6 @@ const hud = new Hud(
       debug.paused = false;
       debug.gameSpeed = Math.max(0.25, Math.min(3.0, Math.round(speed * 20) / 20));
     },
-    onRestartRound: () => handleRestartRound(false),
-    onToggleSpectator: () => {
-      debug.spectatorMode = !debug.spectatorMode;
-    },
-    onToggleFogOfWar: (enabled) => {
-      debug.fogOfWar = enabled;
-    },
-    onToggleEnergyRegen: (enabled) => {
-      debug.energyRegen = enabled;
-    },
-    onToggleMute: (muted) => {
-      debug.muted = muted;
-      sound.setMuted(muted);
-    },
   },
   IS_DEBUG_MODE,
 );
@@ -90,6 +73,8 @@ const hud = new Hud(
 const fullscreenBtn = document.querySelector<HTMLButtonElement>('#btn-fullscreen');
 const mobileMenuBtn = document.querySelector<HTMLButtonElement>('#btn-mobile-menu');
 const mobileMenuPopover = document.querySelector<HTMLElement>('#mobile-menu-popover');
+const toggleMuteBtn = document.querySelector<HTMLButtonElement>('#btn-toggle-mute');
+const muteBtnText = document.querySelector<HTMLElement>('#mute-btn-text');
 const resetMatchBtn = document.querySelector<HTMLButtonElement>('#btn-reset-match');
 
 function isFullscreenSupported(): boolean {
@@ -143,6 +128,16 @@ function toggleFullscreen(): void {
   }
 }
 
+function updateMuteButton(): void {
+  if (!toggleMuteBtn) return;
+  toggleMuteBtn.classList.toggle('is-on', !debug.muted);
+  toggleMuteBtn.classList.toggle('is-muted', debug.muted);
+  toggleMuteBtn.setAttribute('aria-pressed', debug.muted ? 'true' : 'false');
+  if (muteBtnText) {
+    muteBtnText.textContent = debug.muted ? t('menu.soundOff') : t('menu.soundOn');
+  }
+}
+
 function setMobileMenuOpen(open: boolean): void {
   if (!mobileMenuPopover || !mobileMenuBtn) return;
   mobileMenuPopover.hidden = !open;
@@ -156,16 +151,15 @@ function syncDeviceMode(): void {
   renderer.setMobileMode(isMobile);
   hud.setMobileMode(isMobile);
   updateFullscreenButton(isMobile);
-  if (!isMobile) {
-    setMobileMenuOpen(false);
-  }
 }
 
 initI18n();
 syncDeviceMode();
+updateMuteButton();
 
 onLocaleChange(() => {
   updateFullscreenButton(detectMobileDevice());
+  updateMuteButton();
 });
 
 fullscreenBtn?.addEventListener('click', (e) => {
@@ -177,6 +171,13 @@ mobileMenuBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
   const isOpen = mobileMenuPopover ? !mobileMenuPopover.hidden : false;
   setMobileMenuOpen(!isOpen);
+});
+
+toggleMuteBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  debug.muted = !debug.muted;
+  sound.setMuted(debug.muted);
+  updateMuteButton();
 });
 
 resetMatchBtn?.addEventListener('click', (e) => {
@@ -272,12 +273,7 @@ function frame(now: number): void {
       const timeScale = BASE_GAME_SPEED * debug.gameSpeed;
       const scaledDt = rawDt * timeScale;
 
-      input.updateEnergy(
-        scaledDt,
-        debug.spectatorMode,
-        currState.roundOver,
-        debug.energyRegen,
-      );
+      input.updateEnergy(scaledDt, currState.roundOver);
 
       accumulator += scaledDt;
       while (accumulator >= SIM_DT) {
@@ -336,8 +332,7 @@ function frame(now: number): void {
     currState,
     alpha,
     input.energy,
-    input.overrideActive && !debug.spectatorMode,
-    debug.fogOfWar,
+    input.overrideActive,
   );
   hud.update(currState, input.energy, debug);
 

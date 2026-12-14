@@ -127,10 +127,9 @@ export type CameraTarget =
   | { mode: 'fighter'; id: FighterId }
   | { mode: 'point'; x: number; y: number; dist?: number };
 
-const CAM_MIN_DIST = 0.72;
-const CAM_MAX_DIST = 1.05;
-const CAM_VICTORY_DIST = 0.65;
-const CAM_PULLBACK_TIME = 1.05;
+const CAM_MIN_DIST = 0.48;
+const CAM_MAX_DIST = 0.78;
+const CAM_VICTORY_DIST = 0.46;
 
 function easeOutCubic(t: number): number {
   const inv = 1 - clamp(t, 0, 1);
@@ -198,8 +197,6 @@ function createFighterVisual(): FighterVisual {
 export class Renderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private fogCanvas: HTMLCanvasElement;
-  private fogCtx: CanvasRenderingContext2D;
   private scrapyard: ScrapyardScene;
 
   private viewport: ViewportTransform = {
@@ -236,7 +233,7 @@ export class Renderer {
 
   private camX = 0;
   private camY = 0;
-  private camDist = 0.96;
+  private camDist = CAM_MAX_DIST;
   private cameraTarget: CameraTarget = { mode: 'duel' };
 
   constructor(canvas: HTMLCanvasElement) {
@@ -244,11 +241,6 @@ export class Renderer {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Failed to get 2D context');
     this.ctx = ctx;
-
-    this.fogCanvas = document.createElement('canvas');
-    const fogCtx = this.fogCanvas.getContext('2d');
-    if (!fogCtx) throw new Error('Failed to get Fog 2D context');
-    this.fogCtx = fogCtx;
 
     this.scrapyard = new ScrapyardScene();
     this.initDust();
@@ -286,9 +278,6 @@ export class Renderer {
     this.canvas.height = Math.floor(height * dpr);
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
-
-    this.fogCanvas.width = this.canvas.width;
-    this.fogCanvas.height = this.canvas.height;
 
     let scale: number;
     let centerY: number;
@@ -764,15 +753,6 @@ export class Renderer {
   }
 
   private updateCamera(dt: number, sim: SimState): void {
-    // Before round restarts, smoothly pull back from the winner to full arena overview
-    if (
-      sim.roundOver &&
-      sim.roundOverTimer <= CAM_PULLBACK_TIME &&
-      this.cameraTarget.mode === 'fighter'
-    ) {
-      this.setCameraTarget({ mode: 'point', x: 0, y: 0, dist: CAM_MAX_DIST });
-    }
-
     let targetX = 0;
     let targetY = 0;
     let targetDist = CAM_MAX_DIST;
@@ -820,14 +800,14 @@ export class Renderer {
       targetX = this.cameraTarget.x;
       targetY = this.cameraTarget.y;
       targetDist = this.cameraTarget.dist ?? CAM_MAX_DIST;
-      posLerpRate = 4.2;
+      posLerpRate = 3.0;
     }
 
     const posAlpha = 1 - Math.exp(-posLerpRate * dt);
     this.camX += (targetX - this.camX) * posAlpha;
     this.camY += (targetY - this.camY) * posAlpha;
 
-    const distLerpRate = targetDist > this.camDist ? 4.2 : 2.3;
+    const distLerpRate = targetDist > this.camDist ? 3.0 : 2.0;
     const distAlpha = 1 - Math.exp(-distLerpRate * dt);
     this.camDist += (targetDist - this.camDist) * distAlpha;
   }
@@ -1105,7 +1085,6 @@ export class Renderer {
     alpha: number,
     energy: number,
     overrideActive: boolean,
-    fogOfWar: boolean,
   ): void {
     const ctx = this.ctx;
     const { width, height, dpr, centerX, centerY } = this.viewport;
@@ -1225,12 +1204,10 @@ export class Renderer {
     this.drawParticles(ctx);
     this.scrapyard.drawFloodlights(ctx, this.totalTime);
 
-    // 9. Optional Fog of War (150-degree vision cone)
-    if (fogOfWar && !blue.ringOut) {
-      this.drawFogOfWar(ctx, blue);
+    // 9. Overhead player triangle & Floating terminal feedback texts
+    if (!blue.ringOut && !this.visuals.blue.shattered) {
+      this.drawPlayerTriangle(ctx, blue);
     }
-
-    // 10. Floating terminal feedback texts
     this.drawFloatingTexts(ctx);
 
     ctx.restore();
@@ -1327,6 +1304,33 @@ export class Renderer {
     }
   }
 
+  private drawPlayerTriangle(ctx: CanvasRenderingContext2D, f: FighterState): void {
+    const bob = Math.sin(this.totalTime * 5.2) * 2.2;
+    const tipY = f.y - FIGHTER_RADIUS - 11 + bob;
+    const halfW = 6.2;
+    const height = 8.5;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(f.x, tipY);
+    ctx.lineTo(f.x - halfW, tipY - height);
+    ctx.lineTo(f.x + halfW, tipY - height);
+    ctx.closePath();
+
+    ctx.shadowColor = PALETTE.blueBody;
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = '#38BDF8';
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = PALETTE.stroke;
+    ctx.lineWidth = 1.7;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   private drawOverrideAura(
     ctx: CanvasRenderingContext2D,
     f: FighterState,
@@ -1420,60 +1424,6 @@ export class Renderer {
       ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
       ctx.restore();
     }
-  }
-
-  private drawFogOfWar(ctx: CanvasRenderingContext2D, blue: FighterState): void {
-    const fCtx = this.fogCtx;
-    const { dpr, centerX, centerY } = this.viewport;
-    const effScale = this.getEffectiveScale();
-
-    fCtx.save();
-    fCtx.setTransform(1, 0, 0, 1, 0, 0);
-    fCtx.clearRect(0, 0, this.fogCanvas.width, this.fogCanvas.height);
-
-    fCtx.fillStyle = 'rgba(5, 8, 15, 0.78)';
-    fCtx.fillRect(0, 0, this.fogCanvas.width, this.fogCanvas.height);
-
-    fCtx.setTransform(dpr, 0, 0, dpr, centerX * dpr, centerY * dpr);
-    fCtx.scale(effScale, effScale);
-    fCtx.translate(-this.camX, -this.camY);
-
-    const halfCone = (75 * Math.PI) / 180;
-    const coneRadius = ARENA_RADIUS * 2.3;
-
-    fCtx.globalCompositeOperation = 'destination-out';
-    const grad = fCtx.createRadialGradient(blue.x, blue.y, 18, blue.x, blue.y, coneRadius);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-    grad.addColorStop(0.75, 'rgba(0, 0, 0, 0.96)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-    fCtx.fillStyle = grad;
-    fCtx.beginPath();
-    fCtx.moveTo(blue.x, blue.y);
-    fCtx.arc(
-      blue.x,
-      blue.y,
-      coneRadius,
-      blue.lookAngle - halfCone,
-      blue.lookAngle + halfCone,
-    );
-    fCtx.closePath();
-    fCtx.fill();
-
-    const selfGrad = fCtx.createRadialGradient(blue.x, blue.y, 10, blue.x, blue.y, 52);
-    selfGrad.addColorStop(0, 'rgba(0,0,0,1)');
-    selfGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    fCtx.fillStyle = selfGrad;
-    fCtx.beginPath();
-    fCtx.arc(blue.x, blue.y, 52, 0, Math.PI * 2);
-    fCtx.fill();
-
-    fCtx.restore();
-
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.fogCanvas, 0, 0);
-    ctx.restore();
   }
 
   private drawRimElectrocutionBolts(

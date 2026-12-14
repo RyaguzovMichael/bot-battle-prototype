@@ -334,13 +334,8 @@ export class InputController {
   /**
    * Updates energy pool & override state at frame delta, before reading sim command.
    */
-  updateEnergy(
-    dt: number,
-    spectatorMode: boolean,
-    roundOver: boolean,
-    energyRegen: boolean,
-  ): void {
-    if (spectatorMode || roundOver) {
+  updateEnergy(dt: number, roundOver: boolean): void {
+    if (roundOver) {
       this.overrideActive = false;
       this.releaseGraceTimer = 0;
       this.bufferedAbility = null;
@@ -384,7 +379,7 @@ export class InputController {
         this.bufferedAbility = null;
         this.bufferTimer = 0;
       }
-    } else if (energyRegen) {
+    } else {
       this.energy = Math.min(MAX_ENERGY, this.energy + ENERGY_REGEN_PER_SEC * dt);
     }
   }

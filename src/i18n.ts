@@ -10,6 +10,9 @@ export interface TranslationStrings {
   'fullscreen.exit': string;
   'menu.label': string;
   'menu.language': string;
+  'menu.sound': string;
+  'menu.soundOn': string;
+  'menu.soundOff': string;
   'menu.resetMatch': string;
   'lang.switchAria': string;
   'fighter.blue.full': string;
@@ -50,15 +53,7 @@ export interface TranslationStrings {
   'hint.override': string;
   'debug.title': string;
   'debug.toggleTitle': string;
-  'debug.pause': string;
-  'debug.resume': string;
   'debug.slowmo': string;
-  'debug.restart': string;
-  'debug.spectator': string;
-  'debug.speed': string;
-  'debug.fog': string;
-  'debug.regen': string;
-  'debug.mute': string;
 }
 
 export type TranslationKey = keyof TranslationStrings;
@@ -78,6 +73,9 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'fullscreen.exit': 'Выйти из полного экрана',
       'menu.label': 'Меню',
       'menu.language': 'Язык',
+      'menu.sound': 'Звук',
+      'menu.soundOn': 'ВКЛ',
+      'menu.soundOff': 'ВЫКЛ',
       'menu.resetMatch': 'Рестарт боя (0 : 0)',
       'lang.switchAria': 'Выбор языка',
       'fighter.blue.full': 'UNIT-01 // УТИЛИЗАТОР',
@@ -118,15 +116,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'hint.override': 'Любое нажатие перехватывает управление',
       'debug.title': 'DEBUG // ПОЛИГОН',
       'debug.toggleTitle': 'Свернуть/развернуть',
-      'debug.pause': 'Пауза (P)',
-      'debug.resume': 'Продолжить (P)',
       'debug.slowmo': 'Слоу-мо 0.25x',
-      'debug.restart': 'Рестарт',
-      'debug.spectator': 'Бот vs Бот',
-      'debug.speed': 'Скорость игры',
-      'debug.fog': 'Туман войны (150°)',
-      'debug.regen': 'Реген энергии (+4%/с)',
-      'debug.mute': 'Без звука',
     },
     overridePhrases: {
       hit: ['+ ТАЙМИНГ УСВОЕН', '+ ПАТТЕРН ЗАПИСАН'],
@@ -148,6 +138,9 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'fullscreen.exit': 'Exit fullscreen',
       'menu.label': 'Menu',
       'menu.language': 'Language',
+      'menu.sound': 'Sound',
+      'menu.soundOn': 'ON',
+      'menu.soundOff': 'OFF',
       'menu.resetMatch': 'Restart Match (0 : 0)',
       'lang.switchAria': 'Select language',
       'fighter.blue.full': 'UNIT-01 // SCRAPPER',
@@ -188,15 +181,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'hint.override': 'Any input overrides AI control',
       'debug.title': 'DEBUG // POLYGON',
       'debug.toggleTitle': 'Collapse/expand',
-      'debug.pause': 'Pause (P)',
-      'debug.resume': 'Resume (P)',
       'debug.slowmo': 'Slow-mo 0.25x',
-      'debug.restart': 'Restart',
-      'debug.spectator': 'Bot vs Bot',
-      'debug.speed': 'Game speed',
-      'debug.fog': 'Fog of war (150°)',
-      'debug.regen': 'Energy regen (+4%/s)',
-      'debug.mute': 'Mute audio',
     },
     overridePhrases: {
       hit: ['+ TIMING LEARNED', '+ PATTERN SAVED'],

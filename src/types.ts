@@ -199,9 +199,6 @@ export interface SimState {
 export interface DebugSettings {
   paused: boolean;
   gameSpeed: number;
-  spectatorMode: boolean;
-  fogOfWar: boolean;
-  energyRegen: boolean;
   muted: boolean;
 }
 
