@@ -396,24 +396,71 @@ export function drawDetailedFighter(
   }
   ctx.restore();
 
-  // 4. Block energy shield arc between hands
+  // 4. Semicircular energy shield barrier in front of fighter during active block
   if (f.action === 'block' && f.actionPhase === 'active') {
+    const shieldCx = 2;
+    const shieldCy = 0;
+    const shieldR = FIGHTER_RADIUS + 9;
+    const startAng = -Math.PI * 0.52;
+    const endAng = Math.PI * 0.52;
+    const pulse = 0.88 + 0.12 * Math.sin(totalTime * 18);
+    const isGold = isOverriding || f.godMode;
+    const rgb = isGold ? '252, 211, 77' : isBlue ? '56, 189, 248' : '251, 113, 133';
+    const edgeAlpha = (isGold ? 0.42 : 0.34) * pulse;
+    const outerStroke = isGold ? '#FCD34D' : isBlue ? '#38BDF8' : '#FB7185';
+    const glowColor = isGold ? '#F59E0B' : isBlue ? '#38BDF8' : '#FDA4AF';
+    const coreColor = isGold ? '#FEF3C7' : isBlue ? '#E0F2FE' : '#FFE4E6';
+
     ctx.save();
-    ctx.strokeStyle = '#E0F2FE';
-    ctx.lineWidth = 4;
-    ctx.shadowColor = isBlue ? '#38BDF8' : '#FDA4AF';
-    ctx.shadowBlur = 16;
+
+    // Translucent radial-gradient energy dome fill
+    const domeGrad = ctx.createRadialGradient(shieldCx, shieldCy, 16, shieldCx, shieldCy, shieldR);
+    domeGrad.addColorStop(0, `rgba(${rgb}, 0)`);
+    domeGrad.addColorStop(0.55, `rgba(${rgb}, ${(edgeAlpha * 0.38).toFixed(3)})`);
+    domeGrad.addColorStop(1, `rgba(${rgb}, ${edgeAlpha.toFixed(3)})`);
+    ctx.fillStyle = domeGrad;
     ctx.beginPath();
-    ctx.moveTo(v.leftHandX + 2, v.leftHandY);
-    ctx.quadraticCurveTo(v.leftHandX + 12, 0, v.rightHandX + 2, v.rightHandY);
+    ctx.arc(shieldCx, shieldCy, shieldR, startAng, endAng);
+    ctx.arc(shieldCx, shieldCy, 16, endAng, startAng, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle segmented energy ribs / hex-arc ticks along the shield dome
+    ctx.strokeStyle = coreColor;
+    ctx.globalAlpha = 0.45 * pulse;
+    ctx.lineWidth = 1.4;
+    for (let i = -2; i <= 2; i++) {
+      const a = i * (Math.PI * 0.19);
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      ctx.beginPath();
+      ctx.moveTo(shieldCx + cosA * (shieldR - 8), shieldCy + sinA * (shieldR - 8));
+      ctx.lineTo(shieldCx + cosA * (shieldR - 1.5), shieldCy + sinA * (shieldR - 1.5));
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(shieldCx, shieldCy, shieldR - 5.5, startAng * 0.85, endAng * 0.85);
     ctx.stroke();
 
-    ctx.strokeStyle = isBlue ? '#38BDF8' : '#FB7185';
-    ctx.lineWidth = 2;
+    // Bright outer semicircular energy barrier stroke + crisp white-hot inner core arc
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = outerStroke;
+    ctx.lineWidth = 4.5;
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 16;
+    ctx.globalAlpha = 0.92 * pulse;
     ctx.beginPath();
-    ctx.moveTo(v.leftHandX + 4, v.leftHandY - 2);
-    ctx.quadraticCurveTo(v.leftHandX + 15, 0, v.rightHandX + 4, v.rightHandY + 2);
+    ctx.arc(shieldCx, shieldCy, shieldR, startAng, endAng);
     ctx.stroke();
+
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 8;
+    ctx.globalAlpha = 0.94 * pulse;
+    ctx.beginPath();
+    ctx.arc(shieldCx, shieldCy, shieldR - 1, startAng * 0.94, endAng * 0.94);
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -634,7 +681,7 @@ function drawDetailedHand(
     } else {
       // Heavy welding press band on Red's right hand
       const hot =
-        (f.action === 'jab' || f.action === 'push') &&
+        (f.action === 'push' || (f.action === 'jab' && f.jabSeq % 2 === 1)) &&
         (f.actionPhase === 'active' || f.actionPhase === 'windup');
       ctx.fillStyle = hot ? '#FB923C' : '#9A3412';
       ctx.strokeStyle = PALETTE.stroke;

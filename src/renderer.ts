@@ -8,7 +8,6 @@ import {
 } from './fighterRenderer';
 import { ScrapyardScene, drawLightningBolt } from './scrapyardScene';
 import {
-  ABILITY_SPECS,
   ARENA_RADIUS,
   FIGHTER_RADIUS,
   FighterId,
@@ -20,6 +19,7 @@ import {
   SimState,
   clamp,
   computeActionPhase,
+  getEffectiveAbilitySpec,
   lerpAngle,
 } from './types';
 
@@ -356,10 +356,11 @@ export class Renderer {
           const sin = Math.sin(ev.angle);
           const rightX = -sin;
           const rightY = cos;
+          const handSign = ev.hand === 'left' ? -1 : 1;
           for (let i = 0; i < 4; i++) {
             const f = (i + 1) / 4;
             const fwd = 14 + f * 36;
-            const lat = 15 - f * 7;
+            const lat = handSign * (15 - f * 7);
             this.afterimages.push({
               x: ev.x + cos * fwd + rightX * lat,
               y: ev.y + sin * fwd + rightY * lat,
@@ -980,10 +981,10 @@ export class Renderer {
       );
     }
 
-    v.leftHandX = clamp(v.leftHandX, -12, 56);
-    v.leftHandY = clamp(v.leftHandY, -28, 28);
-    v.rightHandX = clamp(v.rightHandX, -12, 56);
-    v.rightHandY = clamp(v.rightHandY, -28, 28);
+    v.leftHandX = clamp(v.leftHandX, -18, 58);
+    v.leftHandY = clamp(v.leftHandY, -34, 34);
+    v.rightHandX = clamp(v.rightHandX, -18, 58);
+    v.rightHandY = clamp(v.rightHandY, -34, 34);
   }
 
   private computeTargetPose(f: FighterState, celebrating = false): FighterRenderPose {
@@ -1001,47 +1002,64 @@ export class Renderer {
       return pose;
     }
 
-    const spec = ABILITY_SPECS[f.action];
+    const spec = getEffectiveAbilitySpec(f.action, f.godMode);
     const t = f.actionElapsed;
 
     if (f.action === 'jab') {
-      if (f.actionPhase === 'windup') {
-        const p = easeOutCubic(t / spec.windup);
-        pose.rightX = 14 - 16 * p;
-        pose.rightY = 15 + 2 * p;
-        pose.leftX = 14 - 3 * p;
-        pose.bodyTwist = ((-12 * Math.PI) / 180) * p;
-      } else if (f.actionPhase === 'active') {
-        const p = easeOutExpo((t - spec.windup) / spec.active);
-        pose.rightX = -2 + 52 * p;
-        pose.rightY = 17 - 10 * p;
-        pose.leftX = 11 - 4 * p;
-        pose.bodyTwist = ((15 * Math.PI) / 180) * p;
+      const useLeft = f.jabSeq % 2 === 0;
+      if (!useLeft) {
+        if (f.actionPhase === 'windup') {
+          const p = easeOutCubic(t / spec.windup);
+          pose.rightX = 14 - 16 * p;
+          pose.rightY = 15 + 2 * p;
+          pose.leftX = 14 - 3 * p;
+          pose.bodyTwist = ((-12 * Math.PI) / 180) * p;
+        } else if (f.actionPhase === 'active') {
+          const p = easeOutExpo((t - spec.windup) / spec.active);
+          pose.rightX = -2 + 52 * p;
+          pose.rightY = 17 - 10 * p;
+          pose.leftX = 11 - 4 * p;
+          pose.bodyTwist = ((15 * Math.PI) / 180) * p;
+        }
+      } else {
+        if (f.actionPhase === 'windup') {
+          const p = easeOutCubic(t / spec.windup);
+          pose.leftX = 14 - 16 * p;
+          pose.leftY = -15 - 2 * p;
+          pose.rightX = 14 - 3 * p;
+          pose.bodyTwist = ((12 * Math.PI) / 180) * p;
+        } else if (f.actionPhase === 'active') {
+          const p = easeOutExpo((t - spec.windup) / spec.active);
+          pose.leftX = -2 + 52 * p;
+          pose.leftY = -17 + 10 * p;
+          pose.rightX = 11 - 4 * p;
+          pose.bodyTwist = ((-15 * Math.PI) / 180) * p;
+        }
       }
     } else if (f.action === 'push') {
       if (f.actionPhase === 'windup') {
         const p = easeOutCubic(t / spec.windup);
-        pose.leftX = 14 - 6 * p;
-        pose.leftY = -15 + 8 * p;
-        pose.rightX = 14 - 6 * p;
-        pose.rightY = 15 - 8 * p;
-        pose.scaleX = 1 - 0.15 * p;
-        pose.scaleY = 1 + 0.15 * p;
+        pose.leftX = 14 - 24 * p;
+        pose.leftY = -15 - 15 * p;
+        pose.rightX = 14 - 24 * p;
+        pose.rightY = 15 + 15 * p;
+        pose.scaleX = 1 - 0.16 * p;
+        pose.scaleY = 1 + 0.16 * p;
       } else if (f.actionPhase === 'active') {
         const p = easeOutExpo((t - spec.windup) / spec.active);
-        pose.leftX = 8 + 40 * p;
-        pose.leftY = -7 - 7 * p;
-        pose.rightX = 8 + 40 * p;
-        pose.rightY = 7 + 7 * p;
-        pose.scaleX = 1.08;
-        pose.scaleY = 0.94;
+        pose.leftX = -10 + 58 * p;
+        pose.leftY = -30 + 18 * p;
+        pose.rightX = -10 + 58 * p;
+        pose.rightY = 30 - 18 * p;
+        pose.scaleX = 1.10;
+        pose.scaleY = 0.92;
       }
     } else if (f.action === 'block') {
       if (f.actionPhase === 'active') {
-        pose.leftX = 19;
-        pose.leftY = -8;
-        pose.rightX = 19;
-        pose.rightY = 8;
+        pose.leftX = 18;
+        pose.leftY = -12;
+        pose.rightX = 18;
+        pose.rightY = 12;
       } else if (f.actionPhase === 'recovery') {
         const p = clamp((t - spec.active) / spec.recovery, 0, 1);
         const kick = Math.sin((1 - p) * Math.PI * 0.5);
@@ -1218,7 +1236,7 @@ export class Renderer {
       stepPhase: a.stepPhase + (b.stepPhase - a.stepPhase) * alpha,
       actionElapsed,
       actionPhase: b.action
-        ? computeActionPhase(b.action, actionElapsed)
+        ? computeActionPhase(b.action, actionElapsed, b.godMode)
         : 'none',
     };
   }
