@@ -1089,3 +1089,30 @@ test('BotAI immediately punishes a stunned enemy with push when ready', () => {
   const cmd = ai.decide(state.blue, state.red, true);
   assert.equal(cmd.ability, 'push');
 });
+
+test('BotAI decays consecutive jab chance and breaks endless jab spam', () => {
+  const origRandom = Math.random;
+  // Low random value passes 1.0, 0.5, 0.2, then fails 0.0 on the 4th attempt
+  Math.random = () => 0.1;
+  try {
+    const ai = new BotAI(0);
+    const state = createInitialSimState();
+    positionCloseForDuel(state, 52);
+    state.blue.cooldowns.push = 5;
+    state.blue.cooldowns.dash = 5;
+
+    const chosen: Array<string | null> = [];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // Advance just enough ticks (3 * 0.05s = 0.15s) to pass normal jab delay (0.094s)
+      let cmd = ai.decide(state.blue, state.red, true);
+      for (let t = 0; t < 3 && cmd.ability === null; t++) {
+        cmd = ai.decide(state.blue, state.red, true);
+      }
+      chosen.push(cmd.ability);
+    }
+
+    assert.deepEqual(chosen, ['jab', 'jab', 'jab', null]);
+  } finally {
+    Math.random = origRandom;
+  }
+});

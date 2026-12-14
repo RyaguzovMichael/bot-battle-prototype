@@ -7,12 +7,15 @@ import {
   SIM_DT,
 } from './types';
 
+const REPEAT_JAB_CHANCES = [1.0, 0.5, 0.2, 0.0] as const;
+
 export class BotAI {
   private strafeDir: number;
   private strafeTimer: number;
   private attackDelayTimer: number;
   private reactedEnemyAttackSeq = -1;
   private preferredRange: number;
+  private consecutiveJabs = 0;
 
   constructor(seedOffset = 0) {
     this.strafeDir = seedOffset % 2 === 0 ? 1 : -1;
@@ -27,6 +30,12 @@ export class BotAI {
     this.attackDelayTimer = 0.05 + Math.random() * 0.13;
     this.reactedEnemyAttackSeq = -1;
     this.preferredRange = 68 + Math.random() * 14;
+    this.consecutiveJabs = 0;
+  }
+
+  private getNextJabChance(): number {
+    const idx = Math.min(this.consecutiveJabs, REPEAT_JAB_CHANCES.length - 1);
+    return REPEAT_JAB_CHANCES[idx];
   }
 
   decide(self: FighterState, enemy: FighterState, allowAbilities = true): ControlCommand {
@@ -123,6 +132,7 @@ export class BotAI {
 
       if (reactiveBlockOrDash === 'block') {
         ability = 'block';
+        this.consecutiveJabs = 0;
       } else if (
         effectiveAllowAbilities &&
         distToEdge < 26 &&
@@ -130,6 +140,7 @@ export class BotAI {
         self.action === null
       ) {
         ability = 'dash';
+        this.consecutiveJabs = 0;
       }
 
       return { moveX, moveY, lookAngle, ability };
@@ -138,8 +149,10 @@ export class BotAI {
     // Priority 2: Reaction to enemy attack windup
     if (reactiveBlockOrDash === 'block') {
       ability = 'block';
+      this.consecutiveJabs = 0;
     } else if (reactiveBlockOrDash === 'dash') {
       ability = 'dash';
+      this.consecutiveJabs = 0;
       moveX = -dirToEnemyY * this.strafeDir;
       moveY = dirToEnemyX * this.strafeDir;
       return { moveX, moveY, lookAngle, ability };
@@ -188,12 +201,32 @@ export class BotAI {
 
         if ((enemyStunned || enemyCloserToEdge) && self.cooldowns.push <= 0) {
           ability = 'push';
+          this.consecutiveJabs = 0;
           this.attackDelayTimer = 0.08 + Math.random() * 0.14;
         } else if (self.cooldowns.jab <= 0) {
-          ability = 'jab';
-          this.attackDelayTimer = 0.06 + Math.random() * 0.12;
+          if (Math.random() < this.getNextJabChance()) {
+            ability = 'jab';
+            this.consecutiveJabs += 1;
+            this.attackDelayTimer = 0.08 + Math.random() * 0.14;
+          } else {
+            // Break jab-trade loop: mix in push, lateral dash, or a brief footsies reset
+            this.consecutiveJabs = 0;
+            if (self.cooldowns.push <= 0) {
+              ability = 'push';
+              this.attackDelayTimer = 0.1 + Math.random() * 0.14;
+            } else if (self.cooldowns.dash <= 0 && Math.random() < 0.45) {
+              ability = 'dash';
+              moveX = -dirToEnemyX * 0.45 + perpX * 0.89;
+              moveY = -dirToEnemyY * 0.45 + perpY * 0.89;
+              this.attackDelayTimer = 0.2 + Math.random() * 0.15;
+            } else {
+              this.strafeDir *= -1;
+              this.attackDelayTimer = 0.4 + Math.random() * 0.25;
+            }
+          }
         } else if (self.cooldowns.push <= 0) {
           ability = 'push';
+          this.consecutiveJabs = 0;
           this.attackDelayTimer = 0.08 + Math.random() * 0.14;
         }
       }
