@@ -1,345 +1,146 @@
+import { BotAI } from './botAi';
 import {
   AbilityType,
   ControlCommand,
-  ENERGY_DRAIN_PER_SEC,
-  ENERGY_REGEN_PER_SEC,
-  FighterState,
   MAX_ENERGY,
   SIM_DT,
+  SimState,
 } from './types';
 
 const ABILITY_BUFFER_TTL = 0.25;
 
-export interface ScreenToWorldFn {
-  (screenX: number, screenY: number): { x: number; y: number };
+export type MoveDir = 'up' | 'down' | 'left' | 'right';
+
+const MOVE_KEY_MAP: Record<MoveDir, string> = {
+  up: 'KeyW',
+  down: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+};
+
+const ABILITY_KEY_MAP: Record<AbilityType, string> = {
+  jab: 'KeyJ',
+  push: 'KeyI',
+  block: 'KeyK',
+  dash: 'KeyL',
+};
+
+const ABILITIES: readonly AbilityType[] = ['jab', 'push', 'block', 'dash'];
+const MOVE_DIRS: readonly MoveDir[] = ['up', 'down', 'left', 'right'];
+
+function mapKeyToAbility(code: string): AbilityType | null {
+  for (const ab of ABILITIES) {
+    if (ABILITY_KEY_MAP[ab] === code) {
+      return ab;
+    }
+  }
+  return null;
 }
 
-export class InputController {
+function isMoveDir(val: string | undefined): val is MoveDir {
+  return val === 'up' || val === 'down' || val === 'left' || val === 'right';
+}
+
+function isAbilityType(val: string | undefined): val is AbilityType {
+  return val === 'jab' || val === 'push' || val === 'block' || val === 'dash';
+}
+
+/**
+ * Pure DOM-free input state and command builder for Blue fighter.
+ */
+export class InputLogic {
   private keys = new Set<string>();
-  private mouseButtons = new Set<number>();
   private bufferedAbility: AbilityType | null = null;
   private bufferTimer = 0;
 
-  private mouseScreenX = 0;
-  private mouseScreenY = 0;
-  private lastMouseMoveTime = -Infinity;
-  private mouseMovedRecently = false;
+  private unlockRequested = false;
+  private unlockBufferTimer = 0;
 
-  public energy = MAX_ENERGY;
-  public overrideActive = false;
-  private releaseGraceTimer = 0;
-  private depletedLockout = false;
-
-  private canvas: HTMLCanvasElement;
-  private screenToWorld: ScreenToWorldFn;
-
-  private isMobile = false;
-  private joystickZone: HTMLElement | null = null;
-  private joystickBase: HTMLElement | null = null;
-  private joystickKnob: HTMLElement | null = null;
-  private joystickPointerId: number | null = null;
+  private joystickActive = false;
   private joyX = 0;
   private joyY = 0;
-  private activeButtonPointers = new Map<
-    number,
-    { ability: AbilityType; el: HTMLElement }
-  >();
 
-  constructor(canvas: HTMLCanvasElement, screenToWorld: ScreenToWorldFn) {
-    this.canvas = canvas;
-    this.screenToWorld = screenToWorld;
-    this.bindEvents();
-    this.bindMobileControls();
-  }
+  private pointerMoveDirs = new Map<number, MoveDir>();
+  private pointerAbilities = new Map<number, AbilityType>();
 
-  setMobileMode(enabled: boolean): void {
-    this.isMobile = enabled;
-    if (enabled) {
-      this.mouseMovedRecently = false;
+  handleKeyDown(code: string, repeat: boolean): void {
+    this.keys.add(code);
+    if (code === 'Space') {
+      if (!repeat) {
+        this.requestUnlockPower();
+      }
+      return;
+    }
+
+    const ab = mapKeyToAbility(code);
+    if (ab && !repeat) {
+      this.bufferAbility(ab);
     }
   }
 
-  resetRound(): void {
-    this.energy = MAX_ENERGY;
-    this.overrideActive = false;
-    this.releaseGraceTimer = 0;
-    this.depletedLockout = false;
-    this.bufferedAbility = null;
-    this.bufferTimer = 0;
+  handleKeyUp(code: string): void {
+    this.keys.delete(code);
   }
 
-  private bufferAbility(ability: AbilityType): void {
+  handleBlur(): void {
+    this.keys.clear();
+    this.resetInput();
+  }
+
+  requestUnlockPower(): void {
+    this.unlockRequested = true;
+    this.unlockBufferTimer = ABILITY_BUFFER_TTL;
+  }
+
+  bufferAbility(ability: AbilityType): void {
     this.bufferedAbility = ability;
     this.bufferTimer = ABILITY_BUFFER_TTL;
   }
 
-  private mapKeyToAbility(code: string): AbilityType | null {
-    switch (code) {
-      case 'KeyQ':
-        return 'jab';
-      case 'KeyE':
-        return 'push';
-      case 'KeyF':
-      case 'Space':
-        return 'block';
-      case 'KeyR':
-      case 'ShiftLeft':
-      case 'ShiftRight':
-        return 'dash';
-      default:
-        return null;
+  setJoystick(active: boolean, x: number, y: number): void {
+    this.joystickActive = active;
+    this.joyX = x;
+    this.joyY = y;
+  }
+
+  setPointerMoveDir(pointerId: number, dir: MoveDir | null): void {
+    if (dir === null) {
+      this.pointerMoveDirs.delete(pointerId);
+    } else {
+      this.pointerMoveDirs.set(pointerId, dir);
     }
   }
 
-  private bindEvents(): void {
-    window.addEventListener('keydown', (e) => {
-      if (
-        e.code === 'Space' ||
-        e.code === 'ArrowUp' ||
-        e.code === 'ArrowDown' ||
-        e.code === 'ArrowLeft' ||
-        e.code === 'ArrowRight'
-      ) {
-        e.preventDefault();
-      }
-      this.keys.add(e.code);
-
-      const ab = this.mapKeyToAbility(e.code);
-      if (ab && !e.repeat) {
-        this.bufferAbility(ab);
-      }
-    });
-
-    window.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-    });
-
-    window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.mouseButtons.clear();
-      this.bufferedAbility = null;
-      this.bufferTimer = 0;
-      this.resetMobileTouches();
-    });
-
-    this.canvas.addEventListener('mousemove', (e) => {
-      if (this.isMobile) return;
-      const rect = this.canvas.getBoundingClientRect();
-      this.mouseScreenX = e.clientX - rect.left;
-      this.mouseScreenY = e.clientY - rect.top;
-      this.lastMouseMoveTime = performance.now();
-      this.mouseMovedRecently = true;
-    });
-
-    this.canvas.addEventListener('mousedown', (e) => {
-      if (this.isMobile) return;
-      const rect = this.canvas.getBoundingClientRect();
-      this.mouseScreenX = e.clientX - rect.left;
-      this.mouseScreenY = e.clientY - rect.top;
-      this.lastMouseMoveTime = performance.now();
-      this.mouseMovedRecently = true;
-
-      this.mouseButtons.add(e.button);
-      if (e.button === 0) {
-        this.bufferAbility('jab');
-      } else if (e.button === 2) {
-        this.bufferAbility('push');
-      }
-    });
-
-    window.addEventListener('mouseup', (e) => {
-      this.mouseButtons.delete(e.button);
-    });
-
-    this.canvas.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-    });
-  }
-
-  private bindMobileControls(): void {
-    this.joystickZone = document.querySelector<HTMLElement>('#mobile-joystick');
-    this.joystickBase = this.joystickZone?.querySelector<HTMLElement>('.joystick-base') ?? null;
-    this.joystickKnob = document.querySelector<HTMLElement>('#mobile-joystick-knob');
-
-    if (this.joystickZone) {
-      const updateStickFromEvent = (e: PointerEvent): void => {
-        const refEl = this.joystickBase ?? this.joystickZone;
-        if (!refEl) return;
-        const rect = refEl.getBoundingClientRect();
-        const cx = rect.left + rect.width * 0.5;
-        const cy = rect.top + rect.height * 0.5;
-        const maxRadius = Math.max(24, rect.width * 0.36);
-
-        const dx = e.clientX - cx;
-        const dy = e.clientY - cy;
-        const dist = Math.hypot(dx, dy);
-
-        const clampedDist = Math.min(dist, maxRadius);
-        const nx = dist > 1e-4 ? dx / dist : 0;
-        const ny = dist > 1e-4 ? dy / dist : 0;
-
-        if (this.joystickKnob) {
-          this.joystickKnob.style.transform = `translate3d(${(nx * clampedDist).toFixed(1)}px, ${(ny * clampedDist).toFixed(1)}px, 0)`;
-        }
-
-        const norm = dist / maxRadius;
-        if (norm < 0.14) {
-          this.joyX = 0;
-          this.joyY = 0;
-        } else {
-          const strength = Math.min(1, (norm - 0.14) / 0.86);
-          this.joyX = nx * strength;
-          this.joyY = ny * strength;
-        }
-      };
-
-      const releaseStick = (pointerId: number): void => {
-        if (this.joystickPointerId !== pointerId) return;
-        this.joystickPointerId = null;
-        this.joyX = 0;
-        this.joyY = 0;
-        this.joystickZone?.classList.remove('active');
-        if (this.joystickKnob) {
-          this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
-        }
-      };
-
-      this.joystickZone.addEventListener('pointerdown', (e) => {
-        if (this.joystickPointerId !== null) return;
-        e.preventDefault();
-        this.joystickPointerId = e.pointerId;
-        this.joystickZone?.setPointerCapture(e.pointerId);
-        this.joystickZone?.classList.add('active');
-        updateStickFromEvent(e);
-      });
-
-      this.joystickZone.addEventListener('pointermove', (e) => {
-        if (e.pointerId !== this.joystickPointerId) return;
-        e.preventDefault();
-        updateStickFromEvent(e);
-      });
-
-      this.joystickZone.addEventListener('pointerup', (e) => {
-        releaseStick(e.pointerId);
-      });
-      this.joystickZone.addEventListener('pointercancel', (e) => {
-        releaseStick(e.pointerId);
-      });
-      this.joystickZone.addEventListener('lostpointercapture', (e) => {
-        releaseStick(e.pointerId);
-      });
+  setPointerAbility(pointerId: number, ability: AbilityType | null): void {
+    if (ability === null) {
+      this.pointerAbilities.delete(pointerId);
+    } else {
+      this.pointerAbilities.set(pointerId, ability);
     }
-
-    const buttons = document.querySelectorAll<HTMLElement>('.mobile-ab-btn[data-ability]');
-    buttons.forEach((btn) => {
-      const ability = btn.dataset.ability as AbilityType | undefined;
-      if (!ability) return;
-
-      const releaseBtn = (pointerId: number): void => {
-        const entry = this.activeButtonPointers.get(pointerId);
-        if (!entry) return;
-        this.activeButtonPointers.delete(pointerId);
-        const stillPressed = Array.from(this.activeButtonPointers.values()).some(
-          (item) => item.el === entry.el,
-        );
-        if (!stillPressed) {
-          entry.el.classList.remove('pressed');
-        }
-      };
-
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        btn.setPointerCapture(e.pointerId);
-        this.activeButtonPointers.set(e.pointerId, { ability, el: btn });
-        btn.classList.add('pressed');
-        this.bufferAbility(ability);
-      });
-
-      btn.addEventListener('pointerup', (e) => {
-        releaseBtn(e.pointerId);
-      });
-      btn.addEventListener('pointercancel', (e) => {
-        releaseBtn(e.pointerId);
-      });
-      btn.addEventListener('lostpointercapture', (e) => {
-        releaseBtn(e.pointerId);
-      });
-    });
   }
 
-  private resetMobileTouches(): void {
-    this.joystickPointerId = null;
+  protected resetPointers(): void {
+    this.joystickActive = false;
     this.joyX = 0;
     this.joyY = 0;
-    this.joystickZone?.classList.remove('active');
-    if (this.joystickKnob) {
-      this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
-    }
-    for (const entry of this.activeButtonPointers.values()) {
-      entry.el.classList.remove('pressed');
-    }
-    this.activeButtonPointers.clear();
+    this.pointerMoveDirs.clear();
+    this.pointerAbilities.clear();
   }
 
-  private hasMoveInput(): boolean {
-    if (this.joystickPointerId !== null) return true;
-    return (
-      this.keys.has('KeyW') ||
-      this.keys.has('KeyS') ||
-      this.keys.has('KeyA') ||
-      this.keys.has('KeyD') ||
-      this.keys.has('ArrowUp') ||
-      this.keys.has('ArrowDown') ||
-      this.keys.has('ArrowLeft') ||
-      this.keys.has('ArrowRight')
-    );
+  resetInput(): void {
+    this.bufferedAbility = null;
+    this.bufferTimer = 0;
+    this.unlockRequested = false;
+    this.unlockBufferTimer = 0;
+    this.resetPointers();
   }
 
-  private getMoveVector(): { x: number; y: number } {
-    if (this.joyX !== 0 || this.joyY !== 0) {
-      return { x: this.joyX, y: this.joyY };
-    }
-    let x = 0;
-    let y = 0;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) y += 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
-    return { x, y };
-  }
-
-  private getHeldAbility(): AbilityType | null {
-    for (const entry of this.activeButtonPointers.values()) {
-      return entry.ability;
-    }
-    if (this.mouseButtons.has(0) || this.keys.has('KeyQ')) {
-      return 'jab';
-    }
-    if (this.mouseButtons.has(2) || this.keys.has('KeyE')) {
-      return 'push';
-    }
-    if (this.keys.has('Space') || this.keys.has('KeyF')) {
-      return 'block';
-    }
-    if (
-      this.keys.has('ShiftLeft') ||
-      this.keys.has('ShiftRight') ||
-      this.keys.has('KeyR')
-    ) {
-      return 'dash';
-    }
-    return null;
-  }
-
-  /**
-   * Updates energy pool & override state at frame delta, before reading sim command.
-   */
-  updateEnergy(dt: number, roundOver: boolean): void {
+  updateTimers(dt: number, roundOver: boolean): void {
     if (roundOver) {
-      this.overrideActive = false;
-      this.releaseGraceTimer = 0;
       this.bufferedAbility = null;
       this.bufferTimer = 0;
+      this.unlockRequested = false;
+      this.unlockBufferTimer = 0;
       return;
     }
 
@@ -351,50 +152,109 @@ export class InputController {
       }
     }
 
-    const hasMove = this.hasMoveInput();
-    const hasAction = this.bufferedAbility !== null || this.getHeldAbility() !== null;
-    const hasPlayerInput = hasMove || hasAction;
-
-    if (this.depletedLockout && this.energy >= 4) {
-      this.depletedLockout = false;
-    }
-
-    if (hasPlayerInput && this.energy > 0 && !this.depletedLockout) {
-      this.overrideActive = true;
-      this.releaseGraceTimer = 0.1;
-    } else if (this.overrideActive) {
-      this.releaseGraceTimer -= dt;
-      if (this.releaseGraceTimer <= 0 || this.energy <= 0) {
-        this.overrideActive = false;
-        this.releaseGraceTimer = 0;
+    if (this.unlockRequested) {
+      this.unlockBufferTimer -= dt;
+      if (this.unlockBufferTimer <= 0) {
+        this.unlockRequested = false;
+        this.unlockBufferTimer = 0;
       }
-    }
-
-    if (this.overrideActive) {
-      this.energy = Math.max(0, this.energy - ENERGY_DRAIN_PER_SEC * dt);
-      if (this.energy <= 0) {
-        this.overrideActive = false;
-        this.releaseGraceTimer = 0;
-        this.depletedLockout = true;
-        this.bufferedAbility = null;
-        this.bufferTimer = 0;
-      }
-    } else {
-      this.energy = Math.min(MAX_ENERGY, this.energy + ENERGY_REGEN_PER_SEC * dt);
     }
   }
 
-  consumePlayerCommand(
-    self: FighterState,
-    enemy: FighterState,
-  ): ControlCommand | null {
-    if (!this.overrideActive) {
+  isMoveDirActive(dir: MoveDir): boolean {
+    if (this.keys.has(MOVE_KEY_MAP[dir])) {
+      return true;
+    }
+    for (const activeDir of this.pointerMoveDirs.values()) {
+      if (activeDir === dir) return true;
+    }
+    return false;
+  }
+
+  isAbilityInputPressed(ability: AbilityType): boolean {
+    if (this.keys.has(ABILITY_KEY_MAP[ability])) {
+      return true;
+    }
+    for (const activeAbility of this.pointerAbilities.values()) {
+      if (activeAbility === ability) return true;
+    }
+    return false;
+  }
+
+  private hasMoveInput(): boolean {
+    if (this.joystickActive) return true;
+    return MOVE_DIRS.some((dir) => this.isMoveDirActive(dir));
+  }
+
+  private getMoveVector(): { x: number; y: number } {
+    if (this.joyX !== 0 || this.joyY !== 0) {
+      return { x: this.joyX, y: this.joyY };
+    }
+    let x = 0;
+    let y = 0;
+    if (this.isMoveDirActive('up')) y -= 1;
+    if (this.isMoveDirActive('down')) y += 1;
+    if (this.isMoveDirActive('left')) x -= 1;
+    if (this.isMoveDirActive('right')) x += 1;
+    return { x, y };
+  }
+
+  private getHeldAbility(): AbilityType | null {
+    for (const ability of this.pointerAbilities.values()) {
+      return ability;
+    }
+    for (const ab of ABILITIES) {
+      if (this.keys.has(ABILITY_KEY_MAP[ab])) {
+        return ab;
+      }
+    }
+    return null;
+  }
+
+  buildBlueCommand(state: SimState, botBlue: BotAI): ControlCommand {
+    const lookAngle = Math.atan2(state.red.y - state.blue.y, state.red.x - state.blue.x);
+
+    if (!state.godMode) {
       this.bufferedAbility = null;
       this.bufferTimer = 0;
-      return null;
+      if (this.unlockRequested && state.energy >= MAX_ENERGY && !state.roundOver) {
+        this.unlockRequested = false;
+        this.unlockBufferTimer = 0;
+        return {
+          ...botBlue.decide(state.blue, state.red, true),
+          activateGodMode: true,
+        };
+      }
+      return botBlue.decide(state.blue, state.red, true);
     }
 
-    const move = this.getMoveVector();
+    this.unlockRequested = false;
+    this.unlockBufferTimer = 0;
+
+    if (state.godActivationTimer > 0) {
+      this.bufferedAbility = null;
+      this.bufferTimer = 0;
+      return {
+        moveX: 0,
+        moveY: 0,
+        lookAngle,
+        ability: null,
+      };
+    }
+
+    let moveX: number;
+    let moveY: number;
+    if (this.hasMoveInput()) {
+      const move = this.getMoveVector();
+      moveX = move.x;
+      moveY = move.y;
+    } else {
+      const botMove = botBlue.decide(state.blue, state.red, false);
+      moveX = botMove.moveX;
+      moveY = botMove.moveY;
+    }
+
+    const self = state.blue;
     let ability: AbilityType | null = null;
     if (this.bufferedAbility !== null) {
       const canStart =
@@ -410,27 +270,235 @@ export class InputController {
       ability = this.getHeldAbility();
     }
 
-    // On mobile, aim is always automatic toward the enemy.
-    // On desktop, mouse aim is used if mouse moved/clicked recently, else auto-aim.
-    const useMouseAim =
-      !this.isMobile &&
-      this.mouseMovedRecently &&
-      performance.now() - this.lastMouseMoveTime < 1800;
-
-    let lookAngle: number;
-    if (useMouseAim) {
-      const mouseWorld = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
-      lookAngle = Math.atan2(mouseWorld.y - self.y, mouseWorld.x - self.x);
-    } else {
-      lookAngle = Math.atan2(enemy.y - self.y, enemy.x - self.x);
-    }
-
     return {
-      moveX: move.x,
-      moveY: move.y,
+      moveX,
+      moveY,
       lookAngle,
       ability,
-      isOverride: true,
     };
+  }
+}
+
+/**
+ * Browser input controller binding keyboard, mobile joystick, and on-screen keycaps.
+ */
+export class InputController extends InputLogic {
+  private joystickZone: HTMLElement | null = null;
+  private joystickBase: HTMLElement | null = null;
+  private joystickKnob: HTMLElement | null = null;
+  private joystickPointerId: number | null = null;
+
+  private activeButtonPointers = new Map<
+    number,
+    { value: AbilityType; el: HTMLElement }
+  >();
+  private activeMoveDirPointers = new Map<
+    number,
+    { value: MoveDir; el: HTMLElement }
+  >();
+  private boundElements = new WeakSet<HTMLElement>();
+
+  constructor() {
+    super();
+    this.bindEvents();
+    this.bindMobileControls();
+    this.bindTouchAndKeycapButtons();
+  }
+
+  private bindEvents(): void {
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+      }
+      this.handleKeyDown(e.code, e.repeat);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.handleKeyUp(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.handleBlur();
+    });
+  }
+
+  private bindMobileControls(): void {
+    this.joystickZone = document.querySelector<HTMLElement>('#mobile-joystick');
+    this.joystickBase = this.joystickZone?.querySelector<HTMLElement>('.joystick-base') ?? null;
+    this.joystickKnob = document.querySelector<HTMLElement>('#mobile-joystick-knob');
+
+    if (!this.joystickZone) return;
+
+    const updateStickFromEvent = (e: PointerEvent): void => {
+      const refEl = this.joystickBase ?? this.joystickZone;
+      if (!refEl) return;
+      const rect = refEl.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxRadius = Math.max(24, rect.width * 0.36);
+
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+
+      const clampedDist = Math.min(dist, maxRadius);
+      const nx = dist > 1e-4 ? dx / dist : 0;
+      const ny = dist > 1e-4 ? dy / dist : 0;
+
+      if (this.joystickKnob) {
+        this.joystickKnob.style.transform = `translate3d(${(nx * clampedDist).toFixed(1)}px, ${(ny * clampedDist).toFixed(1)}px, 0)`;
+      }
+
+      const norm = dist / maxRadius;
+      if (norm < 0.14) {
+        this.setJoystick(true, 0, 0);
+      } else {
+        const strength = Math.min(1, (norm - 0.14) / 0.86);
+        this.setJoystick(true, nx * strength, ny * strength);
+      }
+    };
+
+    const releaseStick = (pointerId: number): void => {
+      if (this.joystickPointerId !== pointerId) return;
+      this.joystickPointerId = null;
+      this.setJoystick(false, 0, 0);
+      this.joystickZone?.classList.remove('active');
+      if (this.joystickKnob) {
+        this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+      }
+    };
+
+    this.joystickZone.addEventListener('pointerdown', (e) => {
+      if (this.joystickPointerId !== null) return;
+      e.preventDefault();
+      this.joystickPointerId = e.pointerId;
+      this.joystickZone?.setPointerCapture(e.pointerId);
+      this.joystickZone?.classList.add('active');
+      this.setJoystick(true, 0, 0);
+      updateStickFromEvent(e);
+    });
+
+    this.joystickZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this.joystickPointerId) return;
+      e.preventDefault();
+      updateStickFromEvent(e);
+    });
+
+    this.joystickZone.addEventListener('pointerup', (e) => {
+      releaseStick(e.pointerId);
+    });
+    this.joystickZone.addEventListener('pointercancel', (e) => {
+      releaseStick(e.pointerId);
+    });
+    this.joystickZone.addEventListener('lostpointercapture', (e) => {
+      releaseStick(e.pointerId);
+    });
+  }
+
+  private bindHoldPointerButton<T>(
+    el: HTMLElement,
+    pointerMap: Map<number, { value: T; el: HTMLElement }>,
+    value: T,
+    onDown: (pointerId: number, val: T) => void,
+    onRelease: (pointerId: number) => void,
+  ): void {
+    if (this.boundElements.has(el)) return;
+    this.boundElements.add(el);
+
+    const release = (pointerId: number): void => {
+      const entry = pointerMap.get(pointerId);
+      if (!entry) return;
+      pointerMap.delete(pointerId);
+      onRelease(pointerId);
+      const stillPressed = Array.from(pointerMap.values()).some(
+        (item) => item.el === entry.el,
+      );
+      if (!stillPressed) {
+        entry.el.classList.remove('pressed');
+      }
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      pointerMap.set(e.pointerId, { value, el });
+      el.classList.add('pressed');
+      onDown(e.pointerId, value);
+    });
+
+    el.addEventListener('pointerup', (e) => release(e.pointerId));
+    el.addEventListener('pointercancel', (e) => release(e.pointerId));
+    el.addEventListener('lostpointercapture', (e) => release(e.pointerId));
+  }
+
+  /**
+   * Binds pointer listeners for touch ability buttons, keycaps, and unlock button.
+   * Safe to call multiple times without duplicating handlers.
+   */
+  bindTouchAndKeycapButtons(): void {
+    const abilityButtons = document.querySelectorAll<HTMLElement>('[data-ability]');
+    abilityButtons.forEach((btn) => {
+      const ability = btn.dataset.ability;
+      if (!isAbilityType(ability)) return;
+      this.bindHoldPointerButton(
+        btn,
+        this.activeButtonPointers,
+        ability,
+        (pointerId, ab) => {
+          this.setPointerAbility(pointerId, ab);
+          this.bufferAbility(ab);
+        },
+        (pointerId) => {
+          this.setPointerAbility(pointerId, null);
+        },
+      );
+    });
+
+    const moveButtons = document.querySelectorAll<HTMLElement>('[data-move-dir]');
+    moveButtons.forEach((btn) => {
+      const dir = btn.dataset.moveDir;
+      if (!isMoveDir(dir)) return;
+      this.bindHoldPointerButton(
+        btn,
+        this.activeMoveDirPointers,
+        dir,
+        (pointerId, d) => {
+          this.setPointerMoveDir(pointerId, d);
+        },
+        (pointerId) => {
+          this.setPointerMoveDir(pointerId, null);
+        },
+      );
+    });
+
+    const unlockBtn = document.querySelector<HTMLElement>('#btn-unlock-power');
+    if (unlockBtn && !this.boundElements.has(unlockBtn)) {
+      this.boundElements.add(unlockBtn);
+      unlockBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.requestUnlockPower();
+      });
+      unlockBtn.addEventListener('click', () => {
+        this.requestUnlockPower();
+      });
+    }
+  }
+
+  protected override resetPointers(): void {
+    super.resetPointers();
+    this.joystickPointerId = null;
+    this.joystickZone?.classList.remove('active');
+    if (this.joystickKnob) {
+      this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+    for (const entry of this.activeButtonPointers.values()) {
+      entry.el.classList.remove('pressed');
+    }
+    this.activeButtonPointers.clear();
+
+    for (const entry of this.activeMoveDirPointers.values()) {
+      entry.el.classList.remove('pressed');
+    }
+    this.activeMoveDirPointers.clear();
   }
 }

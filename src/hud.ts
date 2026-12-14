@@ -82,6 +82,7 @@ export interface HudCallbacks {
   onTogglePause: () => void;
   onToggleSlowMo: () => void;
   onSetGameSpeed: (speed: number) => void;
+  onFillEnergy?: () => void;
 }
 
 export class Hud {

@@ -6,7 +6,6 @@ import {
   drawDetailedFighter,
   drawScrapPart,
 } from './fighterRenderer';
-import { getOverridePhrases } from './i18n';
 import { ScrapyardScene, drawLightningBolt } from './scrapyardScene';
 import {
   ABILITY_SPECS,
@@ -228,7 +227,6 @@ export class Renderer {
   private shakeAmp = 0;
   private totalTime = 0;
   private dashTrailAccum: Record<FighterId, number> = { blue: 0, red: 0 };
-  private phraseIndex = 0;
   private isMobile = false;
 
   private camX = 0;
@@ -624,21 +622,6 @@ export class Renderer {
               rotSpeed: (Math.random() - 0.5) * 14,
             });
           }
-          break;
-        }
-        case 'override_feedback': {
-          const list = getOverridePhrases(ev.kind);
-          const text = list[this.phraseIndex % list.length];
-          this.phraseIndex += 1;
-          this.floatingTexts.push({
-            x: ev.x,
-            y: ev.y,
-            vy: -36,
-            text,
-            color: PALETTE.overrideGold,
-            age: 0,
-            life: 1.05,
-          });
           break;
         }
         case 'round_end': {

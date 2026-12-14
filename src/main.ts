@@ -17,6 +17,7 @@ import {
   BASE_GAME_SPEED,
   DebugSettings,
   EDGE_DANGER_THRESHOLD,
+  MAX_ENERGY,
   SIM_DT,
   SimEvent,
 } from './types';
@@ -27,7 +28,7 @@ if (!canvas) {
 }
 
 const renderer = new Renderer(canvas);
-const input = new InputController(canvas, renderer.screenToWorld);
+const input = new InputController();
 const sound = new SoundEngine();
 
 const botBlue = new BotAI(0);
@@ -47,7 +48,7 @@ function handleRestartRound(resetScores = false): void {
   prevState = cloneSimState(currState);
   botBlue.reset();
   botRed.reset();
-  input.resetRound();
+  input.resetInput();
   renderer.resetVisuals();
   hud.resetEffects();
 }
@@ -65,6 +66,9 @@ const hud = new Hud(
     onSetGameSpeed: (speed) => {
       debug.paused = false;
       debug.gameSpeed = Math.max(0.25, Math.min(3.0, Math.round(speed * 20) / 20));
+    },
+    onFillEnergy: () => {
+      currState.energy = MAX_ENERGY;
     },
   },
   IS_DEBUG_MODE,
@@ -147,7 +151,6 @@ function setMobileMenuOpen(open: boolean): void {
 function syncDeviceMode(): void {
   const isMobile = detectMobileDevice();
   document.documentElement.classList.toggle('is-mobile', isMobile);
-  input.setMobileMode(isMobile);
   renderer.setMobileMode(isMobile);
   hud.setMobileMode(isMobile);
   updateFullscreenButton(isMobile);
@@ -273,19 +276,14 @@ function frame(now: number): void {
       const timeScale = BASE_GAME_SPEED * debug.gameSpeed;
       const scaledDt = rawDt * timeScale;
 
-      input.updateEnergy(scaledDt, currState.roundOver);
+      input.updateTimers(scaledDt, currState.roundOver);
 
       accumulator += scaledDt;
       while (accumulator >= SIM_DT) {
         const roundBefore = currState.roundNumber;
         prevState = cloneSimState(currState);
 
-        const playerCmd = input.consumePlayerCommand(
-          currState.blue,
-          currState.red,
-        );
-        const blueCmd =
-          playerCmd ?? botBlue.decide(currState.blue, currState.red);
+        const blueCmd = input.buildBlueCommand(currState, botBlue);
         const redCmd = botRed.decide(currState.red, currState.blue);
 
         const events: SimEvent[] = [];
@@ -297,7 +295,7 @@ function frame(now: number): void {
           prevState = cloneSimState(currState);
           botBlue.reset();
           botRed.reset();
-          input.resetRound();
+          input.resetInput();
           renderer.resetVisuals();
           hud.resetEffects();
         }
@@ -331,10 +329,10 @@ function frame(now: number): void {
     prevState,
     currState,
     alpha,
-    input.energy,
-    input.overrideActive,
+    currState.energy,
+    currState.godMode,
   );
-  hud.update(currState, input.energy, debug);
+  hud.update(currState, currState.energy, debug);
 
   requestAnimationFrame(frame);
 }

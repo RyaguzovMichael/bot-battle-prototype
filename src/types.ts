@@ -28,12 +28,8 @@ export const GOD_DASH_CD_MULT = 0.5;
 export const GOD_BLOCK_ACTIVE_MULT = 2.0;
 export const GOD_BLAST_KNOCKBACK = 680;
 
-// TODO(1.2/3.1): remove once input/hud updated
+// TODO(3.1): remove once hud updated
 export const OVERRIDE_DURATION_SEC = 4.5;
-// TODO(1.2/3.1): remove once input/hud updated
-export const ENERGY_DRAIN_PER_SEC = MAX_ENERGY / OVERRIDE_DURATION_SEC;
-// TODO(1.2/3.1): remove once input/hud updated
-export const ENERGY_REGEN_PER_SEC = 4;
 
 export const PALETTE = {
   abyssBg: '#0B0E14',
@@ -146,8 +142,6 @@ export interface ControlCommand {
   lookAngle: number;
   ability: AbilityType | null;
   activateGodMode?: boolean;
-  // TODO(1.2/3.1): remove once input updated
-  isOverride?: boolean;
 }
 
 export type SimEvent =
@@ -199,12 +193,6 @@ export type SimEvent =
       winner: FighterId | 'draw';
       reason: RoundEndReason;
     }
-  | {
-      type: 'override_feedback';
-      x: number;
-      y: number;
-      kind: 'hit' | 'push' | 'block' | 'ring_out';
-    }
   | { type: 'energy_full' }
   | { type: 'god_activate_start'; x: number; y: number }
   | { type: 'god_blast'; x: number; y: number }
@@ -224,8 +212,6 @@ export interface SimState {
   energy: number;
   godMode: boolean;
   godActivationTimer: number;
-  // TODO(1.2/3.1): remove once input/hud updated
-  blueOverriding: boolean;
 }
 
 export interface DebugSettings {

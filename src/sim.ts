@@ -85,7 +85,6 @@ export function createInitialSimState(): SimState {
     energy: 0,
     godMode: false,
     godActivationTimer: 0,
-    blueOverriding: false,
   };
 }
 
@@ -96,13 +95,11 @@ export function resetRound(state: SimState, resetScores = false): void {
     state.roundNumber = 1;
     state.energy = 0;
     state.godMode = false;
-    state.blueOverriding = false;
     state.godActivationTimer = 0;
   } else {
     if (state.roundOver) {
       state.roundNumber += 1;
     }
-    state.blueOverriding = state.godMode;
     state.godActivationTimer = 0;
   }
   state.timeLeft = ROUND_DURATION;
@@ -297,7 +294,6 @@ function evaluateAttackHit(
   activeAction: AbilityType | null,
   prevElapsed: number,
   currElapsed: number,
-  attackerIsOverride: boolean,
 ): PendingAttackOutcome {
   const empty: PendingAttackOutcome = {
     triggered: false,
@@ -414,15 +410,6 @@ function evaluateAttackHit(
     y: hitY,
     heavy: activeAction === 'push',
   });
-
-  if (attacker.id === 'blue' && attackerIsOverride) {
-    outEvents.push({
-      type: 'override_feedback',
-      x: attacker.x,
-      y: attacker.y - 34,
-      kind: activeAction === 'push' ? 'push' : 'hit',
-    });
-  }
 
   return {
     triggered: true,
@@ -555,7 +542,6 @@ function finishRound(
 
 function resolveRoundEndChecks(
   state: SimState,
-  blueCmd: ControlCommand,
   events: SimEvent[],
 ): void {
   // Check Ring-Out first (center crossed arena radius)
@@ -631,14 +617,6 @@ function resolveRoundEndChecks(
       y: state.red.y,
       exitAngle: Math.atan2(state.red.y, state.red.x),
     });
-    if (blueCmd.isOverride) {
-      events.push({
-        type: 'override_feedback',
-        x: state.blue.x,
-        y: state.blue.y - 38,
-        kind: 'ring_out',
-      });
-    }
     finishRound(state, 'blue', 'ring_out', events);
     return;
   }
@@ -768,7 +746,6 @@ export function stepSim(
   // Trigger God Mode activation when energy is full
   if (blueCmd.activateGodMode && !state.godMode && state.energy >= MAX_ENERGY) {
     state.godMode = true;
-    state.blueOverriding = true;
     state.blue.godMode = true;
     state.godActivationTimer = GOD_ACTIVATION_DURATION;
 
@@ -803,7 +780,6 @@ export function stepSim(
       redStep.activeAction,
       redStep.prevElapsed,
       redStep.currElapsed,
-      false,
     );
     if (redAttack.triggered) {
       state.red.hitApplied = true;
@@ -839,7 +815,7 @@ export function stepSim(
       events.push({ type: 'god_blast', x: state.blue.x, y: state.blue.y });
     }
 
-    resolveRoundEndChecks(state, blueCmd, events);
+    resolveRoundEndChecks(state, events);
     return;
   }
 
@@ -853,7 +829,6 @@ export function stepSim(
     blueStep.activeAction,
     blueStep.prevElapsed,
     blueStep.currElapsed,
-    Boolean(blueCmd.isOverride),
   );
   const redAttack = evaluateAttackHit(
     state.red,
@@ -861,7 +836,6 @@ export function stepSim(
     redStep.activeAction,
     redStep.prevElapsed,
     redStep.currElapsed,
-    false,
   );
 
   applyAttackOutcome(state.blue, state.red, blueAttack, events);
@@ -877,7 +851,6 @@ export function stepSim(
     if (state.energy <= 0) {
       state.energy = 0;
       state.godMode = false;
-      state.blueOverriding = false;
       state.blue.godMode = false;
       events.push({ type: 'god_mode_end' });
     }
@@ -890,5 +863,5 @@ export function stepSim(
     }
   }
 
-  resolveRoundEndChecks(state, blueCmd, events);
+  resolveRoundEndChecks(state, events);
 }

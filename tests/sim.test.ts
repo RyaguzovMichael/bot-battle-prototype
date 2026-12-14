@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { BotAI } from '../src/botAi';
+import { InputLogic } from '../src/input';
 import { createInitialSimState, resetRound, stepSim } from '../src/sim';
 import {
   ABILITY_SPECS,
@@ -168,14 +169,12 @@ test('energy and godMode clear on full match reset', () => {
   state.energy = 85;
   state.godMode = true;
   state.blue.godMode = true;
-  state.blueOverriding = true;
 
   resetRound(state, true);
 
   assert.equal(state.energy, 0);
   assert.equal(state.godMode, false);
   assert.equal(state.blue.godMode, false);
-  assert.equal(state.blueOverriding, false);
 });
 
 test('God Mode does not activate when energy is below MAX_ENERGY', () => {
@@ -366,7 +365,6 @@ test('God Mode drains energy passively, burns cost on ability start, and ends at
   assert.equal(state.energy, 0);
   assert.equal(state.godMode, false);
   assert.equal(state.blue.godMode, false);
-  assert.equal(state.blueOverriding, false);
   assert.equal(endEvents.some((e) => e.type === 'god_mode_end'), true);
 });
 
@@ -413,4 +411,174 @@ test('BotAI.decide with allowAbilities=false returns movement vectors and never 
     assert.ok(Number.isFinite(cmd.moveY));
     assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
   }
+});
+
+test('InputLogic delegates to BotAI and ignores buffered abilities when God Mode is inactive', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+
+  input.handleKeyDown('KeyJ', false);
+  input.handleKeyUp('KeyJ');
+  const cmd = input.buildBlueCommand(state, bot);
+  assert.equal(cmd.activateGodMode, undefined);
+
+  // Buffered jab should have been cleared before God Mode activates
+  state.godMode = true;
+  state.godActivationTimer = 0;
+  const godCmd = input.buildBlueCommand(state, bot);
+  assert.equal(godCmd.ability, null);
+});
+
+test('InputLogic triggers activateGodMode on Space when energy is full and consumes request', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  state.energy = MAX_ENERGY;
+
+  input.handleKeyDown('Space', false);
+  const firstCmd = input.buildBlueCommand(state, bot);
+  assert.equal(firstCmd.activateGodMode, true);
+
+  const secondCmd = input.buildBlueCommand(state, bot);
+  assert.equal(secondCmd.activateGodMode, undefined);
+});
+
+test('InputLogic expires buffered Space unlock request after buffer TTL', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+
+  input.handleKeyDown('Space', false);
+  input.updateTimers(0.26, false);
+  state.energy = MAX_ENERGY;
+
+  const cmd = input.buildBlueCommand(state, bot);
+  assert.equal(cmd.activateGodMode, undefined);
+});
+
+test('InputLogic freezes movement and abilities during God Mode activation timer', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  state.godMode = true;
+  state.godActivationTimer = 0.25;
+
+  input.handleKeyDown('KeyW', false);
+  input.handleKeyDown('KeyJ', false);
+  const cmd = input.buildBlueCommand(state, bot);
+
+  assert.equal(cmd.moveX, 0);
+  assert.equal(cmd.moveY, 0);
+  assert.equal(cmd.ability, null);
+});
+
+test('InputLogic uses WASD movement and auto-aims toward Red during God Mode', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  state.godMode = true;
+  state.blue.x = 0;
+  state.blue.y = 0;
+  state.red.x = 0;
+  state.red.y = 100;
+
+  input.handleKeyDown('KeyA', false);
+  input.handleKeyDown('KeyS', false);
+  const cmd = input.buildBlueCommand(state, bot);
+
+  assert.equal(cmd.moveX, -1);
+  assert.equal(cmd.moveY, 1);
+  assert.ok(Math.abs(cmd.lookAngle - Math.PI * 0.5) < 1e-9);
+});
+
+test('InputLogic ignores Arrow keys and falls back to BotAI movement without abilities', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('ArrowLeft', false);
+  input.handleKeyDown('ArrowUp', false);
+  const cmd = input.buildBlueCommand(state, bot);
+
+  assert.equal(cmd.ability, null);
+  assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
+});
+
+test('InputLogic maps IJKL keys to jab, push, block, and dash during God Mode', () => {
+  const bot = new BotAI(0);
+  const cases: Array<[string, 'jab' | 'push' | 'block' | 'dash']> = [
+    ['KeyJ', 'jab'],
+    ['KeyI', 'push'],
+    ['KeyK', 'block'],
+    ['KeyL', 'dash'],
+  ];
+
+  for (const [code, expected] of cases) {
+    const input = new InputLogic();
+    const state = createInitialSimState();
+    state.godMode = true;
+    input.handleKeyDown(code, false);
+
+    const cmd = input.buildBlueCommand(state, bot);
+    assert.equal(cmd.ability, expected);
+  }
+});
+
+test('InputLogic ignores key repeat for Space and ability buffering', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  state.energy = MAX_ENERGY;
+
+  input.handleKeyDown('Space', true);
+  assert.equal(input.buildBlueCommand(state, bot).activateGodMode, undefined);
+
+  state.godMode = true;
+  input.handleKeyDown('KeyJ', true);
+  input.handleKeyUp('KeyJ');
+  assert.equal(input.buildBlueCommand(state, bot).ability, null);
+});
+
+test('InputLogic resetInput clears buffered actions and pointers while preserving held WASD keys', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  state.godMode = true;
+
+  input.handleKeyDown('KeyD', false);
+  input.handleKeyDown('KeyI', false);
+  input.handleKeyUp('KeyI');
+  input.setPointerAbility(1, 'block');
+  input.setPointerMoveDir(2, 'up');
+
+  input.resetInput();
+
+  assert.equal(input.isMoveDirActive('right'), true);
+  assert.equal(input.isMoveDirActive('up'), false);
+  assert.equal(input.isAbilityInputPressed('block'), false);
+
+  const cmd = input.buildBlueCommand(state, bot);
+  assert.equal(cmd.moveX, 1);
+  assert.equal(cmd.moveY, 0);
+  assert.equal(cmd.ability, null);
+});
+
+test('InputLogic reports active move dirs and ability presses from keyboard and pointers', () => {
+  const input = new InputLogic();
+
+  input.handleKeyDown('KeyW', false);
+  input.setPointerMoveDir(10, 'left');
+  input.handleKeyDown('KeyK', false);
+  input.setPointerAbility(11, 'dash');
+
+  assert.equal(input.isMoveDirActive('up'), true);
+  assert.equal(input.isMoveDirActive('left'), true);
+  assert.equal(input.isMoveDirActive('down'), false);
+  assert.equal(input.isAbilityInputPressed('block'), true);
+  assert.equal(input.isAbilityInputPressed('dash'), true);
+  assert.equal(input.isAbilityInputPressed('jab'), false);
 });
