@@ -487,8 +487,147 @@ body {
 }
 
 .energy-fill {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(90deg, #0284c7, #38bdf8);
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+
+.energy-surge-pulse,
+.energy-surge-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.energy-surge-pulse {
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0) 0%,
+    rgba(125, 211, 252, 0.85) 55%,
+    #ffffff 88%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-110%);
+}
+
+.energy-surge-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.energy-surge-glow,
+.energy-surge-core {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 28 110;
+  stroke-dashoffset: 28;
+}
+
+.energy-surge-glow {
+  stroke: #38bdf8;
+  stroke-width: 4.5;
+  filter: drop-shadow(0 0 4px #38bdf8);
+}
+
+.energy-surge-core {
+  stroke: #ffffff;
+  stroke-width: 1.8;
+}
+
+.energy-row.is-surging {
+  border-color: rgba(125, 211, 252, 0.92);
+  box-shadow:
+    0 0 12px rgba(56, 189, 248, 0.52),
+    0 0 22px rgba(14, 165, 233, 0.3);
+}
+
+.energy-row.is-surging .energy-surge-pulse {
+  animation: energy-surge-sweep 360ms cubic-bezier(0.22, 0.72, 0.36, 1) forwards;
+}
+
+.energy-row.is-surging .energy-surge-svg {
+  animation: energy-surge-fade 360ms ease-out forwards;
+}
+
+.energy-row.is-surging .energy-surge-glow,
+.energy-row.is-surging .energy-surge-core {
+  animation: energy-surge-bolt 360ms cubic-bezier(0.22, 0.72, 0.36, 1) forwards;
+}
+
+.energy-row.is-major-surge {
+  border-color: #e0f2fe;
+  box-shadow:
+    0 0 18px rgba(125, 211, 252, 0.88),
+    0 0 32px rgba(14, 165, 233, 0.55);
+}
+
+.energy-row.is-major-surge .energy-surge-pulse {
+  width: 48%;
+  animation-duration: 560ms;
+}
+
+.energy-row.is-major-surge .energy-surge-svg {
+  animation-duration: 560ms;
+}
+
+.energy-row.is-major-surge .energy-surge-glow,
+.energy-row.is-major-surge .energy-surge-core {
+  stroke-dasharray: 42 110;
+  stroke-dashoffset: 42;
+  animation: energy-surge-bolt-major 560ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes energy-surge-sweep {
+  0% {
+    opacity: 0.95;
+    transform: translateX(-110%);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(270%);
+  }
+}
+
+@keyframes energy-surge-fade {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes energy-surge-bolt {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: -102;
+  }
+}
+
+@keyframes energy-surge-bolt-major {
+  0% {
+    stroke-dashoffset: 42;
+  }
+  100% {
+    stroke-dashoffset: -104;
+  }
 }
 
 .energy-row.is-full {

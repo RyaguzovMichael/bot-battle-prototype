@@ -17,6 +17,8 @@ import {
   DROP_IN_DURATION,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
+  ENERGY_GAIN_ROUND_WIN,
+  ENERGY_PER_BLOCK,
   GOD_ACTION_ENERGY_COST,
   GOD_ACTIVATION_DURATION,
   GOD_BLAST_KNOCKBACK,
@@ -977,4 +979,64 @@ test('pickGodRespawnPosition stays away from arena edge and not too close to Blu
       assert.ok(Math.hypot(pos.x - bp.x, pos.y - bp.y) >= GOD_RESPAWN_MIN_DIST - 1e-6);
     }
   }
+});
+
+test('energy gain constants are doubled and round-win bonus equals one fifth of bar', () => {
+  assert.equal(ENERGY_GAIN_JAB, 1.3);
+  assert.equal(ENERGY_GAIN_PUSH, 1.6);
+  assert.equal(ENERGY_GAIN_ROUND_WIN, ENERGY_PER_BLOCK);
+  assert.equal(ENERGY_GAIN_ROUND_WIN, MAX_ENERGY / 5);
+});
+
+test('Blue hit emits energy_gain event in auto mode', () => {
+  const state = createInitialSimState();
+  state.energy = 20;
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    10,
+    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    () => idleCmd(Math.PI),
+  );
+
+  const gainEv = events.find((e) => e.type === 'energy_gain');
+  assert.ok(gainEv && gainEv.type === 'energy_gain');
+  assert.equal(gainEv.source, 'jab');
+  assert.equal(gainEv.amount, ENERGY_GAIN_JAB);
+});
+
+test('winning a round in auto mode grants Blue a 1/5 bar energy boost', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.energy = 30;
+  state.red.x = ARENA_RADIUS + 5;
+  state.red.y = 0;
+
+  const events: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'blue');
+  assert.equal(state.energy, 30 + ENERGY_GAIN_ROUND_WIN);
+  const gainEv = events.find((e) => e.type === 'energy_gain');
+  assert.ok(gainEv && gainEv.type === 'energy_gain');
+  assert.equal(gainEv.source, 'round_win');
+  assert.equal(gainEv.amount, ENERGY_GAIN_ROUND_WIN);
+});
+
+test('losing a round does not grant Blue round-win bonus energy', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.energy = 30;
+  state.blue.x = ARENA_RADIUS + 5;
+  state.blue.y = 0;
+
+  const events: SimEvent[] = [];
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), events);
+
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'red');
+  assert.equal(state.energy, 30);
+  assert.equal(events.some((e) => e.type === 'energy_gain'), false);
 });

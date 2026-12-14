@@ -7,6 +7,7 @@ import {
   DROP_IN_DURATION,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
+  ENERGY_GAIN_ROUND_WIN,
   FIGHTER_RADIUS,
   FighterId,
   FighterState,
@@ -626,6 +627,21 @@ function resolveBodyCollision(a: FighterState, b: FighterState, aAnchored = fals
   }
 }
 
+function addBlueEnergy(
+  state: SimState,
+  amount: number,
+  source: 'jab' | 'push' | 'round_win',
+  events: SimEvent[],
+): void {
+  if (state.godMode || amount <= 0) return;
+  const prevEnergy = state.energy;
+  state.energy = Math.min(MAX_ENERGY, state.energy + amount);
+  events.push({ type: 'energy_gain', amount, source });
+  if (prevEnergy < MAX_ENERGY && state.energy >= MAX_ENERGY) {
+    events.push({ type: 'energy_full' });
+  }
+}
+
 function finishRound(
   state: SimState,
   winner: FighterId | 'draw',
@@ -636,8 +652,12 @@ function finishRound(
   state.roundOverTimer = ROUND_END_DELAY;
   state.lastWinner = winner;
   state.lastEndReason = reason;
-  if (winner === 'blue') state.scores.blue += 1;
-  else if (winner === 'red') state.scores.red += 1;
+  if (winner === 'blue') {
+    state.scores.blue += 1;
+    addBlueEnergy(state, ENERGY_GAIN_ROUND_WIN, 'round_win', events);
+  } else if (winner === 'red') {
+    state.scores.red += 1;
+  }
 
   // Reset God Mode immediately if Blue was defeated
   const blueDefeated =
@@ -1000,12 +1020,9 @@ export function stepSim(
       events.push({ type: 'god_mode_end' });
     }
   } else if (blueAttack.outcome === 'hit') {
-    const prevEnergy = state.energy;
-    const gain = blueStep.activeAction === 'push' ? ENERGY_GAIN_PUSH : ENERGY_GAIN_JAB;
-    state.energy = Math.min(MAX_ENERGY, state.energy + gain);
-    if (prevEnergy < MAX_ENERGY && state.energy >= MAX_ENERGY) {
-      events.push({ type: 'energy_full' });
-    }
+    const isPush = blueStep.activeAction === 'push';
+    const gain = isPush ? ENERGY_GAIN_PUSH : ENERGY_GAIN_JAB;
+    addBlueEnergy(state, gain, isPush ? 'push' : 'jab', events);
   }
 
   resolveRoundEndChecks(state, events);

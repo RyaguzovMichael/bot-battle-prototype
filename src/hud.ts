@@ -90,6 +90,7 @@ export class Hud {
   private bottomDock: HTMLElement;
   private energyRow: HTMLElement;
   private energyFill: HTMLElement;
+  private energySurgeTimer: number | null = null;
   private btnUnlockPower: HTMLButtonElement;
   private moveKeys: Record<MoveDir, HTMLButtonElement>;
   private timerEl: HTMLElement;
@@ -248,8 +249,32 @@ export class Hud {
     for (const ev of events) {
       if (ev.type === 'ring_out') {
         this.triggerRimLightning(ev.loser);
+      } else if (ev.type === 'energy_gain') {
+        this.triggerEnergySurge(ev.source === 'round_win');
       }
     }
+  }
+
+  triggerEnergySurge(major = false): void {
+    if (this.energySurgeTimer !== null) {
+      window.clearTimeout(this.energySurgeTimer);
+      this.energySurgeTimer = null;
+    }
+
+    this.energyRow.classList.remove('is-surging', 'is-major-surge');
+    void this.energyRow.offsetWidth;
+    this.energyRow.classList.add('is-surging');
+    if (major) {
+      this.energyRow.classList.add('is-major-surge');
+    }
+
+    this.energySurgeTimer = window.setTimeout(
+      () => {
+        this.energyRow.classList.remove('is-surging', 'is-major-surge');
+        this.energySurgeTimer = null;
+      },
+      major ? 620 : 400,
+    );
   }
 
   triggerRimLightning(fighter: FighterId): void {
@@ -270,6 +295,12 @@ export class Hud {
   }
 
   resetEffects(): void {
+    if (this.energySurgeTimer !== null) {
+      window.clearTimeout(this.energySurgeTimer);
+      this.energySurgeTimer = null;
+    }
+    this.energyRow.classList.remove('is-surging', 'is-major-surge');
+
     for (const id of ['blue', 'red'] as const) {
       const bar = this.hpBars[id];
       if (bar.lightningTimer !== null) {

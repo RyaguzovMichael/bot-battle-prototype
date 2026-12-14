@@ -18,8 +18,9 @@ export const BASE_GAME_SPEED = 0.75;
 export const MAX_ENERGY = 100;
 export const ENERGY_BLOCKS = 5;
 export const ENERGY_PER_BLOCK = MAX_ENERGY / ENERGY_BLOCKS;
-export const ENERGY_GAIN_JAB = 0.65;
-export const ENERGY_GAIN_PUSH = 0.80;
+export const ENERGY_GAIN_JAB = 1.3;
+export const ENERGY_GAIN_PUSH = 1.6;
+export const ENERGY_GAIN_ROUND_WIN = ENERGY_PER_BLOCK;
 
 export const GOD_PASSIVE_DRAIN_PER_SEC = 2.8;
 export const GOD_ACTION_ENERGY_COST = 3.2;
@@ -200,6 +201,7 @@ export type SimEvent =
       winner: FighterId | 'draw';
       reason: RoundEndReason;
     }
+  | { type: 'energy_gain'; amount: number; source: 'jab' | 'push' | 'round_win' }
   | { type: 'energy_full' }
   | { type: 'god_activate_start'; x: number; y: number }
   | { type: 'god_blast'; x: number; y: number }
