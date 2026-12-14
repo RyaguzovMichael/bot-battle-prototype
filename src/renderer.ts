@@ -122,6 +122,16 @@ export interface ViewportTransform {
   scale: number;
 }
 
+export type CameraTarget =
+  | { mode: 'duel' }
+  | { mode: 'fighter'; id: FighterId }
+  | { mode: 'point'; x: number; y: number; dist?: number };
+
+const CAM_MIN_DIST = 0.72;
+const CAM_MAX_DIST = 1.05;
+const CAM_VICTORY_DIST = 0.65;
+const CAM_PULLBACK_TIME = 1.05;
+
 function easeOutCubic(t: number): number {
   const inv = 1 - clamp(t, 0, 1);
   return 1 - inv * inv * inv;
@@ -224,6 +234,11 @@ export class Renderer {
   private phraseIndex = 0;
   private isMobile = false;
 
+  private camX = 0;
+  private camY = 0;
+  private camDist = 0.96;
+  private cameraTarget: CameraTarget = { mode: 'duel' };
+
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d');
@@ -312,10 +327,19 @@ export class Renderer {
     );
   }
 
+  setCameraTarget(target: CameraTarget): void {
+    this.cameraTarget = target;
+  }
+
+  private getEffectiveScale(): number {
+    return this.viewport.scale / this.camDist;
+  }
+
   screenToWorld = (sx: number, sy: number): { x: number; y: number } => {
+    const effScale = this.getEffectiveScale();
     return {
-      x: (sx - this.viewport.centerX) / this.viewport.scale,
-      y: (sy - this.viewport.centerY) / this.viewport.scale,
+      x: (sx - this.viewport.centerX) / effScale + this.camX,
+      y: (sy - this.viewport.centerY) / effScale + this.camY,
     };
   };
 
@@ -332,6 +356,7 @@ export class Renderer {
     this.hitstopTimer = 0;
     this.shakeTimer = 0;
     this.dashTrailAccum = { blue: 0, red: 0 };
+    this.cameraTarget = { mode: 'duel' };
     this.scrapyard.resetRoundDecals();
   }
 
@@ -627,6 +652,14 @@ export class Renderer {
           });
           break;
         }
+        case 'round_end': {
+          if (ev.winner === 'blue' || ev.winner === 'red') {
+            this.setCameraTarget({ mode: 'fighter', id: ev.winner });
+          } else {
+            this.setCameraTarget({ mode: 'point', x: 0, y: 0, dist: CAM_MAX_DIST });
+          }
+          break;
+        }
         default:
           break;
       }
@@ -715,6 +748,7 @@ export class Renderer {
     }
 
     this.scrapyard.update(dt, sim.blue, sim.red, this.totalTime);
+    this.updateCamera(dt, sim);
     this.updateFighterVisual(
       dt,
       sim.blue,
@@ -727,6 +761,75 @@ export class Renderer {
       this.visuals.red,
       sim.roundOver && sim.lastWinner === 'red' && !sim.red.ringOut && sim.red.hp > 0,
     );
+  }
+
+  private updateCamera(dt: number, sim: SimState): void {
+    // Before round restarts, smoothly pull back from the winner to full arena overview
+    if (
+      sim.roundOver &&
+      sim.roundOverTimer <= CAM_PULLBACK_TIME &&
+      this.cameraTarget.mode === 'fighter'
+    ) {
+      this.setCameraTarget({ mode: 'point', x: 0, y: 0, dist: CAM_MAX_DIST });
+    }
+
+    let targetX = 0;
+    let targetY = 0;
+    let targetDist = CAM_MAX_DIST;
+    let posLerpRate = 3.0;
+
+    if (this.cameraTarget.mode === 'duel') {
+      const bx = sim.blue.x;
+      const by = sim.blue.y;
+      const rx = sim.red.x;
+      const ry = sim.red.y;
+
+      const rawMidX = (bx + rx) * 0.5;
+      const rawMidY = (by + ry) * 0.5;
+      const midLen = Math.hypot(rawMidX, rawMidY);
+      const maxPan = ARENA_RADIUS * 0.65;
+      if (midLen > maxPan) {
+        const k = maxPan / midLen;
+        targetX = rawMidX * k;
+        targetY = rawMidY * k;
+      } else {
+        targetX = rawMidX;
+        targetY = rawMidY;
+      }
+
+      const distBetweenBots = Math.hypot(bx - rx, by - ry);
+      const distPlayerToCam = Math.hypot(bx - this.camX, by - this.camY);
+      const refDist = Math.max(distBetweenBots, distPlayerToCam);
+      const ratio = clamp(refDist / ARENA_RADIUS, 0, 1);
+      targetDist = CAM_MIN_DIST + (CAM_MAX_DIST - CAM_MIN_DIST) * ratio;
+    } else if (this.cameraTarget.mode === 'fighter') {
+      const f = sim[this.cameraTarget.id];
+      const fLen = Math.hypot(f.x, f.y);
+      const maxPan = ARENA_RADIUS * 0.85;
+      if (fLen > maxPan) {
+        const k = maxPan / fLen;
+        targetX = f.x * k;
+        targetY = f.y * k;
+      } else {
+        targetX = f.x;
+        targetY = f.y;
+      }
+      targetDist = CAM_VICTORY_DIST;
+      posLerpRate = 3.6;
+    } else {
+      targetX = this.cameraTarget.x;
+      targetY = this.cameraTarget.y;
+      targetDist = this.cameraTarget.dist ?? CAM_MAX_DIST;
+      posLerpRate = 4.2;
+    }
+
+    const posAlpha = 1 - Math.exp(-posLerpRate * dt);
+    this.camX += (targetX - this.camX) * posAlpha;
+    this.camY += (targetY - this.camY) * posAlpha;
+
+    const distLerpRate = targetDist > this.camDist ? 4.2 : 2.3;
+    const distAlpha = 1 - Math.exp(-distLerpRate * dt);
+    this.camDist += (targetDist - this.camDist) * distAlpha;
   }
 
   private updateFighterVisual(
@@ -1005,7 +1108,8 @@ export class Renderer {
     fogOfWar: boolean,
   ): void {
     const ctx = this.ctx;
-    const { width, height, dpr, centerX, centerY, scale } = this.viewport;
+    const { width, height, dpr, centerX, centerY } = this.viewport;
+    const effScale = this.getEffectiveScale();
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1024,12 +1128,13 @@ export class Renderer {
 
     ctx.save();
     ctx.translate(centerX + shakeX, centerY + shakeY);
-    ctx.scale(scale, scale);
+    ctx.scale(effScale, effScale);
+    ctx.translate(-this.camX, -this.camY);
 
     // 2. Cached scrapyard background (debris, girders, gears, fence, generator) + live neon props
     this.scrapyard.drawBackground(ctx);
     this.scrapyard.drawEnvironmentProps(ctx, this.totalTime);
-    this.drawDustAndEmbers(ctx, width / scale, height / scale);
+    this.drawDustAndEmbers(ctx, width / effScale, height / effScale);
 
     const blue = this.interpolateFighter(prev.blue, curr.blue, alpha);
     const red = this.interpolateFighter(prev.red, curr.red, alpha);
@@ -1166,7 +1271,7 @@ export class Renderer {
     const halfW = viewW * 0.55;
     const halfH = viewH * 0.55;
     for (const m of this.dust) {
-      if (Math.abs(m.x) > halfW || Math.abs(m.y) > halfH) continue;
+      if (Math.abs(m.x - this.camX) > halfW || Math.abs(m.y - this.camY) > halfH) continue;
       if (m.ember) {
         const flicker = 0.7 + 0.3 * Math.sin(this.totalTime * 11 + m.x);
         ctx.fillStyle = `rgba(251, 146, 60, ${(m.alpha * flicker).toFixed(3)})`;
@@ -1319,7 +1424,8 @@ export class Renderer {
 
   private drawFogOfWar(ctx: CanvasRenderingContext2D, blue: FighterState): void {
     const fCtx = this.fogCtx;
-    const { dpr, centerX, centerY, scale } = this.viewport;
+    const { dpr, centerX, centerY } = this.viewport;
+    const effScale = this.getEffectiveScale();
 
     fCtx.save();
     fCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1329,7 +1435,8 @@ export class Renderer {
     fCtx.fillRect(0, 0, this.fogCanvas.width, this.fogCanvas.height);
 
     fCtx.setTransform(dpr, 0, 0, dpr, centerX * dpr, centerY * dpr);
-    fCtx.scale(scale, scale);
+    fCtx.scale(effScale, effScale);
+    fCtx.translate(-this.camX, -this.camY);
 
     const halfCone = (75 * Math.PI) / 180;
     const coneRadius = ARENA_RADIUS * 2.3;

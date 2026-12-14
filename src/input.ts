@@ -20,8 +20,8 @@ export class InputController {
   private bufferedAbility: AbilityType | null = null;
   private bufferTimer = 0;
 
-  private mouseWorldX = 0;
-  private mouseWorldY = 0;
+  private mouseScreenX = 0;
+  private mouseScreenY = 0;
   private lastMouseMoveTime = -Infinity;
   private mouseMovedRecently = false;
 
@@ -125,11 +125,8 @@ export class InputController {
     this.canvas.addEventListener('mousemove', (e) => {
       if (this.isMobile) return;
       const rect = this.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      const world = this.screenToWorld(sx, sy);
-      this.mouseWorldX = world.x;
-      this.mouseWorldY = world.y;
+      this.mouseScreenX = e.clientX - rect.left;
+      this.mouseScreenY = e.clientY - rect.top;
       this.lastMouseMoveTime = performance.now();
       this.mouseMovedRecently = true;
     });
@@ -137,11 +134,8 @@ export class InputController {
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.isMobile) return;
       const rect = this.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      const world = this.screenToWorld(sx, sy);
-      this.mouseWorldX = world.x;
-      this.mouseWorldY = world.y;
+      this.mouseScreenX = e.clientX - rect.left;
+      this.mouseScreenY = e.clientY - rect.top;
       this.lastMouseMoveTime = performance.now();
       this.mouseMovedRecently = true;
 
@@ -428,9 +422,13 @@ export class InputController {
       this.mouseMovedRecently &&
       performance.now() - this.lastMouseMoveTime < 1800;
 
-    const lookAngle = useMouseAim
-      ? Math.atan2(this.mouseWorldY - self.y, this.mouseWorldX - self.x)
-      : Math.atan2(enemy.y - self.y, enemy.x - self.x);
+    let lookAngle: number;
+    if (useMouseAim) {
+      const mouseWorld = this.screenToWorld(this.mouseScreenX, this.mouseScreenY);
+      lookAngle = Math.atan2(mouseWorld.y - self.y, mouseWorld.x - self.x);
+    } else {
+      lookAngle = Math.atan2(enemy.y - self.y, enemy.x - self.x);
+    }
 
     return {
       moveX: move.x,
