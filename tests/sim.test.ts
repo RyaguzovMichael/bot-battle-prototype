@@ -733,3 +733,63 @@ test('InputLogic reports active move dirs and ability presses from keyboard and 
   assert.equal(input.isAbilityInputPressed('dash'), true);
   assert.equal(input.isAbilityInputPressed('jab'), false);
 });
+
+test('InputLogic stops autonomous movement for the rest of God Mode after any move input', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyW', false);
+  const movingCmd = input.buildBlueCommand(state, bot);
+  assert.equal(movingCmd.moveY, -1);
+
+  input.handleKeyUp('KeyW');
+  const idleAfterInputCmd = input.buildBlueCommand(state, bot);
+  assert.equal(idleAfterInputCmd.moveX, 0);
+  assert.equal(idleAfterInputCmd.moveY, 0);
+  assert.equal(idleAfterInputCmd.ability, null);
+});
+
+test('InputLogic stops autonomous movement for the rest of God Mode after any ability input', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyJ', false);
+  input.handleKeyUp('KeyJ');
+  const firstCmd = input.buildBlueCommand(state, bot);
+  assert.equal(firstCmd.ability, 'jab');
+  assert.equal(firstCmd.moveX, 0);
+  assert.equal(firstCmd.moveY, 0);
+
+  const followUpCmd = input.buildBlueCommand(state, bot);
+  assert.equal(followUpCmd.moveX, 0);
+  assert.equal(followUpCmd.moveY, 0);
+  assert.equal(followUpCmd.ability, null);
+});
+
+test('InputLogic resets manual takeover flag when God Mode ends', () => {
+  const input = new InputLogic();
+  const bot = new BotAI(0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyD', false);
+  input.buildBlueCommand(state, bot);
+  input.handleKeyUp('KeyD');
+  assert.equal(input.buildBlueCommand(state, bot).moveX, 0);
+
+  // Leave God Mode, then re-enter without player input
+  state.godMode = false;
+  input.buildBlueCommand(state, bot);
+  state.godMode = true;
+
+  const cmd = input.buildBlueCommand(state, bot);
+  assert.equal(cmd.ability, null);
+  assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
+});

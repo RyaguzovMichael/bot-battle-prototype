@@ -55,6 +55,7 @@ export class InputLogic {
 
   private unlockRequested = false;
   private unlockBufferTimer = 0;
+  private godManualTakenOver = false;
 
   private joystickActive = false;
   private joyX = 0;
@@ -215,6 +216,7 @@ export class InputLogic {
     const lookAngle = Math.atan2(state.red.y - state.blue.y, state.red.x - state.blue.x);
 
     if (!state.godMode) {
+      this.godManualTakenOver = false;
       this.bufferedAbility = null;
       this.bufferTimer = 0;
       if (this.unlockRequested && state.energy >= MAX_ENERGY && !state.roundOver) {
@@ -242,12 +244,22 @@ export class InputLogic {
       };
     }
 
+    const hasMove = this.hasMoveInput();
+    const hasAbilityInput =
+      this.bufferedAbility !== null || this.getHeldAbility() !== null;
+    if (hasMove || hasAbilityInput) {
+      this.godManualTakenOver = true;
+    }
+
     let moveX: number;
     let moveY: number;
-    if (this.hasMoveInput()) {
+    if (hasMove) {
       const move = this.getMoveVector();
       moveX = move.x;
       moveY = move.y;
+    } else if (this.godManualTakenOver) {
+      moveX = 0;
+      moveY = 0;
     } else {
       const botMove = botBlue.decide(state.blue, state.red, false);
       moveX = botMove.moveX;
