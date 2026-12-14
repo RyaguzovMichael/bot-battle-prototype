@@ -12,6 +12,7 @@ import {
   resetRound,
   stepSim,
 } from './sim';
+import { loadGameData, saveGameData } from './storage';
 import {
   ARENA_RADIUS,
   BASE_GAME_SPEED,
@@ -34,8 +35,24 @@ const sound = new SoundEngine();
 const botBlue = new BotAI(0);
 const botRed = new BotAI(1);
 
+const savedGameData = loadGameData();
 const currState = createInitialSimState();
+currState.energy = savedGameData.energy;
 let prevState = cloneSimState(currState);
+
+let lastSavedEnergyCents = Math.round(currState.energy * 100);
+let energySaveCooldown = 0;
+
+function persistEnergy(force = false): void {
+  const cents = Math.round(currState.energy * 100);
+  if (cents === lastSavedEnergyCents) return;
+  if (!force && energySaveCooldown > 0) return;
+
+  lastSavedEnergyCents = cents;
+  energySaveCooldown = 0.25;
+  savedGameData.energy = cents / 100;
+  saveGameData(savedGameData);
+}
 
 const debug: DebugSettings = {
   paused: false,
@@ -51,6 +68,9 @@ function handleRestartRound(resetScores = false): void {
   input.resetInput();
   renderer.resetVisuals();
   hud.resetEffects();
+  if (resetScores) {
+    persistEnergy(true);
+  }
 }
 
 const IS_DEBUG_MODE = import.meta.env.DEV;
@@ -69,6 +89,7 @@ const hud = new Hud(
     },
     onFillEnergy: () => {
       currState.energy = MAX_ENERGY;
+      persistEnergy(true);
     },
   },
   IS_DEBUG_MODE,
@@ -227,6 +248,16 @@ window.addEventListener('orientationchange', () => {
   renderer.resize();
 });
 
+window.addEventListener('pagehide', () => {
+  persistEnergy(true);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    persistEnergy(true);
+  }
+});
+
 if (IS_DEBUG_MODE) {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
@@ -265,10 +296,16 @@ function processSimEvents(events: SimEvent[]): void {
       sound.playExplosion();
     } else if (ev.type === 'round_end') {
       sound.playCrowdVictory(ev.winner === 'draw');
+    } else if (ev.type === 'energy_gain') {
+      persistEnergy(true);
     } else if (ev.type === 'energy_full') {
       sound.playEnergyReady();
+      persistEnergy(true);
     } else if (ev.type === 'god_activate_start') {
       sound.playGodActivate();
+      persistEnergy(true);
+    } else if (ev.type === 'god_mode_end') {
+      persistEnergy(true);
     } else if (ev.type === 'god_blast') {
       sound.playGodBlast();
     } else if (ev.type === 'drop_land') {
@@ -337,6 +374,11 @@ function frame(now: number): void {
     }
   }
   sound.updateAmbient(rawDt, edgeIntensity, debug.paused, currState.roundOver);
+
+  if (energySaveCooldown > 0) {
+    energySaveCooldown = Math.max(0, energySaveCooldown - rawDt);
+  }
+  persistEnergy(false);
 
   const alpha = debug.paused ? 1 : accumulator / SIM_DT;
   renderer.render(

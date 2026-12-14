@@ -10,6 +10,13 @@ import {
   stepSim,
 } from '../src/sim';
 import {
+  CURRENT_SAVE_VERSION,
+  GAME_DATA_STORAGE_KEY,
+  StorageLike,
+  loadGameData,
+  saveGameData,
+} from '../src/storage';
+import {
   ABILITY_SPECS,
   ARENA_RADIUS,
   BLOCK_COUNTER_STUN,
@@ -1115,4 +1122,91 @@ test('BotAI decays consecutive jab chance and breaks endless jab spam', () => {
   } finally {
     Math.random = origRandom;
   }
+});
+
+function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
+  const store = new Map<string, string>();
+  return {
+    store,
+    getItem(key: string): string | null {
+      return store.get(key) ?? null;
+    },
+    setItem(key: string, value: string): void {
+      store.set(key, value);
+    },
+  };
+}
+
+test('saveGameData persists versioned game_data payload and loadGameData restores energy', () => {
+  const storage = createMemoryStorage();
+  saveGameData({ energy: 42.5 }, storage);
+
+  const raw = storage.getItem(GAME_DATA_STORAGE_KEY);
+  assert.ok(raw);
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.ver, CURRENT_SAVE_VERSION);
+  assert.equal(parsed.data.energy, 42.5);
+
+  const loaded = loadGameData(storage);
+  assert.equal(loaded.energy, 42.5);
+});
+
+test('loadGameData falls back to MAX_ENERGY when storage is empty or corrupted', () => {
+  const emptyStorage = createMemoryStorage();
+  assert.equal(loadGameData(emptyStorage).energy, MAX_ENERGY);
+
+  const badStorage = createMemoryStorage();
+  badStorage.setItem(GAME_DATA_STORAGE_KEY, '{not valid json');
+  assert.equal(loadGameData(badStorage).energy, MAX_ENERGY);
+});
+
+test('loadGameData clamps out-of-range energy values into [0, MAX_ENERGY]', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 1, data: { energy: 999 } }),
+  );
+  assert.equal(loadGameData(storage).energy, MAX_ENERGY);
+
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 1, data: { energy: -25 } }),
+  );
+  assert.equal(loadGameData(storage).energy, 0);
+});
+
+test('loadGameData automatically runs chained migrations from older versions and persists upgraded data', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 1, data: { energy: 50 } }),
+  );
+
+  const loaded = loadGameData(storage, 3, {
+    1: (data) => ({ ...data, energy: Number(data.energy) + 10, rank: 'bronze' }),
+    2: (data) => ({ ...data, wins: 3 }),
+  });
+
+  assert.equal(loaded.energy, 60);
+  assert.equal(loaded.rank, 'bronze');
+  assert.equal(loaded.wins, 3);
+
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, 3);
+  assert.equal(persisted.data.energy, 60);
+  assert.equal(persisted.data.rank, 'bronze');
+  assert.equal(persisted.data.wins, 3);
+});
+
+test('loadGameData reads known fields from newer schema version without downgrading storage', () => {
+  const storage = createMemoryStorage();
+  const original = JSON.stringify({
+    ver: 99,
+    data: { energy: 73, futureFlag: true },
+  });
+  storage.setItem(GAME_DATA_STORAGE_KEY, original);
+
+  const loaded = loadGameData(storage, 1, {});
+  assert.equal(loaded.energy, 73);
+  assert.equal(storage.getItem(GAME_DATA_STORAGE_KEY), original);
 });
