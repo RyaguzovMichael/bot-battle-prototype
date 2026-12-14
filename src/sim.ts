@@ -778,6 +778,7 @@ export function stepSim(
   if (blueCmd.activateGodMode && !state.godMode && state.energy >= MAX_ENERGY) {
     state.godMode = true;
     state.blue.godMode = true;
+    state.blue.hp = MAX_HP;
     state.godActivationTimer = GOD_ACTIVATION_DURATION;
 
     state.blue.vx = 0;

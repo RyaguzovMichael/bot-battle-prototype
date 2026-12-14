@@ -23,7 +23,9 @@ import {
   GOD_PASSIVE_DRAIN_PER_SEC,
   GOD_PUSH_BLOCKED_KB_MULT,
   GOD_PUSH_KB_MULT,
+  HP_PER_BLOCK,
   MAX_ENERGY,
+  MAX_HP,
   SIM_DT,
   SimEvent,
   SimState,
@@ -235,6 +237,21 @@ test('God Mode freezes Blue during activation and blasts Red away when activatio
   assert.equal(finishEvents.some((e) => e.type === 'god_blast'), true);
   assert.ok(Math.abs(state.red.vx - expectedBlastVx) < 1e-6);
   assert.ok(state.red.hitstun >= 0.28 - SIM_DT);
+});
+
+test('God Mode activation restores Blue HP to full', () => {
+  const state = createInitialSimState();
+  state.blue.hp = 2;
+  state.energy = MAX_ENERGY;
+
+  stepSim(state, { ...idleCmd(0), activateGodMode: true }, idleCmd(Math.PI), []);
+
+  assert.equal(state.godMode, true);
+  assert.equal(state.blue.hp, MAX_HP);
+});
+
+test('God Mode jab damage shatters 2 full HP blocks', () => {
+  assert.equal(GOD_JAB_DAMAGE, HP_PER_BLOCK * 2);
 });
 
 test('God Mode jab deals GOD_JAB_DAMAGE on unblocked hit', () => {
