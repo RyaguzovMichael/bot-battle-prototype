@@ -261,6 +261,12 @@ function processSimEvents(events: SimEvent[]): void {
       sound.playExplosion();
     } else if (ev.type === 'round_end') {
       sound.playCrowdVictory(ev.winner === 'draw');
+    } else if (ev.type === 'energy_full') {
+      sound.playEnergyReady();
+    } else if (ev.type === 'god_activate_start') {
+      sound.playGodActivate();
+    } else if (ev.type === 'god_blast') {
+      sound.playGodBlast();
     }
   }
 }

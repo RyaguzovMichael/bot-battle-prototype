@@ -618,6 +618,36 @@ export function drawDetailedFighter(
     }
   }
 
+  // Crackling God Mode lightning arcs snapping outward from chassis
+  if ((isOverriding || f.godMode) && !f.ringOut && !electrocuting) {
+    const godQuant = Math.floor(totalTime * 22);
+    const arcCount = 3 + (godQuant % 2);
+    for (let k = 0; k < arcCount; k++) {
+      const seed = godQuant * 31 + k * 47;
+      const hash = Math.sin(seed * 12.9898) * 43758.5453;
+      const rand = hash - Math.floor(hash);
+      const baseAngle = rand * Math.PI * 2 + k * ((Math.PI * 2) / arcCount);
+      const sweep = Math.sin(seed * 3.7) * 0.35;
+      const rIn = 14;
+      const rOut = 28 + Math.abs(Math.sin(seed * 7.13)) * 10;
+      const outerColor = k % 2 === 0 ? '#38BDF8' : PALETTE.overrideGold;
+      drawLightningBolt(
+        ctx,
+        Math.cos(baseAngle) * rIn,
+        Math.sin(baseAngle) * rIn,
+        Math.cos(baseAngle + sweep) * rOut,
+        Math.sin(baseAngle + sweep) * rOut,
+        5,
+        4,
+        seed,
+        outerColor,
+        '#FFFFFF',
+        1.25,
+        0.9,
+      );
+    }
+  }
+
   ctx.restore();
 }
 

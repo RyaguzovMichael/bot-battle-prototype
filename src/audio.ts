@@ -259,12 +259,12 @@ export class SoundEngine {
     }
   }
 
-  private playElectricSnap(intensity: number): void {
+  private playElectricSnap(intensity: number, startOffset = 0): void {
     const ctx = this.ctx;
     const out = this.output;
     if (!ctx || !out || !this.noiseBuffer || this.muted) return;
 
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + startOffset;
     const dur = 0.016 + Math.random() * 0.012;
 
     const src = ctx.createBufferSource();
@@ -749,5 +749,143 @@ export class SoundEngine {
       osc.start(t0);
       osc.stop(t0 + 0.11);
     }
+  }
+
+  playEnergyReady(): void {
+    const ctx = this.ensureContext();
+    const out = this.output;
+    if (!ctx || !out) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      { delay: 0, f0: 660, f1: 880, dur: 0.12, type: 'triangle' as OscillatorType, gain: 0.12 },
+      { delay: 0.065, f0: 990, f1: 1320, dur: 0.18, type: 'sine' as OscillatorType, gain: 0.14 },
+    ];
+
+    for (const n of notes) {
+      const t0 = now + n.delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = n.type;
+      osc.frequency.setValueAtTime(n.f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(n.f1, t0 + 0.05);
+
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(n.gain, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + n.dur);
+
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(t0);
+      osc.stop(t0 + n.dur + 0.01);
+    }
+  }
+
+  playGodActivate(): void {
+    const ctx = this.ensureContext();
+    const out = this.output;
+    if (!ctx || !out) return;
+
+    const now = ctx.currentTime;
+    const dur = 0.5;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(3.2, now);
+    filter.frequency.setValueAtTime(360, now);
+    filter.frequency.exponentialRampToValueAtTime(3400, now + dur);
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.linearRampToValueAtTime(0.14, now + dur * 0.88);
+    master.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
+
+    filter.connect(master);
+    master.connect(out);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(95, now);
+    osc1.frequency.exponentialRampToValueAtTime(640, now + dur);
+    osc1.connect(filter);
+    osc1.start(now);
+    osc1.stop(now + dur + 0.03);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(190, now);
+    osc2.frequency.exponentialRampToValueAtTime(1280, now + dur);
+    osc2.connect(filter);
+    osc2.start(now);
+    osc2.stop(now + dur + 0.03);
+
+    const snapOffsets = [0.04, 0.16, 0.29, 0.41];
+    for (let i = 0; i < snapOffsets.length; i++) {
+      this.playElectricSnap(0.45 + i * 0.18, snapOffsets[i]);
+    }
+  }
+
+  playGodBlast(): void {
+    const ctx = this.ensureContext();
+    const out = this.output;
+    if (!ctx || !out) return;
+
+    this.boostCrowdExcitement(0.85);
+    const now = ctx.currentTime;
+
+    // Deep sub-bass plasma drop
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(150, now);
+    subOsc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+    subGain.gain.setValueAtTime(0.38, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.43);
+    subOsc.connect(subGain);
+    subGain.connect(out);
+    subOsc.start(now);
+    subOsc.stop(now + 0.44);
+
+    // Sawtooth plasma punch
+    const punchOsc = ctx.createOscillator();
+    const punchFilter = ctx.createBiquadFilter();
+    const punchGain = ctx.createGain();
+    punchOsc.type = 'sawtooth';
+    punchOsc.frequency.setValueAtTime(240, now);
+    punchOsc.frequency.exponentialRampToValueAtTime(48, now + 0.26);
+    punchFilter.type = 'lowpass';
+    punchFilter.frequency.setValueAtTime(1800, now);
+    punchFilter.frequency.exponentialRampToValueAtTime(220, now + 0.26);
+    punchGain.gain.setValueAtTime(0.20, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+    punchOsc.connect(punchFilter);
+    punchFilter.connect(punchGain);
+    punchGain.connect(out);
+    punchOsc.start(now);
+    punchOsc.stop(now + 0.28);
+
+    // Thunderous electric shockwave crack
+    if (this.noiseBuffer) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.setValueAtTime(1.1, now);
+      bp.frequency.setValueAtTime(1600, now);
+      bp.frequency.exponentialRampToValueAtTime(320, now + 0.30);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.32, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(out);
+      noise.start(now, Math.random() * 1.3, 0.34);
+      noise.stop(now + 0.34);
+    }
+
+    this.playElectricSnap(1.0, 0);
   }
 }

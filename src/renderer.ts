@@ -12,6 +12,7 @@ import {
   FIGHTER_RADIUS,
   FighterId,
   FighterState,
+  GOD_ACTIVATION_DURATION,
   MAX_ENERGY,
   MAX_HP,
   PALETTE,
@@ -84,7 +85,7 @@ interface ShockwaveArc {
   color: string;
   age: number;
   life: number;
-  kind: 'push' | 'shield_ring' | 'edge_flash';
+  kind: 'push' | 'shield_ring' | 'edge_flash' | 'god_blast';
 }
 
 interface FloatingText {
@@ -108,6 +109,7 @@ interface FighterVisual extends FighterRenderVisual {
   rightHandVy: number;
   damageSmokeTimer: number;
   skidTimer: number;
+  godSparkTimer: number;
   shattered: boolean;
   electrocuteTime: number;
 }
@@ -188,6 +190,7 @@ function createFighterVisual(): FighterVisual {
     footStride: 0,
     damageSmokeTimer: 0,
     skidTimer: 0,
+    godSparkTimer: 0,
     shattered: false,
     electrocuteTime: 0,
   };
@@ -633,6 +636,76 @@ export class Renderer {
           }
           break;
         }
+        case 'god_activate_start': {
+          this.shakeAmp = Math.max(this.shakeAmp, 4.0);
+          this.shakeDuration = GOD_ACTIVATION_DURATION;
+          this.shakeTimer = GOD_ACTIVATION_DURATION;
+
+          for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+            const dist = 22 + Math.random() * 18;
+            const spd = 65 + Math.random() * 55;
+            const tang = ang + Math.PI * 0.65;
+            this.particles.push({
+              x: ev.x + Math.cos(ang) * dist,
+              y: ev.y + Math.sin(ang) * dist,
+              vx: -Math.cos(ang) * spd + Math.cos(tang) * 35,
+              vy: -Math.sin(ang) * spd + Math.sin(tang) * 35,
+              size: 2.5 + Math.random() * 2.2,
+              color:
+                i % 3 === 0
+                  ? PALETTE.overrideGold
+                  : i % 3 === 1
+                    ? '#38BDF8'
+                    : '#FFFFFF',
+              age: 0,
+              life: 0.25 + Math.random() * 0.2,
+              rotation: Math.random() * Math.PI,
+              rotSpeed: (Math.random() - 0.5) * 14,
+            });
+          }
+          break;
+        }
+        case 'god_blast': {
+          this.shockwaves.push({
+            x: ev.x,
+            y: ev.y,
+            angle: 0,
+            color: PALETTE.overrideGold,
+            age: 0,
+            life: 0.48,
+            kind: 'god_blast',
+          });
+
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+          this.shakeAmp = Math.max(this.shakeAmp, 7.5);
+          this.shakeDuration = 0.30;
+          this.shakeTimer = 0.30;
+          this.scrapyard.triggerExcitement(1.0, ev.x, ev.y, 'ring_out');
+
+          for (let i = 0; i < 28; i++) {
+            const ang = (i / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+            const spd = 190 + Math.random() * 260;
+            this.particles.push({
+              x: ev.x,
+              y: ev.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              size: 3 + Math.random() * 3.5,
+              color:
+                i % 3 === 0
+                  ? PALETTE.overrideGold
+                  : i % 3 === 1
+                    ? '#38BDF8'
+                    : '#FFFFFF',
+              age: 0,
+              life: 0.28 + Math.random() * 0.2,
+              rotation: Math.random() * Math.PI,
+              rotSpeed: (Math.random() - 0.5) * 16,
+            });
+          }
+          break;
+        }
         default:
           break;
       }
@@ -888,6 +961,34 @@ export class Renderer {
         v.skidTimer = 0.045;
         this.scrapyard.stampSkidScuff(f.x, f.y, f.vx, f.vy);
       }
+    }
+
+    // Ongoing electric sparks off Blue in God Mode (~14 sparks/sec)
+    if (f.godMode && !f.ringOut) {
+      v.godSparkTimer -= dt;
+      while (v.godSparkTimer <= 0) {
+        v.godSparkTimer += 1 / 14 + (Math.random() - 0.5) * 0.025;
+        const ang = Math.random() * Math.PI * 2;
+        const r = 12 + Math.random() * 8;
+        const spd = 65 + Math.random() * 115;
+        const roll = Math.random();
+        const color =
+          roll < 0.36 ? PALETTE.overrideGold : roll < 0.72 ? '#38BDF8' : '#FFFFFF';
+        this.particles.push({
+          x: f.x + Math.cos(ang) * r,
+          y: f.y + Math.sin(ang) * r,
+          vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 30,
+          vy: Math.sin(ang) * spd + (Math.random() - 0.5) * 30,
+          size: 2.2 + Math.random() * 2.0,
+          color,
+          age: 0,
+          life: 0.14 + Math.random() * 0.12,
+          rotation: Math.random() * Math.PI,
+          rotSpeed: (Math.random() - 0.5) * 14,
+        });
+      }
+    } else {
+      v.godSparkTimer = 0;
     }
 
     // Damped spring for head displacement
@@ -1199,8 +1300,11 @@ export class Renderer {
       drawRed();
     }
 
-    // 8. Reaching rim lightning, shockwaves, sparks & soft underground spotlights
+    // 8. Reaching rim lightning, god activation convergence, shockwaves, sparks & soft underground spotlights
     this.scrapyard.drawRimReachingLightning(ctx, blue, red, this.totalTime);
+    if (curr.godActivationTimer > 0 && !blue.ringOut) {
+      this.drawGodActivationConvergence(ctx, blue, curr.godActivationTimer);
+    }
     this.drawShockwaves(ctx);
     this.drawParticles(ctx);
     this.scrapyard.drawFloodlights(ctx, this.totalTime);
@@ -1403,6 +1507,26 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(0, 0, 10 + p * 26, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (s.kind === 'god_blast') {
+        ctx.lineWidth = 6 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 + p * (235 - 18), 0, Math.PI * 2);
+        ctx.stroke();
+
+        const innerR = 12 + p * 200;
+        ctx.strokeStyle = '#38BDF8';
+        ctx.shadowColor = '#38BDF8';
+        ctx.lineWidth = 3 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.shadowColor = '#FFFFFF';
+        ctx.lineWidth = 1.4 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
       } else {
         ctx.lineWidth = 5 * (1 - p * 0.5);
         ctx.beginPath();
@@ -1425,6 +1549,50 @@ export class Renderer {
       ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
       ctx.restore();
     }
+  }
+
+  private drawGodActivationConvergence(
+    ctx: CanvasRenderingContext2D,
+    blue: FighterState,
+    godActivationTimer: number,
+  ): void {
+    const p = 1 - clamp(godActivationTimer / GOD_ACTIVATION_DURATION, 0, 1);
+    const seedBase = Math.floor(this.totalTime * 32);
+
+    for (let k = 0; k < 7; k++) {
+      const ang = k * ((Math.PI * 2) / 7) + p * 0.35;
+      const rimX = Math.cos(ang) * ARENA_RADIUS;
+      const rimY = Math.sin(ang) * ARENA_RADIUS;
+      const outerColor = k % 2 === 0 ? '#38BDF8' : PALETTE.overrideGold;
+      drawLightningBolt(
+        ctx,
+        rimX,
+        rimY,
+        blue.x,
+        blue.y,
+        11,
+        8,
+        seedBase + k * 23,
+        outerColor,
+        '#FFFFFF',
+        1.6 + p * 0.7,
+        0.75 + 0.25 * p,
+      );
+    }
+
+    const radius = 18 + p * 28;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const grad = ctx.createRadialGradient(blue.x, blue.y, 0, blue.x, blue.y, radius);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${(0.55 + 0.4 * p).toFixed(3)})`);
+    grad.addColorStop(0.32, `rgba(252, 211, 77, ${(0.48 + 0.35 * p).toFixed(3)})`);
+    grad.addColorStop(0.68, `rgba(56, 189, 248, ${(0.28 + 0.25 * p).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(blue.x, blue.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawRimElectrocutionBolts(
