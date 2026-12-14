@@ -7,7 +7,7 @@ import {
   SIM_DT,
 } from './types';
 
-const REPEAT_JAB_CHANCES = [1.0, 0.5, 0.2, 0.0] as const;
+const REPEAT_JAB_CHANCES = [0.8, 0.5, 0.2, 0.0] as const;
 
 export class BotAI {
   private strafeDir: number;
