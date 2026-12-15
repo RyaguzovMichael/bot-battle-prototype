@@ -112,6 +112,15 @@ export type SimEvent =
   | { type: 'drop_land'; fighter: FighterId; x: number; y: number }
   | { type: 'god_enemy_respawn'; x: number; y: number };
 
+export interface SpawnPair {
+  blueX: number;
+  blueY: number;
+  blueLook: number;
+  redX: number;
+  redY: number;
+  redLook: number;
+}
+
 export interface SimState {
   tick: number;
   roundNumber: number;
@@ -120,6 +129,7 @@ export interface SimState {
   roundOverTimer: number;
   lastWinner: FighterId | 'draw' | null;
   lastEndReason: RoundEndReason | null;
+  nextSpawn: SpawnPair | null;
   scores: Record<FighterId, number>;
   blue: FighterState;
   red: FighterState;

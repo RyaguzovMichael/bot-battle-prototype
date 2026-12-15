@@ -11,7 +11,10 @@ import {
   playGodBlast,
   playGodSwing,
   playHit,
+  playRimPowerDown,
+  playRimPowerUp,
   playRingOut,
+  playScrapDump,
 } from './sfx';
 
 /**
@@ -52,6 +55,7 @@ export class SoundEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private ambient = new AmbientAudio();
+  private lastScrapDumpTime = 0;
 
   constructor() {
     const unlock = () => {
@@ -262,6 +266,25 @@ export class SoundEngine {
 
   boostCrowdExcitement(amount: number): void {
     this.ambient.boostCrowdExcitement(amount);
+  }
+
+  playRimPowerDown(): void {
+    const bus = this.ensureBus();
+    if (bus) playRimPowerDown(bus);
+  }
+
+  playRimPowerUp(): void {
+    const bus = this.ensureBus();
+    if (bus) playRimPowerUp(bus);
+  }
+
+  playScrapDump(): void {
+    const bus = this.ensureBus();
+    if (!bus) return;
+    const now = bus.ctx.currentTime;
+    if (now - this.lastScrapDumpTime < 0.12) return;
+    this.lastScrapDumpTime = now;
+    playScrapDump(bus);
   }
 
   updateAmbient(

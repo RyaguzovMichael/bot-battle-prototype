@@ -1,5 +1,5 @@
 import { ARENA_RADIUS, EDGE_DANGER_THRESHOLD, PALETTE, SCENE_CONFIG } from '../config';
-import { FighterState, clamp, mulberry32, normalizeAngle } from '../types';
+import { FighterState, clamp, lerpAngle, mulberry32, normalizeAngle } from '../types';
 import { getCrowdChants } from '../ui/i18n';
 
 export type SpectatorKind = 'boxy' | 'cyclops' | 'spider' | 'welder';
@@ -15,11 +15,19 @@ export interface EnvProp {
   phase: number;
 }
 
+export interface SpectatorSpot {
+  angle: number;
+  radius: number;
+  x: number;
+  y: number;
+}
+
 export interface SpectatorBot {
   angle: number;
   radius: number;
   x: number;
   y: number;
+  facingAngle: number;
   kind: SpectatorKind;
   bodyColor: string;
   eyeColor: string;
@@ -31,6 +39,9 @@ export interface SpectatorBot {
   armWave: number;
   excitement: number;
   weldTimer: number;
+  cleaning: boolean;
+  moving: boolean;
+  scrubPhase: number;
 }
 
 export interface CrowdVfxEmitter {
@@ -84,9 +95,18 @@ export class EnvironmentScene {
     return this.spectators;
   }
 
+  getMutableSpectators(): SpectatorBot[] {
+    return this.spectators;
+  }
+
   resetRound(): void {
     this.spectatorRoundSeed = (this.spectatorRoundSeed + 7919) >>> 0;
     this.initSpectators();
+  }
+
+  generateNextSpectatorSpots(count = this.spectators.length): SpectatorSpot[] {
+    this.spectatorRoundSeed = (this.spectatorRoundSeed + 7919) >>> 0;
+    return this.sampleSpectatorSpots(this.spectatorRoundSeed, count);
   }
 
   private bakeStaticEnvironment(): void {
@@ -510,13 +530,8 @@ export class EnvironmentScene {
     ];
   }
 
-  private initSpectators(): void {
-    const rand = mulberry32(this.spectatorRoundSeed);
-    const count = SCENE_CONFIG.spectatorCount;
-    const kinds: SpectatorKind[] = ['boxy', 'cyclops', 'spider', 'welder'];
-    const bodyColors = ['#293241', '#3B2820', '#232B38', '#332D29', '#1F2A36'];
-    const eyeColors = ['#FCD34D', '#38BDF8', '#4ADE80', '#FB923C', '#F472B6'];
-
+  private sampleSpectatorSpots(seed: number, count: number): SpectatorSpot[] {
+    const rand = mulberry32(seed);
     const clusterCount = 7 + Math.floor(rand() * 3);
     const clusterCenters: number[] = [];
     const baseOffset = rand() * Math.PI * 2;
@@ -525,9 +540,9 @@ export class EnvironmentScene {
       clusterCenters.push(normalizeAngle(ang));
     }
 
-    this.spectators = [];
+    const spots: SpectatorSpot[] = [];
     let attempts = 0;
-    while (this.spectators.length < count && attempts < 500) {
+    while (spots.length < count && attempts < 600) {
       attempts += 1;
       const useCluster = rand() < 0.76;
       const baseAngle = useCluster
@@ -559,7 +574,7 @@ export class EnvironmentScene {
       }
       if (blocked) continue;
 
-      for (const other of this.spectators) {
+      for (const other of spots) {
         if (Math.hypot(x - other.x, y - other.y) < 25) {
           blocked = true;
           break;
@@ -567,24 +582,43 @@ export class EnvironmentScene {
       }
       if (blocked) continue;
 
-      this.spectators.push({
-        angle,
-        radius,
-        x,
-        y,
+      spots.push({ angle, radius, x, y });
+    }
+    return spots;
+  }
+
+  private initSpectators(): void {
+    const rand = mulberry32(this.spectatorRoundSeed ^ 0x5a5a);
+    const count = SCENE_CONFIG.spectatorCount;
+    const kinds: SpectatorKind[] = ['boxy', 'cyclops', 'spider', 'welder'];
+    const bodyColors = ['#293241', '#3B2820', '#232B38', '#332D29', '#1F2A36'];
+    const eyeColors = ['#FCD34D', '#38BDF8', '#4ADE80', '#FB923C', '#F472B6'];
+
+    const spots = this.sampleSpectatorSpots(this.spectatorRoundSeed, count);
+    this.spectators = spots.map((spot) => {
+      const lookJitter = (rand() - 0.5) * 0.42;
+      return {
+        angle: spot.angle,
+        radius: spot.radius,
+        x: spot.x,
+        y: spot.y,
+        facingAngle: normalizeAngle(Math.atan2(-spot.y, -spot.x) + lookJitter),
         kind: kinds[Math.floor(rand() * kinds.length)],
         bodyColor: bodyColors[Math.floor(rand() * bodyColors.length)],
         eyeColor: eyeColors[Math.floor(rand() * eyeColors.length)],
         phase: rand() * Math.PI * 2,
-        lookJitter: (rand() - 0.5) * 0.42,
+        lookJitter,
         scale: 0.74 + rand() * 0.34,
         jumpOffset: 0,
         jumpVel: 0,
         armWave: 0,
         excitement: 0,
         weldTimer: rand() * 1.4,
-      });
-    }
+        cleaning: false,
+        moving: false,
+        scrubPhase: rand() * Math.PI * 2,
+      };
+    });
   }
 
   triggerExcitement(
@@ -623,39 +657,50 @@ export class EnvironmentScene {
     red: FighterState,
     totalTime: number,
     vfx: CrowdVfxEmitter,
+    cleanupActive = false,
   ): void {
     const blueNear = !blue.ringOut && Math.hypot(blue.x, blue.y) > EDGE_DANGER_THRESHOLD;
     const redNear = !red.ringOut && Math.hypot(red.x, red.y) > EDGE_DANGER_THRESHOLD;
+    const focusX = (blue.x + red.x) * 0.5;
+    const focusY = (blue.y + red.y) * 0.5;
 
     for (const s of this.spectators) {
       s.excitement = Math.max(0, s.excitement - dt * 0.75);
 
-      if (s.jumpOffset > 0 || s.jumpVel !== 0) {
-        s.jumpVel -= 260 * dt;
-        s.jumpOffset += s.jumpVel * dt;
-        if (s.jumpOffset <= 0) {
-          s.jumpOffset = 0;
-          s.jumpVel = 0;
+      if (!cleanupActive) {
+        s.cleaning = false;
+        s.moving = false;
+        if (s.jumpOffset > 0 || s.jumpVel !== 0) {
+          s.jumpVel -= 260 * dt;
+          s.jumpOffset += s.jumpVel * dt;
+          if (s.jumpOffset <= 0) {
+            s.jumpOffset = 0;
+            s.jumpVel = 0;
+          }
         }
-      }
 
-      let localTension = 0;
-      if (blueNear) {
-        const d = Math.hypot(s.x - blue.x, s.y - blue.y);
-        if (d < 150) localTension = Math.max(localTension, 1 - d / 150);
-      }
-      if (redNear) {
-        const d = Math.hypot(s.x - red.x, s.y - red.y);
-        if (d < 150) localTension = Math.max(localTension, 1 - d / 150);
-      }
+        let localTension = 0;
+        if (blueNear) {
+          const d = Math.hypot(s.x - blue.x, s.y - blue.y);
+          if (d < 150) localTension = Math.max(localTension, 1 - d / 150);
+        }
+        if (redNear) {
+          const d = Math.hypot(s.x - red.x, s.y - red.y);
+          if (d < 150) localTension = Math.max(localTension, 1 - d / 150);
+        }
 
-      s.armWave = Math.sin(totalTime * (4.5 + s.excitement * 9 + localTension * 6) + s.phase);
+        s.armWave = Math.sin(totalTime * (4.5 + s.excitement * 9 + localTension * 6) + s.phase);
+        const targetFacing =
+          Math.atan2(focusY - s.y, focusX - s.x) +
+          s.lookJitter * (1 - s.excitement * 0.7);
+        s.facingAngle = lerpAngle(s.facingAngle, targetFacing, 1 - Math.exp(-10 * dt));
+      }
 
       if (s.kind === 'welder') {
-        s.weldTimer -= dt * (1 + s.excitement * 2.5);
+        s.weldTimer -= dt * (1 + s.excitement * 2.5 + (s.cleaning ? 2.2 : 0));
         if (s.weldTimer <= 0) {
           s.weldTimer = 0.6 + this.rng() * 1.4;
-          vfx.spawnWeldSparks(s.x, s.y - 6 - s.jumpOffset, s.excitement > 0.4 ? 4 : 2);
+          vfx.spawnWeldSparks(s.x, s.y - 6 - s.jumpOffset, s.excitement > 0.4 || s.cleaning ? 4 : 2);
         }
       }
     }
@@ -807,26 +852,52 @@ export class EnvironmentScene {
 
   drawSpectators(
     ctx: CanvasRenderingContext2D,
-    blue: FighterState,
-    red: FighterState,
+    _blue: FighterState,
+    _red: FighterState,
     totalTime: number,
   ): void {
-    const focusX = (blue.x + red.x) * 0.5;
-    const focusY = (blue.y + red.y) * 0.5;
-
     for (const s of this.spectators) {
-      const look =
-        Math.atan2(focusY - s.y, focusX - s.x) +
-        s.lookJitter * (1 - s.excitement * 0.7);
-      const bob = Math.sin(totalTime * 2.6 + s.phase) * 1.4;
+      const look = s.facingAngle;
+      const bob = s.moving
+        ? Math.sin(totalTime * 18 + s.phase) * 0.9
+        : Math.sin(totalTime * 2.6 + s.phase) * 1.4;
       const drawY = s.y - s.jumpOffset + bob;
+      const hopScale = s.scale * (1 + s.jumpOffset * 0.012);
 
       ctx.save();
       ctx.translate(s.x, drawY);
       ctx.rotate(look);
-      ctx.scale(s.scale, s.scale);
+      ctx.scale(hopScale, hopScale);
 
-      const wave = s.armWave * (3 + s.excitement * 5);
+      // Front sweeper/scrubber bar when cleaning the arena floor
+      if (s.cleaning) {
+        const sweep = Math.sin(s.scrubPhase) * 3.2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(252, 211, 77, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(11, sweep * 0.35, 5.5, 11.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#B45309';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(8.5, -10.5 + sweep * 0.4, 4.5, 21, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#FCD34D';
+        ctx.lineWidth = 1.2;
+        for (let by = -8; by <= 8; by += 4) {
+          ctx.beginPath();
+          ctx.moveTo(12.5, by + sweep * 0.4);
+          ctx.lineTo(15.2, by + sweep * 0.7);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      const wave = s.armWave * (3 + s.excitement * 5 + (s.cleaning ? 3 : 0));
 
       if (s.kind === 'boxy') {
         ctx.fillStyle = s.bodyColor;

@@ -42,25 +42,19 @@ export class ShadowRenderer {
   drawSpectatorShadows(
     ctx: CanvasRenderingContext2D,
     spectators: readonly SpectatorBot[],
-    blue: FighterState,
-    red: FighterState,
+    _blue: FighterState,
+    _red: FighterState,
     totalTime: number,
   ): void {
-    const focusX = (blue.x + red.x) * 0.5;
-    const focusY = (blue.y + red.y) * 0.5;
-
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     for (const s of spectators) {
-      const look =
-        Math.atan2(focusY - s.y, focusX - s.x) +
-        s.lookJitter * (1 - s.excitement * 0.7);
-      const bob = Math.sin(totalTime * 2.6 + s.phase) * 1.4;
-      const drawY = s.y - s.jumpOffset + bob;
+      const bob = s.moving ? 0 : Math.sin(totalTime * 2.6 + s.phase) * 1.4;
+      const shadowScale = s.scale * clamp(1 - s.jumpOffset * 0.018, 0.72, 1);
 
       ctx.save();
-      ctx.translate(s.x, drawY);
-      ctx.rotate(look);
-      ctx.scale(s.scale, s.scale);
+      ctx.translate(s.x, s.y + bob);
+      ctx.rotate(s.facingAngle);
+      ctx.scale(shadowScale, shadowScale);
       ctx.beginPath();
       ctx.arc(3, 4, 12, 0, Math.PI * 2);
       ctx.fill();

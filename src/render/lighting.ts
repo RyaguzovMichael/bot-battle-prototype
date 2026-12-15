@@ -207,11 +207,14 @@ export class LightingSystem {
     segInfos: readonly SegmentDangerInfo[],
     totalTime: number,
     godMode = false,
+    rimPower = 1,
   ): void {
+    if (rimPower <= 0.005) return;
+
     const hum = 0.9 + 0.1 * Math.sin(totalTime * (godMode ? 12 : 4.2));
     const rgb = godMode ? '56, 189, 248' : '226, 232, 240';
     const peakRgb = godMode ? '125, 211, 252' : '248, 250, 252';
-    const boost = godMode ? 1.55 : 0.85;
+    const boost = (godMode ? 1.55 : 0.85) * rimPower;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -240,11 +243,11 @@ export class LightingSystem {
       const mx = Math.cos(seg.midAngle) * ARENA_RADIUS;
       const my = Math.sin(seg.midAngle) * ARENA_RADIUS;
 
-      if (info.danger > 0) {
+      if (rimPower >= 0.95 && info.danger > 0) {
         const pulse = 0.78 + 0.22 * Math.sin(totalTime * 18 + i * 0.7);
         const r = 74 + info.danger * 60;
-        const aCore = 0.34 * info.danger * pulse;
-        const aMid = 0.16 * info.danger * pulse;
+        const aCore = 0.34 * info.danger * pulse * rimPower;
+        const aMid = 0.16 * info.danger * pulse * rimPower;
         const grad = ctx.createRadialGradient(mx, my, 4, mx, my, r);
         grad.addColorStop(0, `rgba(255, 160, 100, ${aCore.toFixed(3)})`);
         grad.addColorStop(0.38, `rgba(239, 68, 68, ${aMid.toFixed(3)})`);
@@ -255,7 +258,7 @@ export class LightingSystem {
         ctx.fill();
       } else if (seg.tremorRemaining > 0) {
         const progress = 1 - seg.tremorRemaining / Math.max(0.01, seg.tremorDuration);
-        const env = Math.sin(progress * Math.PI);
+        const env = Math.sin(progress * Math.PI) * rimPower;
         const r = 82;
         const grad = ctx.createRadialGradient(mx, my, 4, mx, my, r);
         grad.addColorStop(0, `rgba(224, 242, 254, ${(0.26 * env).toFixed(3)})`);
@@ -328,8 +331,9 @@ export class LightingSystem {
     ctx: CanvasRenderingContext2D,
     f: FighterState,
     electrocuting: boolean,
+    rimPower = 1,
   ): void {
-    if (f.ringOut || electrocuting || f.dropTimer > 0) return;
+    if (rimPower <= 0.005 || f.ringOut || electrocuting || f.dropTimer > 0) return;
 
     const distFromCenter = Math.hypot(f.x, f.y);
     const rimGlowStart = ARENA_RADIUS * 0.45;
@@ -343,7 +347,7 @@ export class LightingSystem {
     const inDanger = distFromCenter > EDGE_DANGER_THRESHOLD;
     const wallAngle = Math.atan2(f.y, f.x);
     const sheenColor = inDanger ? '251, 113, 133' : '125, 211, 252';
-    const sheenAlpha = (inDanger ? 0.42 : 0.28) * edgeT;
+    const sheenAlpha = (inDanger ? 0.42 : 0.28) * edgeT * rimPower;
 
     ctx.save();
     ctx.translate(f.x, f.y);

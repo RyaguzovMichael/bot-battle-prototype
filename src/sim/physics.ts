@@ -13,6 +13,7 @@ import {
   AbilityType,
   ControlCommand,
   FighterState,
+  RoundEndReason,
   SimEvent,
   SimState,
   computeActionPhase,
@@ -199,13 +200,20 @@ export function resolveBodyCollision(
   }
 }
 
+export function getRoundRepositionStart(reason: RoundEndReason | null): number {
+  return reason === 'ring_out' ? ELECTROCUTE_DURATION + 0.15 : 0.8;
+}
+
 export function stepRoundOverPhysics(state: SimState): void {
-  const electrocuteElapsed = ROUND_END_DELAY - state.roundOverTimer;
+  const roundOverElapsed = ROUND_END_DELAY - state.roundOverTimer;
+  const repositionStart = getRoundRepositionStart(state.lastEndReason);
+  const repositionEnd = Math.max(repositionStart + 1.0, ROUND_END_DELAY - 0.5);
+  const shouldReposition = Boolean(state.nextSpawn) && roundOverElapsed >= repositionStart;
 
   for (const f of [state.blue, state.red]) {
     if (f.ringOut) {
       const exitAngle = Math.atan2(f.y, f.x);
-      if (electrocuteElapsed < ELECTROCUTE_DURATION) {
+      if (roundOverElapsed < ELECTROCUTE_DURATION) {
         // Pinned convulsing at the electrified rim
         f.x = Math.cos(exitAngle) * (ARENA_RADIUS - 1);
         f.y = Math.sin(exitAngle) * (ARENA_RADIUS - 1);
@@ -221,22 +229,83 @@ export function stepRoundOverPhysics(state: SimState): void {
         f.speed = RING_OUT_LAUNCH_SPEED;
       }
     } else if (f.hp > 0) {
-      // Smooth deceleration instead of stiff freeze for winner/survivor
-      const decel = Math.exp(-7 * SIM_DT);
-      f.vx *= decel;
-      f.vy *= decel;
-      f.x += f.vx * SIM_DT;
-      f.y += f.vy * SIM_DT;
-      const dist = Math.hypot(f.x, f.y);
-      const maxR = ARENA_RADIUS - WINNER_BOUNDARY_MARGIN;
-      if (dist > maxR && dist > 0.001) {
-        f.x = (f.x / dist) * maxR;
-        f.y = (f.y / dist) * maxR;
-      }
-      f.speed = Math.hypot(f.vx, f.vy);
-      if (f.speed > 12) {
-        f.stepPhase += f.speed * SIM_DT * 0.14;
+      if (shouldReposition && state.nextSpawn) {
+        const tx = f.id === 'blue' ? state.nextSpawn.blueX : state.nextSpawn.redX;
+        const ty = f.id === 'blue' ? state.nextSpawn.blueY : state.nextSpawn.redY;
+        const targetLook =
+          f.id === 'blue' ? state.nextSpawn.blueLook : state.nextSpawn.redLook;
+
+        const dx = tx - f.x;
+        const dy = ty - f.y;
+        const dist = Math.hypot(dx, dy);
+        const remTime = Math.max(0.15, repositionEnd - roundOverElapsed);
+
+        if (dist > 1.5) {
+          const cruiseSpeed = Math.min(250, Math.max(150, (dist / remTime) * 1.18));
+          const desiredSpeed = dist < 36 ? Math.min(cruiseSpeed, dist * 5.5) : cruiseSpeed;
+          const desiredVx = (dx / dist) * desiredSpeed;
+          const desiredVy = (dy / dist) * desiredSpeed;
+          const blend = 1 - Math.exp(-12 * SIM_DT);
+          f.vx += (desiredVx - f.vx) * blend;
+          f.vy += (desiredVy - f.vy) * blend;
+          f.x += f.vx * SIM_DT;
+          f.y += f.vy * SIM_DT;
+          f.speed = Math.hypot(f.vx, f.vy);
+          if (f.speed > 10) {
+            f.moveAngle = Math.atan2(f.vy, f.vx);
+            f.stepPhase += f.speed * SIM_DT * 0.14;
+          }
+          if (dist > 18 && f.speed > 16) {
+            f.lookAngle = normalizeAngle(lerpAngle(f.lookAngle, f.moveAngle, 0.28));
+          } else {
+            f.lookAngle = normalizeAngle(lerpAngle(f.lookAngle, targetLook, 0.38));
+          }
+        } else {
+          f.x = tx;
+          f.y = ty;
+          f.vx = 0;
+          f.vy = 0;
+          f.speed = 0;
+          f.lookAngle = normalizeAngle(lerpAngle(f.lookAngle, targetLook, 0.45));
+        }
+
+        if (roundOverElapsed >= repositionEnd && dist < 10) {
+          f.x = tx;
+          f.y = ty;
+          f.vx = 0;
+          f.vy = 0;
+          f.speed = 0;
+          f.lookAngle = targetLook;
+        }
+      } else {
+        // Smooth deceleration instead of stiff freeze during victory beat
+        const decel = Math.exp(-7 * SIM_DT);
+        f.vx *= decel;
+        f.vy *= decel;
+        f.x += f.vx * SIM_DT;
+        f.y += f.vy * SIM_DT;
+        const dist = Math.hypot(f.x, f.y);
+        const maxR = ARENA_RADIUS - WINNER_BOUNDARY_MARGIN;
+        if (dist > maxR && dist > 0.001) {
+          f.x = (f.x / dist) * maxR;
+          f.y = (f.y / dist) * maxR;
+        }
+        f.speed = Math.hypot(f.vx, f.vy);
+        if (f.speed > 12) {
+          f.stepPhase += f.speed * SIM_DT * 0.14;
+        }
       }
     }
+  }
+
+  // Keep two surviving fighters from clipping if both drive to start spots
+  if (
+    shouldReposition &&
+    !state.blue.ringOut &&
+    state.blue.hp > 0 &&
+    !state.red.ringOut &&
+    state.red.hp > 0
+  ) {
+    resolveBodyCollision(state.blue, state.red);
   }
 }

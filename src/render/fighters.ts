@@ -29,7 +29,11 @@ export type ScrapPartKind =
   | 'hand_right'
   | 'foot'
   | 'antenna'
-  | 'bolt';
+  | 'bolt'
+  | 'plate'
+  | 'shard';
+
+export type ScrapPartStatus = 'arena' | 'carried' | 'dumped' | 'falling';
 
 export interface ScrapPart {
   x: number;
@@ -42,6 +46,10 @@ export interface ScrapPart {
   owner: FighterId;
   scale: number;
   alpha: number;
+  status: ScrapPartStatus;
+  carrierId: number | null;
+  carryOffsetX: number;
+  carryOffsetY: number;
 }
 
 export interface FighterRenderPose {
@@ -141,6 +149,9 @@ function roundRectPath(
  * KO scrap physics, and pure procedural fighter/scrap geometry rendering.
  * Shadows, rim lighting, and electricity are rendered by dedicated systems.
  */
+const MAX_DUMPED_SCRAP = 64;
+const COMBAT_DEBRIS_KINDS: readonly ScrapPartKind[] = ['bolt', 'plate', 'shard'];
+
 export class FighterRenderer {
   private visuals: Record<FighterId, FighterVisual> = {
     blue: createFighterVisual(),
@@ -153,8 +164,16 @@ export class FighterRenderer {
     return this.visuals[id];
   }
 
-  getScrapParts(): readonly ScrapPart[] {
+  getScrapParts(): ScrapPart[] {
     return this.scrapParts;
+  }
+
+  getDumpedScrapParts(): ScrapPart[] {
+    return this.scrapParts.filter((p) => p.status === 'dumped');
+  }
+
+  getActiveScrapParts(): ScrapPart[] {
+    return this.scrapParts.filter((p) => p.status !== 'dumped');
   }
 
   reset(): void {
@@ -162,6 +181,23 @@ export class FighterRenderer {
     this.visuals.red = createFighterVisual();
     this.dashTrailAccum = { blue: 0, red: 0 };
     this.scrapParts = [];
+  }
+
+  /**
+   * Transitions to the next round while preserving scrap already dumped outside the arena
+   * and keeping visual spring state intact for any fighter that survived and drove to start.
+   */
+  beginNextRound(blueRespawned = true, redRespawned = true): void {
+    if (blueRespawned) {
+      this.resetFighter('blue');
+    }
+    if (redRespawned) {
+      this.resetFighter('red');
+    }
+    this.scrapParts = this.scrapParts.filter((p) => p.status === 'dumped' && p.alpha > 0.05);
+    if (this.scrapParts.length > MAX_DUMPED_SCRAP) {
+      this.scrapParts.splice(0, this.scrapParts.length - MAX_DUMPED_SCRAP);
+    }
   }
 
   resetFighter(id: FighterId): void {
@@ -219,6 +255,42 @@ export class FighterRenderer {
         owner: loser,
         scale: 1,
         alpha: 1,
+        status: 'arena',
+        carrierId: null,
+        carryOffsetX: 0,
+        carryOffsetY: 0,
+      });
+    }
+  }
+
+  spawnCombatDebris(
+    owner: FighterId,
+    x: number,
+    y: number,
+    dirX: number,
+    dirY: number,
+    count: number,
+  ): void {
+    const baseAngle = Math.atan2(dirY, dirX);
+    for (let i = 0; i < count; i++) {
+      const ang = baseAngle + (Math.random() - 0.5) * 1.6;
+      const spd = 65 + Math.random() * 125;
+      const kind = COMBAT_DEBRIS_KINDS[Math.floor(Math.random() * COMBAT_DEBRIS_KINDS.length)];
+      this.scrapParts.push({
+        x: x + (Math.random() - 0.5) * 10,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        angle: Math.random() * Math.PI * 2,
+        vAngle: (Math.random() - 0.5) * 14,
+        kind,
+        owner,
+        scale: 0.82 + Math.random() * 0.25,
+        alpha: 1,
+        status: 'arena',
+        carrierId: null,
+        carryOffsetX: 0,
+        carryOffsetY: 0,
       });
     }
   }
@@ -252,16 +324,54 @@ export class FighterRenderer {
   }
 
   updateScrap(dt: number): void {
-    for (const part of this.scrapParts) {
+    let dumpedCount = 0;
+    for (let i = this.scrapParts.length - 1; i >= 0; i--) {
+      const part = this.scrapParts[i];
+      if (part.status === 'carried') continue;
+
       part.x += part.vx * dt;
       part.y += part.vy * dt;
-      part.vx *= Math.exp(-3.4 * dt);
-      part.vy *= Math.exp(-3.4 * dt);
+      const linDrag = part.status === 'dumped' ? 5.2 : 3.4;
+      const rotDrag = part.status === 'dumped' ? 4.5 : 3.2;
+      part.vx *= Math.exp(-linDrag * dt);
+      part.vy *= Math.exp(-linDrag * dt);
       part.angle += part.vAngle * dt;
-      part.vAngle *= Math.exp(-3.2 * dt);
-      if (Math.hypot(part.x, part.y) > ARENA_RADIUS) {
+      part.vAngle *= Math.exp(-rotDrag * dt);
+
+      if (part.status === 'arena') {
+        if (Math.hypot(part.x, part.y) > ARENA_RADIUS) {
+          part.status = 'falling';
+        }
+      } else if (part.status === 'falling') {
         part.scale = Math.max(0, part.scale - dt * 1.4);
         part.alpha = Math.max(0, part.alpha - dt * 1.4);
+        if (part.alpha <= 0.01 || part.scale <= 0.01) {
+          this.scrapParts.splice(i, 1);
+        }
+      } else if (part.status === 'dumped') {
+        dumpedCount += 1;
+        const r = Math.hypot(part.x, part.y);
+        const minDumpR = ARENA_RADIUS + 48;
+        if (r < minDumpR && r > 0.001) {
+          part.x = (part.x / r) * minDumpR;
+          part.y = (part.y / r) * minDumpR;
+        }
+        // Gently settle dumped scrap slightly dimmer into the scrapyard ground
+        if (part.alpha > 0.84) {
+          part.alpha = Math.max(0.84, part.alpha - dt * 0.4);
+        }
+      }
+    }
+
+    // Cap total accumulated dumped scrap so long sessions stay crisp
+    if (dumpedCount > MAX_DUMPED_SCRAP) {
+      let excess = dumpedCount - MAX_DUMPED_SCRAP;
+      for (let i = 0; i < this.scrapParts.length && excess > 0; i++) {
+        if (this.scrapParts[i].status === 'dumped') {
+          this.scrapParts.splice(i, 1);
+          i -= 1;
+          excess -= 1;
+        }
       }
     }
   }
@@ -1068,8 +1178,12 @@ export class FighterRenderer {
     ctx.restore();
   }
 
-  drawScrapParts(ctx: CanvasRenderingContext2D, totalTime: number): void {
-    for (const part of this.scrapParts) {
+  drawScrapParts(
+    ctx: CanvasRenderingContext2D,
+    totalTime: number,
+    parts: readonly ScrapPart[] = this.scrapParts,
+  ): void {
+    for (const part of parts) {
       if (part.alpha <= 0.01 || part.scale <= 0.01) continue;
       const isBlue = part.owner === 'blue';
       const bodyColor = isBlue ? PALETTE.blueBody : PALETTE.redBody;
@@ -1152,6 +1266,28 @@ export class FighterRenderer {
           ctx.fillStyle = '#64748B';
           ctx.fillRect(-3.5, -2.5, 7, 5);
           ctx.strokeRect(-3.5, -2.5, 7, 5);
+          break;
+        case 'plate':
+          ctx.fillStyle = bodyColor;
+          roundRectPath(ctx, -6, -4.5, 12, 9, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#05080F';
+          ctx.beginPath();
+          ctx.arc(-3, 0, 1.1, 0, Math.PI * 2);
+          ctx.arc(3, 0, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'shard':
+          ctx.fillStyle = isBlue ? '#475569' : '#7C2D12';
+          ctx.beginPath();
+          ctx.moveTo(-6, -2.5);
+          ctx.lineTo(4, -4);
+          ctx.lineTo(6.5, 1.5);
+          ctx.lineTo(-2, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
           break;
       }
 

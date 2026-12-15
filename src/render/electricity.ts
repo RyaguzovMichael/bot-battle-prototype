@@ -257,62 +257,97 @@ export class ElectricitySystem {
     segDanger: readonly SegmentDangerInfo[],
     totalTime: number,
     godMode = false,
+    rimPower = 1,
   ): void {
+    if (rimPower <= 0.005) return;
+
+    const transitioning = rimPower < 0.995;
     const flickerIndices = new Set<number>();
+
+    const getSegmentPower = (i: number): number => {
+      if (!transitioning) return 1;
+      const segOrder = ((i * 5 + 2) % RIM_SEGMENTS) / RIM_SEGMENTS;
+      const base = clamp((rimPower - segOrder * 0.55) / 0.45, 0, 1);
+      if (base <= 0.01) return 0;
+      if (base < 0.85 && Math.sin(totalTime * 58 + i * 4.7) < -0.3) {
+        return base * 0.25;
+      }
+      return base;
+    };
 
     // 1. Base rim neon tubes
     const baseTubeColor = godMode ? '#38BDF8' : '#E2E8F0';
     const baseGlowColor = godMode ? '#0EA5E9' : '#F8FAFC';
 
-    ctx.save();
-    ctx.strokeStyle = baseTubeColor;
-    ctx.globalAlpha = godMode ? 0.98 : 0.9;
-    ctx.lineWidth = godMode ? 3.8 : 3;
-    ctx.shadowColor = baseGlowColor;
-    ctx.shadowBlur = godMode ? 18 : 10;
-    ctx.beginPath();
-    for (let i = 0; i < this.rimSegments.length; i++) {
-      if (segDanger[i].danger > 0) continue;
-      const isFlickerTube = !godMode && (i === 4 || i === 10);
-      if (isFlickerTube && Math.sin(totalTime * 27 + i * 3.1) > 0.92) {
-        flickerIndices.add(i);
-        continue;
+    if (transitioning) {
+      for (let i = 0; i < this.rimSegments.length; i++) {
+        const sp = getSegmentPower(i);
+        if (sp <= 0.01) continue;
+        const seg = this.rimSegments[i];
+        ctx.save();
+        ctx.strokeStyle = baseTubeColor;
+        ctx.globalAlpha = 0.9 * sp;
+        ctx.lineWidth = 1.6 + 1.4 * sp;
+        ctx.shadowColor = baseGlowColor;
+        ctx.shadowBlur = 10 * sp;
+        ctx.beginPath();
+        ctx.arc(0, 0, ARENA_RADIUS, seg.a0, seg.a1);
+        ctx.stroke();
+        ctx.restore();
       }
-      const seg = this.rimSegments[i];
-      ctx.moveTo(Math.cos(seg.a0) * ARENA_RADIUS, Math.sin(seg.a0) * ARENA_RADIUS);
-      ctx.arc(0, 0, ARENA_RADIUS, seg.a0, seg.a1);
-    }
-    ctx.stroke();
-
-    if (flickerIndices.size > 0) {
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 0.35;
+    } else {
+      ctx.save();
+      ctx.strokeStyle = baseTubeColor;
+      ctx.globalAlpha = godMode ? 0.98 : 0.9;
+      ctx.lineWidth = godMode ? 3.8 : 3;
+      ctx.shadowColor = baseGlowColor;
+      ctx.shadowBlur = godMode ? 18 : 10;
       ctx.beginPath();
-      for (const i of flickerIndices) {
+      for (let i = 0; i < this.rimSegments.length; i++) {
+        if (segDanger[i].danger > 0) continue;
+        const isFlickerTube = !godMode && (i === 4 || i === 10);
+        if (isFlickerTube && Math.sin(totalTime * 27 + i * 3.1) > 0.92) {
+          flickerIndices.add(i);
+          continue;
+        }
         const seg = this.rimSegments[i];
         ctx.moveTo(Math.cos(seg.a0) * ARENA_RADIUS, Math.sin(seg.a0) * ARENA_RADIUS);
         ctx.arc(0, 0, ARENA_RADIUS, seg.a0, seg.a1);
       }
       ctx.stroke();
+
+      if (flickerIndices.size > 0) {
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        for (const i of flickerIndices) {
+          const seg = this.rimSegments[i];
+          ctx.moveTo(Math.cos(seg.a0) * ARENA_RADIUS, Math.sin(seg.a0) * ARENA_RADIUS);
+          ctx.arc(0, 0, ARENA_RADIUS, seg.a0, seg.a1);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     // 2. Danger red neon rim tubes on endangered segments
-    const pulse = 0.58 + 0.42 * Math.sin(totalTime * 18);
-    for (let i = 0; i < this.rimSegments.length; i++) {
-      const info = segDanger[i];
-      if (info.danger <= 0) continue;
-      const seg = this.rimSegments[i];
-      ctx.save();
-      ctx.strokeStyle = PALETTE.rimDanger;
-      ctx.lineWidth = 4 + info.danger * 3;
-      ctx.globalAlpha = (0.45 + 0.55 * info.danger) * pulse;
-      ctx.shadowColor = PALETTE.rimDanger;
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.arc(0, 0, ARENA_RADIUS, seg.a0, seg.a1);
-      ctx.stroke();
-      ctx.restore();
+    if (!transitioning) {
+      const pulse = 0.58 + 0.42 * Math.sin(totalTime * 18);
+      for (let i = 0; i < this.rimSegments.length; i++) {
+        const info = segDanger[i];
+        if (info.danger <= 0) continue;
+        const seg = this.rimSegments[i];
+        ctx.save();
+        ctx.strokeStyle = PALETTE.rimDanger;
+        ctx.lineWidth = 4 + info.danger * 3;
+        ctx.globalAlpha = (0.45 + 0.55 * info.danger) * pulse;
+        ctx.shadowColor = PALETTE.rimDanger;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, ARENA_RADIUS, seg.a0, seg.a1);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // 3. Segment-bound lightning arcs
@@ -320,10 +355,13 @@ export class ElectricitySystem {
     const quantDanger = Math.floor(totalTime * (godMode ? 36 : 24));
 
     for (let i = 0; i < this.rimSegments.length; i++) {
+      const sp = getSegmentPower(i);
+      if (sp <= 0.04) continue;
+
       const seg = this.rimSegments[i];
       const info = segDanger[i];
 
-      if (info.danger > 0 && info.target) {
+      if (!transitioning && info.danger > 0 && info.target) {
         const targetAngle = Math.atan2(info.target.y, info.target.x);
         const inwardPull = 5 + info.proximity * 14;
         const jitterAmp = (3.5 + info.danger * 5.5) * (godMode ? 1.35 : 1.0);
@@ -346,7 +384,7 @@ export class ElectricitySystem {
           1.35 + info.danger * 0.55,
           0.65 + info.danger * 0.35,
         );
-      } else if (godMode) {
+      } else if (!transitioning && godMode) {
         const jitterAmp = seg.tremorRemaining > 0 ? 10.5 : 7.2;
         const seed = quantTremor + seg.index * 19 + seg.tremorSeed;
         const pts = this.sampleSegmentArc(seg, (k, _a, edgeFade) => {
@@ -361,6 +399,14 @@ export class ElectricitySystem {
           return ARENA_RADIUS + wave * (jitterAmp * 0.72) * edgeFade;
         });
         drawLightningPolyline(ctx, pts2, '#0EA5E9', '#E0F2FE', 1.05, 0.65);
+      } else if (transitioning) {
+        const seed = quantTremor + seg.index * 13;
+        const jitterAmp = 3.2 + (1 - sp) * 5.5;
+        const pts = this.sampleSegmentArc(seg, (k, _a, edgeFade) => {
+          const wave = Math.sin(seed * 10.1 + k * 5.9) * Math.cos(seed * 4.3 + k * 7.7);
+          return ARENA_RADIUS + seg.baseOffsets[k] * sp + wave * jitterAmp * edgeFade;
+        });
+        drawLightningPolyline(ctx, pts, '#7DD3FC', '#FFFFFF', 1.15 * sp + 0.3, 0.7 * sp);
       } else if (seg.tremorRemaining > 0) {
         const env = Math.sin((seg.tremorRemaining / seg.tremorDuration) * Math.PI);
         const jitterAmp = 4.2 + env * 5.2;
@@ -426,7 +472,9 @@ export class ElectricitySystem {
     blue: FighterState,
     red: FighterState,
     totalTime: number,
+    rimPower = 1,
   ): void {
+    if (rimPower <= 0.15) return;
     const quantReach = Math.floor(totalTime * 22);
     const twoPi = Math.PI * 2;
 

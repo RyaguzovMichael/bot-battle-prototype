@@ -4,9 +4,12 @@ import {
   ELECTROCUTE_DURATION,
   GOD_ACTIVATION_DURATION,
   PALETTE,
+  ROUND_END_DELAY,
 } from '../config';
+import { getRoundRepositionStart } from '../sim/physics';
 import type { FighterState, SimEvent, SimState } from '../types';
 import { CameraController } from './camera';
+import { ArenaCleanupController } from './cleanup';
 import { DecalLayer } from './decals';
 import { ElectricitySystem } from './electricity';
 import { EnvironmentScene } from './environment';
@@ -15,11 +18,19 @@ import { LightingSystem } from './lighting';
 import { ShadowRenderer } from './shadows';
 import { VfxSystem } from './vfx';
 
+export interface RendererAudioCallbacks {
+  onRimPowerDown?: () => void;
+  onRimPowerUp?: () => void;
+  onScrapDump?: () => void;
+}
+
 /**
  * Top-level 2D Canvas render pipeline orchestrator.
  * Composes dedicated cross-cutting systems (camera, environment, decals,
- * shadows, lighting, electricity, fighters, VFX) in deterministic layer order.
+ * shadows, lighting, electricity, fighters, VFX, arena cleanup) in deterministic layer order.
  */
+const MAX_COMBAT_DEBRIS_PER_ROUND = 2;
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private camera: CameraController;
@@ -30,14 +41,21 @@ export class Renderer {
   private electricity = new ElectricitySystem();
   private fighters = new FighterRenderer();
   private vfx = new VfxSystem();
+  private cleanup = new ArenaCleanupController();
+  private audioCallbacks: RendererAudioCallbacks = {};
 
   private totalTime = 0;
+  private combatDebrisSpawnedThisRound = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Failed to get 2D context');
     this.ctx = ctx;
     this.camera = new CameraController(canvas);
+  }
+
+  setAudioCallbacks(callbacks: RendererAudioCallbacks): void {
+    this.audioCallbacks = callbacks;
   }
 
   get hitstopTimer(): number {
@@ -57,6 +75,8 @@ export class Renderer {
   }
 
   resetVisuals(): void {
+    this.combatDebrisSpawnedThisRound = 0;
+    this.cleanup.reset();
     this.vfx.reset();
     this.fighters.reset();
     this.electricity.reset();
@@ -64,6 +84,25 @@ export class Renderer {
     this.lighting.reset();
     this.environment.resetRound();
     this.camera.reset();
+  }
+
+  /**
+   * Seamless transition into the next round with no visual reset:
+   * preserves spectators at their pre-calculated spots, dumped scrap outside the arena,
+   * lingering ambient VFX, spotlight motion, and surviving fighter visuals.
+   */
+  beginNextRound(blueRespawned = true, redRespawned = true): void {
+    this.combatDebrisSpawnedThisRound = 0;
+    this.cleanup.finalize(
+      this.environment.getMutableSpectators(),
+      this.fighters.getScrapParts(),
+      { onFinishDecalsClear: () => this.decals.reset() },
+    );
+    this.cleanup.reset();
+    this.fighters.beginNextRound(blueRespawned, redRespawned);
+    this.electricity.reset();
+    this.decals.reset();
+    this.camera.setTarget({ mode: 'duel' });
   }
 
   ingestEvents(events: SimEvent[]): void {
@@ -118,6 +157,13 @@ export class Renderer {
             ev.godMode ? 0.19 : 0.15,
           );
           this.decals.stampOilSplatter(ev.x, ev.y, ev.dirX, ev.dirY, ev.heavy);
+          if (
+            this.combatDebrisSpawnedThisRound < MAX_COMBAT_DEBRIS_PER_ROUND &&
+            Math.random() < (ev.heavy ? 0.45 : 0.15)
+          ) {
+            this.combatDebrisSpawnedThisRound += 1;
+            this.fighters.spawnCombatDebris(ev.target, ev.x, ev.y, ev.dirX, ev.dirY, 1);
+          }
           this.environment.triggerExcitement(
             ev.heavy ? 0.9 : 0.55,
             ev.x,
@@ -199,6 +245,17 @@ export class Renderer {
           const edgeY = Math.sin(ev.exitAngle) * ARENA_RADIUS;
           this.fighters.startElectrocution(ev.loser);
           this.decals.stampRingOutBurn(ev.exitAngle);
+          if (this.combatDebrisSpawnedThisRound < MAX_COMBAT_DEBRIS_PER_ROUND) {
+            this.combatDebrisSpawnedThisRound += 1;
+            this.fighters.spawnCombatDebris(
+              ev.loser,
+              edgeX * 0.9,
+              edgeY * 0.9,
+              -Math.cos(ev.exitAngle),
+              -Math.sin(ev.exitAngle),
+              1,
+            );
+          }
           this.environment.triggerExcitement(1.0, edgeX, edgeY, 'ring_out', this.vfx);
           this.vfx.spawnShockwave(
             edgeX,
@@ -266,6 +323,7 @@ export class Renderer {
           break;
         }
         case 'round_end': {
+          this.cleanup.startRoundEnd(ev.reason);
           if (ev.winner === 'blue' || ev.winner === 'red') {
             this.camera.setTarget({ mode: 'fighter', id: ev.winner });
           } else {
@@ -375,20 +433,115 @@ export class Renderer {
     }
   }
 
+  private spawnRimPowerSparks(powerOn: boolean): void {
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
+      const rx = Math.cos(ang) * ARENA_RADIUS;
+      const ry = Math.sin(ang) * ARENA_RADIUS;
+      this.vfx.spawnRadialSparks({
+        x: rx,
+        y: ry,
+        count: powerOn ? 3 : 2,
+        minSpeed: 35,
+        speedSpread: 75,
+        minSize: 2.0,
+        sizeSpread: 1.8,
+        minLife: 0.16,
+        lifeSpread: 0.14,
+        colorAt: (idx) => (idx % 2 === 0 ? '#FFFFFF' : powerOn ? '#38BDF8' : '#CBD5E1'),
+      });
+    }
+  }
+
   updateVisuals(dt: number, sim: SimState): void {
     this.totalTime += dt;
 
     this.vfx.update(dt);
     this.electricity.update(dt);
     this.lighting.update(dt, sim.blue, sim.red);
-    this.environment.update(dt, sim.blue, sim.red, this.totalTime, this.vfx);
+
+    this.cleanup.update(
+      dt,
+      this.environment.getMutableSpectators(),
+      () => this.environment.generateNextSpectatorSpots(),
+      this.fighters.getScrapParts(),
+      this.decals.getDirtySpots(),
+      this.environment.getProps(),
+      sim.blue,
+      sim.red,
+      this.totalTime,
+      {
+        onPowerDown: () => {
+          this.spawnRimPowerSparks(false);
+          this.audioCallbacks.onRimPowerDown?.();
+        },
+        onPowerUp: () => {
+          this.spawnRimPowerSparks(true);
+          this.audioCallbacks.onRimPowerUp?.();
+        },
+        onCameraZoomOut: () => {
+          this.camera.setTarget({ mode: 'point', x: 0, y: 0, dist: 1.0 });
+        },
+        onScrubFloor: (x0, y0, x1, y1, radius) => {
+          this.decals.eraseStroke(x0, y0, x1, y1, radius);
+        },
+        onScrubDust: (x, y, vx, vy) => {
+          this.vfx.addSmoke({
+            x,
+            y,
+            vx,
+            vy,
+            radius: 3.2 + Math.random() * 2.5,
+            alpha: 0.24,
+            age: 0,
+            life: 0.28 + Math.random() * 0.14,
+          });
+        },
+        onDumpScrap: (x, y) => {
+          this.audioCallbacks.onScrapDump?.();
+          for (let i = 0; i < 3; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            this.vfx.addSmoke({
+              x,
+              y,
+              vx: Math.cos(ang) * (20 + Math.random() * 25),
+              vy: Math.sin(ang) * (20 + Math.random() * 25),
+              radius: 3.5 + Math.random() * 2.5,
+              alpha: 0.3,
+              age: 0,
+              life: 0.32,
+            });
+          }
+        },
+        onFadeRemainingDecals: (amount) => {
+          this.decals.fadeRemaining(amount);
+        },
+        onFinishDecalsClear: () => {
+          this.decals.reset();
+        },
+      },
+      sim.roundOver ? ROUND_END_DELAY - sim.roundOverTimer : undefined,
+    );
+
+    this.environment.update(
+      dt,
+      sim.blue,
+      sim.red,
+      this.totalTime,
+      this.vfx,
+      this.cleanup.isActive(),
+    );
     this.camera.update(dt, sim);
     this.fighters.updateScrap(dt);
 
+    const roundOverElapsed = sim.roundOver ? ROUND_END_DELAY - sim.roundOverTimer : 0;
+    const inCelebrationBeat =
+      sim.roundOver && roundOverElapsed < getRoundRepositionStart(sim.lastEndReason);
     const blueCeleb =
-      sim.roundOver && sim.lastWinner === 'blue' && !sim.blue.ringOut && sim.blue.hp > 0;
+      inCelebrationBeat && sim.lastWinner === 'blue' && !sim.blue.ringOut && sim.blue.hp > 0;
     const redCeleb =
-      sim.roundOver && sim.lastWinner === 'red' && !sim.red.ringOut && sim.red.hp > 0;
+      inCelebrationBeat && sim.lastWinner === 'red' && !sim.red.ringOut && sim.red.hp > 0;
 
     this.fighters.updateFighterVisual(dt, sim.blue, blueCeleb, this.vfx, this.decals);
     this.fighters.updateFighterVisual(dt, sim.red, redCeleb, this.vfx, this.decals);
@@ -408,9 +561,14 @@ export class Renderer {
 
     this.camera.beginFrame(ctx);
 
-    // 1. Scrapyard backdrop, prop glow/shadows/bodies, and ambient dust
+    // 1. Scrapyard backdrop, dumped scrap, prop glow/shadows/bodies, and ambient dust
     const props = this.environment.getProps();
     this.environment.drawBackdrop(ctx);
+    const dumpedScrap = this.fighters.getDumpedScrapParts();
+    if (dumpedScrap.length > 0) {
+      this.shadows.drawScrapShadows(ctx, dumpedScrap);
+      this.fighters.drawScrapParts(ctx, this.totalTime, dumpedScrap);
+    }
     this.lighting.drawPropGlows(ctx, props, this.totalTime);
     this.shadows.drawPropShadows(ctx, props);
     this.environment.drawProps(ctx, this.totalTime);
@@ -426,6 +584,7 @@ export class Renderer {
     const blue = this.fighters.interpolateFighter(prev.blue, curr.blue, alpha);
     const red = this.fighters.interpolateFighter(prev.red, curr.red, alpha);
     const segDanger = this.electricity.computeSegmentDanger(blue, red);
+    const rimPower = this.cleanup.getRimPower();
 
     // 2. Arena platform shadow, baked floor, combat decals, floor lighting & electric rim
     this.shadows.drawPlatformShadow(ctx);
@@ -439,27 +598,41 @@ export class Renderer {
       segDanger,
       this.totalTime,
       godMode,
+      rimPower,
     );
     this.lighting.drawSpotlightFloorPools(ctx, this.totalTime);
     this.lighting.drawGeneratorGlow(ctx, blue, godMode);
     this.electricity.drawOverrideCableSurge(ctx, blue, godMode, this.totalTime);
-    this.electricity.drawRimTubesAndArcs(ctx, segDanger, this.totalTime, godMode);
+    this.electricity.drawRimTubesAndArcs(ctx, segDanger, this.totalTime, godMode, rimPower);
 
-    // 3. Reactive spectator crowd (shadows -> bodies -> welding sparks & chants)
+    // 3. Ground VFX & loose arena scrap underneath cleaner/spectator bots
+    this.vfx.drawGroundVfx(ctx);
+    const activeScrap = this.fighters.getActiveScrapParts();
+    const looseScrap = activeScrap.filter((p) => p.status !== 'carried');
+    const carriedScrap = activeScrap.filter((p) => p.status === 'carried');
+    if (looseScrap.length > 0) {
+      this.shadows.drawScrapShadows(ctx, looseScrap);
+      this.fighters.drawScrapParts(ctx, this.totalTime, looseScrap);
+    }
+
+    // 4. Reactive spectator / cleaner bots (shadows -> bodies -> carried scrap -> welding sparks & chants)
     const spectators = this.environment.getSpectators();
     this.shadows.drawSpectatorShadows(ctx, spectators, blue, red, this.totalTime);
     this.environment.drawSpectators(ctx, blue, red, this.totalTime);
+    if (carriedScrap.length > 0) {
+      this.shadows.drawScrapShadows(ctx, carriedScrap);
+      this.fighters.drawScrapParts(ctx, this.totalTime, carriedScrap);
+    }
     this.vfx.drawCrowdVfx(ctx);
 
-    // 4. Ground VFX (smoke, dash ghosts, attack afterimages) & KO scrap parts
-    this.vfx.drawGroundVfx(ctx);
-    const scrapParts = this.fighters.getScrapParts();
-    this.shadows.drawScrapShadows(ctx, scrapParts);
-    this.fighters.drawScrapParts(ctx, this.totalTime);
-
     // 5. Fighters (shadows -> halo -> body -> rim sheen -> fighter electricity)
-    const blueCeleb = curr.roundOver && curr.lastWinner === 'blue' && !blue.ringOut && blue.hp > 0;
-    const redCeleb = curr.roundOver && curr.lastWinner === 'red' && !red.ringOut && red.hp > 0;
+    const roundOverElapsed = curr.roundOver ? ROUND_END_DELAY - curr.roundOverTimer : 0;
+    const inCelebrationBeat =
+      curr.roundOver && roundOverElapsed < getRoundRepositionStart(curr.lastEndReason);
+    const blueCeleb =
+      inCelebrationBeat && curr.lastWinner === 'blue' && !blue.ringOut && blue.hp > 0;
+    const redCeleb =
+      inCelebrationBeat && curr.lastWinner === 'red' && !red.ringOut && red.hp > 0;
     const blueVisual = this.fighters.getVisual('blue');
     const redVisual = this.fighters.getVisual('red');
     const blueElectro = blue.ringOut && blueVisual.electrocuteTime < ELECTROCUTE_DURATION;
@@ -493,7 +666,7 @@ export class Renderer {
       }
       this.electricity.drawFighterGodHalo(ctx, f, pose, isGodActive, celebrating, this.totalTime);
       this.fighters.drawFighterBody(ctx, f, pose, isGodActive, this.totalTime, celebrating, electrocuting);
-      this.lighting.drawFighterRimSheen(ctx, f, electrocuting);
+      this.lighting.drawFighterRimSheen(ctx, f, electrocuting, rimPower);
       this.electricity.drawFighterElectricity(
         ctx,
         f,
@@ -516,7 +689,7 @@ export class Renderer {
     }
 
     // 6. Combat lightning, shockwaves, sparks, volumetric spotlight beams & player marker
-    this.electricity.drawRimReachingLightning(ctx, blue, red, this.totalTime);
+    this.electricity.drawRimReachingLightning(ctx, blue, red, this.totalTime, rimPower);
     this.electricity.drawGodActivationConvergence(ctx, blue, curr.godActivationTimer, this.totalTime);
     this.electricity.drawBlockLightningBolts(ctx, blue, red, this.totalTime);
     this.vfx.drawTopVfx(ctx);

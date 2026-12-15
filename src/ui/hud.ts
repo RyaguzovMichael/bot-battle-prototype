@@ -279,6 +279,17 @@ export class Hud {
     }, 1150);
   }
 
+  clearElectrocution(): void {
+    for (const id of ['blue', 'red'] as const) {
+      const bar = this.hpBars[id];
+      if (bar.lightningTimer !== null) {
+        window.clearTimeout(bar.lightningTimer);
+        bar.lightningTimer = null;
+      }
+      bar.container.classList.remove('is-electrocuted');
+    }
+  }
+
   resetEffects(): void {
     if (this.energySurgeTimer !== null) {
       window.clearTimeout(this.energySurgeTimer);

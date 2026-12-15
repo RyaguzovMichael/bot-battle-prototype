@@ -27,6 +27,7 @@ import {
   RoundEndReason,
   SimEvent,
   SimState,
+  SpawnPair,
   clamp,
   lerpAngle,
   normalizeAngle,
@@ -81,17 +82,26 @@ function createFighter(
   };
 }
 
-function computeSpawnPair(): {
-  blueX: number;
-  blueY: number;
-  blueLook: number;
-  redX: number;
-  redY: number;
-  redLook: number;
-} {
-  const angle = Math.random() * Math.PI * 2;
-  const blueX = Math.cos(angle) * SPAWN_RADIUS;
-  const blueY = Math.sin(angle) * SPAWN_RADIUS;
+function computeSpawnPair(bluePos?: { x: number; y: number }, redPos?: { x: number; y: number }): SpawnPair {
+  let angle = Math.random() * Math.PI * 2;
+  let blueX = Math.cos(angle) * SPAWN_RADIUS;
+  let blueY = Math.sin(angle) * SPAWN_RADIUS;
+
+  // If both fighters survived, avoid forcing them to cross paths head-on
+  if (bluePos && redPos) {
+    const directDist =
+      Math.hypot(bluePos.x - blueX, bluePos.y - blueY) +
+      Math.hypot(redPos.x + blueX, redPos.y + blueY);
+    const flippedDist =
+      Math.hypot(bluePos.x + blueX, bluePos.y + blueY) +
+      Math.hypot(redPos.x - blueX, redPos.y - blueY);
+    if (flippedDist < directDist) {
+      angle = normalizeAngle(angle + Math.PI);
+      blueX = -blueX;
+      blueY = -blueY;
+    }
+  }
+
   return {
     blueX,
     blueY,
@@ -151,6 +161,7 @@ export function createInitialSimState(): SimState {
     roundOverTimer: 0,
     lastWinner: null,
     lastEndReason: null,
+    nextSpawn: null,
     scores: { blue: 0, red: 0 },
     blue: createFighter('blue', spawn.blueX, spawn.blueY, spawn.blueLook),
     red: createFighter('red', spawn.redX, spawn.redY, spawn.redLook),
@@ -160,7 +171,23 @@ export function createInitialSimState(): SimState {
   };
 }
 
+function createSurvivingFighterForNextRound(
+  prev: FighterState,
+  x: number,
+  y: number,
+  lookAngle: number,
+): FighterState {
+  const fresh = createFighter(prev.id, x, y, lookAngle, 0);
+  fresh.moveAngle = prev.moveAngle;
+  fresh.stepPhase = prev.stepPhase;
+  return fresh;
+}
+
 export function resetRound(state: SimState, resetScores = false): void {
+  const seamless = !resetScores && state.roundOver && state.nextSpawn !== null;
+  const blueSurvived = seamless && !state.blue.ringOut && state.blue.hp > 0;
+  const redSurvived = seamless && !state.red.ringOut && state.red.hp > 0;
+
   if (resetScores) {
     state.scores.blue = 0;
     state.scores.red = 0;
@@ -174,15 +201,23 @@ export function resetRound(state: SimState, resetScores = false): void {
     }
     state.godActivationTimer = 0;
   }
-  const spawn = computeSpawnPair();
+
+  const spawn = seamless && state.nextSpawn ? state.nextSpawn : computeSpawnPair();
+  state.nextSpawn = null;
   state.timeLeft = ROUND_DURATION;
   state.roundOver = false;
   state.roundOverTimer = 0;
   state.lastWinner = null;
   state.lastEndReason = null;
-  state.blue = createFighter('blue', spawn.blueX, spawn.blueY, spawn.blueLook);
+
+  state.blue = blueSurvived
+    ? createSurvivingFighterForNextRound(state.blue, spawn.blueX, spawn.blueY, spawn.blueLook)
+    : createFighter('blue', spawn.blueX, spawn.blueY, spawn.blueLook);
   state.blue.godMode = state.godMode;
-  state.red = createFighter('red', spawn.redX, spawn.redY, spawn.redLook);
+
+  state.red = redSurvived
+    ? createSurvivingFighterForNextRound(state.red, spawn.redX, spawn.redY, spawn.redLook)
+    : createFighter('red', spawn.redX, spawn.redY, spawn.redLook);
 }
 
 export function cloneFighterState(f: FighterState): FighterState {
@@ -195,6 +230,7 @@ export function cloneFighterState(f: FighterState): FighterState {
 export function cloneSimState(s: SimState): SimState {
   return {
     ...s,
+    nextSpawn: s.nextSpawn ? { ...s.nextSpawn } : null,
     scores: { ...s.scores },
     blue: cloneFighterState(s.blue),
     red: cloneFighterState(s.red),
@@ -249,6 +285,12 @@ function finishRound(
   state.roundOverTimer = ROUND_END_DELAY;
   state.lastWinner = winner;
   state.lastEndReason = reason;
+  const blueAlive = !state.blue.ringOut && state.blue.hp > 0;
+  const redAlive = !state.red.ringOut && state.red.hp > 0;
+  state.nextSpawn =
+    blueAlive && redAlive
+      ? computeSpawnPair(state.blue, state.red)
+      : computeSpawnPair();
   if (winner === 'blue') {
     state.scores.blue += 1;
     addBlueEnergy(state, ENERGY_GAIN_ROUND_WIN, 'round_win', events);
@@ -465,7 +507,7 @@ export function stepSim(
   if (state.roundOver) {
     stepRoundOverPhysics(state);
     state.roundOverTimer -= SIM_DT;
-    if (state.roundOverTimer <= 0) {
+    if (state.roundOverTimer <= 1e-6) {
       resetRound(state, false);
     }
     return;
@@ -473,7 +515,9 @@ export function stepSim(
 
   tryActivateGodMode(state, blueCmd, events);
 
-  if (!state.godMode && !(state.blue.dropTimer > 0 && state.red.dropTimer > 0)) {
+  const waitingForRoundDrop =
+    !state.godMode && (state.blue.dropTimer > 0 || state.red.dropTimer > 0);
+  if (!state.godMode && !waitingForRoundDrop) {
     state.timeLeft = Math.max(0, state.timeLeft - SIM_DT);
   }
 
@@ -483,8 +527,28 @@ export function stepSim(
     return;
   }
 
-  const blueStep = updateFighterStep(state.blue, blueCmd, events);
-  const redStep = updateFighterStep(state.red, redCmd, events);
+  // When a surviving fighter waits on the arena for the new challenger to drop in, hold ready stance
+  const effectiveBlueCmd: ControlCommand =
+    waitingForRoundDrop && state.blue.dropTimer <= 0
+      ? {
+          moveX: 0,
+          moveY: 0,
+          lookAngle: Math.atan2(state.red.y - state.blue.y, state.red.x - state.blue.x),
+          ability: null,
+        }
+      : blueCmd;
+  const effectiveRedCmd: ControlCommand =
+    waitingForRoundDrop && state.red.dropTimer <= 0
+      ? {
+          moveX: 0,
+          moveY: 0,
+          lookAngle: Math.atan2(state.blue.y - state.red.y, state.blue.x - state.red.x),
+          ability: null,
+        }
+      : redCmd;
+
+  const blueStep = updateFighterStep(state.blue, effectiveBlueCmd, events);
+  const redStep = updateFighterStep(state.red, effectiveRedCmd, events);
 
   // Evaluate both attacks against unmutated pre-hit state, then apply simultaneously
   const blueAttack = evaluateAttackHit(

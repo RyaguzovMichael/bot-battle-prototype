@@ -406,3 +406,70 @@ export function playDropImpact(bus: AudioBus): void {
     offsetMax: 1.4,
   });
 }
+
+export function playRimPowerDown(bus: AudioBus): void {
+  const { ctx, output } = bus;
+  const now = ctx.currentTime;
+
+  // Heavy relay breaker clunk
+  bus.scheduleScrapClank(now, 0.09, 190);
+
+  // Descending high-voltage transformer wind-down
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(165, now);
+  osc.frequency.exponentialRampToValueAtTime(34, now + 0.34);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(980, now);
+  filter.frequency.exponentialRampToValueAtTime(120, now + 0.34);
+
+  gain.gain.setValueAtTime(0.11, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(output);
+  osc.start(now);
+  osc.stop(now + 0.38);
+
+  bus.playElectricSnap(0.42, 0.02);
+}
+
+export function playRimPowerUp(bus: AudioBus): void {
+  const { ctx, output } = bus;
+  const now = ctx.currentTime;
+
+  // Relay clack + rising capacitor charge
+  bus.scheduleScrapClank(now, 0.075, 290);
+
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(52, now);
+  osc.frequency.exponentialRampToValueAtTime(210, now + 0.28);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(220, now);
+  filter.frequency.exponentialRampToValueAtTime(1600, now + 0.28);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.095, now + 0.22);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(output);
+  osc.start(now);
+  osc.stop(now + 0.33);
+
+  bus.playElectricSnap(0.65, 0.22);
+}
+
+export function playScrapDump(bus: AudioBus): void {
+  const now = bus.ctx.currentTime;
+  bus.scheduleScrapClank(now, 0.045, 340 + Math.random() * 260);
+}

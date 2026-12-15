@@ -31,6 +31,12 @@ const renderer = new Renderer(canvas);
 const input = new InputController();
 const sound = new SoundEngine();
 
+renderer.setAudioCallbacks({
+  onRimPowerDown: () => sound.playRimPowerDown(),
+  onRimPowerUp: () => sound.playRimPowerUp(),
+  onScrapDump: () => sound.playScrapDump(),
+});
+
 const botBlue = new BotAI(0);
 const botRed = new BotAI(1);
 
@@ -59,13 +65,18 @@ const debug: DebugSettings = {
   muted: false,
 };
 
-function resetRoundControllers(): void {
+function resetRoundControllers(seamlessNextRound = false): void {
   prevState = cloneSimState(currState);
   botBlue.reset();
   botRed.reset();
   input.resetInput();
-  renderer.resetVisuals();
-  hud.resetEffects();
+  if (seamlessNextRound) {
+    renderer.beginNextRound(currState.blue.dropTimer > 0, currState.red.dropTimer > 0);
+    hud.clearElectrocution();
+  } else {
+    renderer.resetVisuals();
+    hud.resetEffects();
+  }
 }
 
 function handleRestartRound(resetScores = false): void {
@@ -180,7 +191,7 @@ function frame(now: number): void {
         processSimEvents(events);
 
         if (currState.roundNumber !== roundBefore) {
-          resetRoundControllers();
+          resetRoundControllers(true);
         }
 
         accumulator -= SIM_DT;

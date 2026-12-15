@@ -21,6 +21,8 @@ import {
   HP_PER_BLOCK,
   MAX_ENERGY,
   MAX_HP,
+  ROUND_DURATION,
+  ROUND_END_DELAY,
   SIM_DT,
   SPAWN_RADIUS,
 } from '../src/config';
@@ -728,5 +730,140 @@ test('losing a round does not grant Blue round-win bonus energy', () => {
   assert.equal(state.lastWinner, 'red');
   assert.equal(state.energy, 30);
   assert.equal(events.some((e) => e.type === 'energy_gain'), false);
+});
+
+test('surviving winner drives smoothly to pre-calculated nextSpawn during round over', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.x = 0;
+  state.blue.y = 0;
+  state.red.hp = 0;
+
+  // Trigger KO round end
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  assert.equal(state.roundOver, true);
+  assert.ok(state.nextSpawn);
+  const targetX = state.nextSpawn.blueX;
+  const targetY = state.nextSpawn.blueY;
+
+  // Advance until just before the next round starts
+  const ticksBeforeReset = Math.round(ROUND_END_DELAY / SIM_DT) - 2;
+  stepTicks(state, ticksBeforeReset, () => idleCmd(0), () => idleCmd(Math.PI));
+
+  assert.equal(state.roundOver, true);
+  assert.ok(
+    Math.hypot(state.blue.x - targetX, state.blue.y - targetY) < 4,
+    `expected Blue to drive to nextSpawn, dist=${Math.hypot(state.blue.x - targetX, state.blue.y - targetY)}`,
+  );
+});
+
+test('when only Blue survives KO, next round keeps Blue grounded and drops only Red from sky', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.red.hp = 0;
+
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  const planned = state.nextSpawn;
+  assert.ok(planned);
+
+  const ticksToNextRound = Math.round(ROUND_END_DELAY / SIM_DT) + 1;
+  stepTicks(state, ticksToNextRound, () => idleCmd(0), () => idleCmd(Math.PI));
+
+  assert.equal(state.roundNumber, 2);
+  assert.equal(state.roundOver, false);
+  assert.equal(state.blue.dropTimer, 0);
+  assert.ok(Math.abs(state.blue.x - planned.blueX) < 1e-6);
+  assert.ok(Math.abs(state.blue.y - planned.blueY) < 1e-6);
+  assert.equal(state.blue.hp, MAX_HP);
+  assert.ok(state.red.dropTimer > 0);
+  assert.ok(Math.abs(state.red.x - planned.redX) < 1e-6);
+  assert.ok(Math.abs(state.red.y - planned.redY) < 1e-6);
+});
+
+test('when only Red survives ring-out, next round keeps Red grounded and drops only Blue from sky', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.x = ARENA_RADIUS + 8;
+  state.blue.y = 0;
+
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  const planned = state.nextSpawn;
+  assert.ok(planned);
+
+  const ticksToNextRound = Math.round(ROUND_END_DELAY / SIM_DT) + 1;
+  stepTicks(state, ticksToNextRound, () => idleCmd(0), () => idleCmd(Math.PI));
+
+  assert.equal(state.roundNumber, 2);
+  assert.equal(state.red.dropTimer, 0);
+  assert.ok(Math.abs(state.red.x - planned.redX) < 1e-6);
+  assert.ok(Math.abs(state.red.y - planned.redY) < 1e-6);
+  assert.ok(state.blue.dropTimer > 0);
+});
+
+test('when both fighters survive a timeout, both stay grounded at opposite start spots on next round', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.timeLeft = SIM_DT * 0.5;
+
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastEndReason, 'timeout');
+  const planned = state.nextSpawn;
+  assert.ok(planned);
+
+  const ticksToNextRound = Math.round(ROUND_END_DELAY / SIM_DT) + 1;
+  stepTicks(state, ticksToNextRound, () => idleCmd(0), () => idleCmd(Math.PI));
+
+  assert.equal(state.roundNumber, 2);
+  assert.equal(state.blue.dropTimer, 0);
+  assert.equal(state.red.dropTimer, 0);
+  assert.ok(Math.abs(state.blue.x - planned.blueX) < 1e-6);
+  assert.ok(Math.abs(state.red.x - planned.redX) < 1e-6);
+});
+
+test('when both fighters suffer a double KO, both drop from the sky on next round', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.hp = 0;
+  state.red.hp = 0;
+
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  assert.equal(state.roundOver, true);
+  assert.equal(state.lastWinner, 'draw');
+
+  const ticksToNextRound = Math.round(ROUND_END_DELAY / SIM_DT) + 1;
+  stepTicks(state, ticksToNextRound, () => idleCmd(0), () => idleCmd(Math.PI));
+
+  assert.equal(state.roundNumber, 2);
+  assert.ok(state.blue.dropTimer > 0);
+  assert.ok(state.red.dropTimer > 0);
+});
+
+test('grounded survivor holds position and timer pauses while new opponent drops in', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.red.hp = 0;
+
+  stepSim(state, idleCmd(0), idleCmd(Math.PI), []);
+  const ticksToReset = Math.round(ROUND_END_DELAY / SIM_DT);
+  stepTicks(state, ticksToReset, () => idleCmd(0), () => idleCmd(Math.PI));
+
+  assert.equal(state.roundNumber, 2);
+  assert.equal(state.blue.dropTimer, 0);
+  assert.equal(state.red.dropTimer, DROP_IN_DURATION);
+  const startBlueX = state.blue.x;
+  const startBlueY = state.blue.y;
+
+  stepSim(
+    state,
+    { moveX: 1, moveY: 0, lookAngle: 0, ability: 'jab' },
+    idleCmd(Math.PI),
+    [],
+  );
+
+  assert.equal(state.timeLeft, ROUND_DURATION);
+  assert.equal(state.blue.x, startBlueX);
+  assert.equal(state.blue.y, startBlueY);
+  assert.equal(state.blue.action, null);
 });
 

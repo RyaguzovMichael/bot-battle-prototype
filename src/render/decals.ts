@@ -4,13 +4,21 @@ import { mulberry32 } from '../types';
 const DECAL_WORLD_SIZE = SCENE_CONFIG.decalWorldSize;
 const DECAL_TEX_SCALE = SCENE_CONFIG.decalTexScale;
 
+export interface DirtySpot {
+  x: number;
+  y: number;
+  radius: number;
+}
+
 /**
  * Persistent offscreen layer for combat floor decals (oil, scorch, skids, rim burns, craters).
+ * Supports real-time circular/stroke erasing by arena cleanup bots.
  */
 export class DecalLayer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private rng = mulberry32(90210);
+  private dirtySpots: DirtySpot[] = [];
 
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -23,6 +31,76 @@ export class DecalLayer {
 
   reset(): void {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.dirtySpots = [];
+  }
+
+  getDirtySpots(): readonly DirtySpot[] {
+    return this.dirtySpots;
+  }
+
+  private recordDirtySpot(x: number, y: number, radius: number): void {
+    for (const spot of this.dirtySpots) {
+      if (Math.hypot(spot.x - x, spot.y - y) < 22) {
+        spot.radius = Math.max(spot.radius, radius);
+        return;
+      }
+    }
+    if (this.dirtySpots.length < 48) {
+      this.dirtySpots.push({ x, y, radius });
+    }
+  }
+
+  /**
+   * Erases decals along a sweeper bot's trail using destination-out compositing.
+   */
+  eraseStroke(x0: number, y0: number, x1: number, y1: number, radius: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(DECAL_TEX_SCALE, DECAL_TEX_SCALE);
+    ctx.translate(DECAL_WORLD_SIZE * 0.5, DECAL_WORLD_SIZE * 0.5);
+    ctx.globalCompositeOperation = 'destination-out';
+
+    // Core clean wipe along movement segment
+    ctx.strokeStyle = 'rgba(0, 0, 0, 1)';
+    ctx.lineWidth = radius * 1.7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    // Soft feathered outer edge at current bot position for natural scrubbing look
+    const grad = ctx.createRadialGradient(x1, y1, radius * 0.65, x1, y1, radius * 1.15);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x1, y1, radius * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Prune dirty spots that were wiped over
+    for (let i = this.dirtySpots.length - 1; i >= 0; i--) {
+      const s = this.dirtySpots[i];
+      if (Math.hypot(s.x - x1, s.y - y1) <= radius * 1.15) {
+        this.dirtySpots.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Gently fades any tiny leftover decal fringes near the very end of cleanup.
+   */
+  fadeRemaining(alphaAmount: number): void {
+    if (alphaAmount <= 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, alphaAmount).toFixed(3)})`;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.restore();
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -54,6 +132,7 @@ export class DecalLayer {
     dirY: number,
     heavy: boolean,
   ): void {
+    this.recordDirtySpot(x + dirX * (heavy ? 12 : 8), y + dirY * (heavy ? 12 : 8), heavy ? 28 : 20);
     this.withArenaClip(4, (ctx) => {
       const drops = heavy ? 8 : 5;
       const baseAngle = Math.atan2(dirY, dirX);
@@ -73,6 +152,7 @@ export class DecalLayer {
   }
 
   stampScorchMark(x: number, y: number, angle: number): void {
+    this.recordDirtySpot(x, y, 16);
     this.withArenaClip(4, (ctx) => {
       ctx.translate(x, y);
       ctx.rotate(angle);
@@ -85,6 +165,7 @@ export class DecalLayer {
 
   stampSkidScuff(x: number, y: number, vx: number, vy: number): void {
     if (Math.hypot(vx, vy) < 10) return;
+    this.recordDirtySpot(x, y, 14);
     this.withArenaClip(4, (ctx) => {
       const ang = Math.atan2(vy, vx);
       ctx.translate(x, y);
@@ -101,6 +182,9 @@ export class DecalLayer {
   }
 
   stampRingOutBurn(exitAngle: number): void {
+    const ex = Math.cos(exitAngle) * (ARENA_RADIUS - 14);
+    const ey = Math.sin(exitAngle) * (ARENA_RADIUS - 14);
+    this.recordDirtySpot(ex, ey, 34);
     this.withArenaClip(2, (ctx) => {
       const ex = Math.cos(exitAngle) * (ARENA_RADIUS - 6);
       const ey = Math.sin(exitAngle) * (ARENA_RADIUS - 6);
@@ -116,6 +200,7 @@ export class DecalLayer {
   }
 
   stampDropCrater(x: number, y: number): void {
+    this.recordDirtySpot(x, y, 32);
     this.withArenaClip(4, (ctx) => {
       ctx.translate(x, y);
 
