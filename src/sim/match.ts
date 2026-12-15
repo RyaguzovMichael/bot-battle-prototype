@@ -1,9 +1,6 @@
 import {
   ARENA_RADIUS,
   DROP_IN_DURATION,
-  ENERGY_GAIN_JAB,
-  ENERGY_GAIN_PUSH,
-  ENERGY_GAIN_ROUND_WIN,
   GOD_ABILITY_SPECS,
   GOD_ACTION_ENERGY_COST,
   GOD_ACTIVATION_DURATION,
@@ -35,6 +32,7 @@ import {
 import {
   applyAttackOutcome,
   clearFighterAction,
+  dispatchActionOutcome,
   evaluateAttackHit,
   tickFighterCooldowns,
 } from './combat';
@@ -79,6 +77,8 @@ function createFighter(
       block: 0,
       dash: 0,
     },
+    activeActionModifierIds: [],
+    blockSucceeded: false,
   };
 }
 
@@ -224,6 +224,7 @@ export function cloneFighterState(f: FighterState): FighterState {
   return {
     ...f,
     cooldowns: { ...f.cooldowns },
+    activeActionModifierIds: [...f.activeActionModifierIds],
   };
 }
 
@@ -235,21 +236,6 @@ export function cloneSimState(s: SimState): SimState {
     blue: cloneFighterState(s.blue),
     red: cloneFighterState(s.red),
   };
-}
-
-function addBlueEnergy(
-  state: SimState,
-  amount: number,
-  source: 'jab' | 'push' | 'round_win',
-  events: SimEvent[],
-): void {
-  if (state.godMode || amount <= 0) return;
-  const prevEnergy = state.energy;
-  state.energy = Math.min(MAX_ENERGY, state.energy + amount);
-  events.push({ type: 'energy_gain', amount, source });
-  if (prevEnergy < MAX_ENERGY && state.energy >= MAX_ENERGY) {
-    events.push({ type: 'energy_full' });
-  }
 }
 
 function makeRingOutEvent(loser: FighterState, winner: FighterId): SimEvent {
@@ -293,7 +279,6 @@ function finishRound(
       : computeSpawnPair();
   if (winner === 'blue') {
     state.scores.blue += 1;
-    addBlueEnergy(state, ENERGY_GAIN_ROUND_WIN, 'round_win', events);
   } else if (winner === 'red') {
     state.scores.red += 1;
   }
@@ -458,6 +443,7 @@ function stepGodActivationFreeze(
     redStep.activeAction,
     redStep.prevElapsed,
     redStep.currElapsed,
+    redStep.activeActionModifierIds,
   );
   if (redAttack.triggered) {
     state.red.hitApplied = true;
@@ -557,6 +543,7 @@ export function stepSim(
     blueStep.activeAction,
     blueStep.prevElapsed,
     blueStep.currElapsed,
+    blueStep.activeActionModifierIds,
   );
   const redAttack = evaluateAttackHit(
     state.red,
@@ -564,10 +551,106 @@ export function stepSim(
     redStep.activeAction,
     redStep.prevElapsed,
     redStep.currElapsed,
+    redStep.activeActionModifierIds,
   );
 
   applyAttackOutcome(state.blue, state.red, blueAttack, events);
   applyAttackOutcome(state.red, state.blue, redAttack, events);
+
+  // Dispatch universal action outcomes ('success' | 'failed') to equipped modifier chips
+  if (blueAttack.triggered && (blueStep.activeAction === 'jab' || blueStep.activeAction === 'push')) {
+    dispatchActionOutcome(
+      state,
+      state.blue,
+      state.red,
+      blueStep.activeAction,
+      blueAttack.outcome === 'hit' ? 'success' : 'failed',
+      blueStep.activeActionModifierIds,
+      events,
+    );
+    if (blueAttack.outcome === 'blocked') {
+      state.red.blockSucceeded = true;
+      dispatchActionOutcome(
+        state,
+        state.red,
+        state.blue,
+        'block',
+        'success',
+        redStep.activeActionModifierIds,
+        events,
+      );
+    }
+  }
+
+  if (redAttack.triggered && (redStep.activeAction === 'jab' || redStep.activeAction === 'push')) {
+    dispatchActionOutcome(
+      state,
+      state.red,
+      state.blue,
+      redStep.activeAction,
+      redAttack.outcome === 'hit' ? 'success' : 'failed',
+      redStep.activeActionModifierIds,
+      events,
+    );
+    if (redAttack.outcome === 'blocked') {
+      state.blue.blockSucceeded = true;
+      dispatchActionOutcome(
+        state,
+        state.blue,
+        state.red,
+        'block',
+        'success',
+        blueStep.activeActionModifierIds,
+        events,
+      );
+    }
+  }
+
+  if (blueStep.startedAbility && blueStep.activeAction === 'dash') {
+    dispatchActionOutcome(
+      state,
+      state.blue,
+      state.red,
+      'dash',
+      'success',
+      blueStep.activeActionModifierIds,
+      events,
+    );
+  }
+  if (redStep.startedAbility && redStep.activeAction === 'dash') {
+    dispatchActionOutcome(
+      state,
+      state.red,
+      state.blue,
+      'dash',
+      'success',
+      redStep.activeActionModifierIds,
+      events,
+    );
+  }
+
+  if (blueStep.finishedAction === 'block' && !blueStep.finishedBlockSucceeded) {
+    dispatchActionOutcome(
+      state,
+      state.blue,
+      state.red,
+      'block',
+      'failed',
+      blueStep.finishedActionModifierIds,
+      events,
+    );
+  }
+  if (redStep.finishedAction === 'block' && !redStep.finishedBlockSucceeded) {
+    dispatchActionOutcome(
+      state,
+      state.red,
+      state.blue,
+      'block',
+      'failed',
+      redStep.finishedActionModifierIds,
+      events,
+    );
+  }
 
   resolveBodyCollision(state.blue, state.red);
 
@@ -582,10 +665,6 @@ export function stepSim(
       state.blue.godMode = false;
       events.push({ type: 'god_mode_end' });
     }
-  } else if (blueAttack.outcome === 'hit') {
-    const isPush = blueStep.activeAction === 'push';
-    const gain = isPush ? ENERGY_GAIN_PUSH : ENERGY_GAIN_JAB;
-    addBlueEnergy(state, gain, isPush ? 'push' : 'jab', events);
   }
 
   resolveRoundEndChecks(state, events);

@@ -9,12 +9,17 @@ import {
   SIM_DT,
 } from '../src/config';
 import { InputLogic } from '../src/input/inputLogic';
-import { BotAI } from '../src/sim/botAi';
+import { BrainEngine } from '../src/sim/brain/engine';
+import { createDefaultBrainLoadout } from '../src/sim/brain/loadout';
 import { createInitialSimState } from '../src/sim/match';
 import { groundFighters, positionCloseForDuel } from './helpers';
 
-test('BotAI.decide with allowAbilities=false returns movement vectors and never selects an ability', () => {
-  const ai = new BotAI(0);
+function createDefaultBot(rng: () => number = () => 0.1): BrainEngine {
+  return new BrainEngine(createDefaultBrainLoadout(), { rng });
+}
+
+test('BrainEngine.decide with allowAbilities=false returns movement vectors and never selects an ability', () => {
+  const ai = createDefaultBot();
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.red.action = 'jab';
@@ -32,7 +37,7 @@ test('BotAI.decide with allowAbilities=false returns movement vectors and never 
 
 test('InputLogic delegates to BotAI and ignores buffered abilities when God Mode is inactive', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
 
@@ -50,7 +55,7 @@ test('InputLogic delegates to BotAI and ignores buffered abilities when God Mode
 
 test('InputLogic triggers activateGodMode on Space when energy is full and consumes request', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   state.energy = MAX_ENERGY;
 
@@ -64,7 +69,7 @@ test('InputLogic triggers activateGodMode on Space when energy is full and consu
 
 test('InputLogic expires buffered Space unlock request after buffer TTL', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
 
   input.handleKeyDown('Space', false);
@@ -77,7 +82,7 @@ test('InputLogic expires buffered Space unlock request after buffer TTL', () => 
 
 test('InputLogic freezes movement and abilities during God Mode activation timer', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   state.godMode = true;
   state.godActivationTimer = 0.25;
@@ -93,7 +98,7 @@ test('InputLogic freezes movement and abilities during God Mode activation timer
 
 test('InputLogic uses WASD movement and auto-aims toward Red during God Mode', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   state.godMode = true;
   state.blue.x = 0;
@@ -112,7 +117,7 @@ test('InputLogic uses WASD movement and auto-aims toward Red during God Mode', (
 
 test('InputLogic ignores Arrow keys and falls back to BotAI movement without abilities', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -126,7 +131,7 @@ test('InputLogic ignores Arrow keys and falls back to BotAI movement without abi
 });
 
 test('InputLogic maps IJKL keys to jab, push, block, and dash during God Mode', () => {
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const cases: Array<[string, 'jab' | 'push' | 'block' | 'dash']> = [
     ['KeyJ', 'jab'],
     ['KeyI', 'push'],
@@ -147,7 +152,7 @@ test('InputLogic maps IJKL keys to jab, push, block, and dash during God Mode', 
 
 test('InputLogic ignores key repeat for Space and ability buffering', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   state.energy = MAX_ENERGY;
 
@@ -162,7 +167,7 @@ test('InputLogic ignores key repeat for Space and ability buffering', () => {
 
 test('InputLogic resetInput clears buffered actions and pointers while preserving held WASD keys', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   state.godMode = true;
 
@@ -202,7 +207,7 @@ test('InputLogic reports active move dirs and ability presses from keyboard and 
 
 test('InputLogic stops autonomous movement for the rest of God Mode after any move input', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -220,7 +225,7 @@ test('InputLogic stops autonomous movement for the rest of God Mode after any mo
 
 test('InputLogic stops autonomous movement for the rest of God Mode after any ability input', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -240,7 +245,7 @@ test('InputLogic stops autonomous movement for the rest of God Mode after any ab
 
 test('InputLogic resets manual takeover flag when God Mode ends', () => {
   const input = new InputLogic();
-  const bot = new BotAI(0);
+  const bot = createDefaultBot();
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -261,79 +266,44 @@ test('InputLogic resets manual takeover flag when God Mode ends', () => {
 });
 
 
-test('BotAI holds off attacking during enemy windup when block is ready', () => {
-  const ai = new BotAI(0);
+test('BrainEngine dashes toward center when near arena edge with starter loadout', () => {
+  const ai = createDefaultBot(() => 0.0);
   const state = createInitialSimState();
-  positionCloseForDuel(state, 52);
-  state.red.action = 'jab';
+  groundFighters(state);
+  state.blue.x = ARENA_RADIUS - 18;
+  state.blue.y = 0;
+  state.red.x = ARENA_RADIUS - 80;
+  state.red.y = 0;
+
+  const cmd = ai.decide(state.blue, state.red, true);
+  assert.equal(cmd.ability, 'dash');
+  assert.ok(cmd.moveX < 0);
+});
+
+test('BrainEngine blocks incoming enemy windup in parry window with starter loadout', () => {
+  const ai = createDefaultBot(() => 0.0);
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.x = ARENA_RADIUS - 35;
+  state.blue.y = 0;
+  state.red.x = ARENA_RADIUS - 82;
+  state.red.y = 0;
+  state.red.action = 'push';
   state.red.actionPhase = 'windup';
-  state.red.actionElapsed = 0.05;
-  state.red.attackSeq = 1;
+  state.red.actionElapsed = ABILITY_SPECS.push.windup - 0.10;
+  state.red.attackSeq = 2;
 
-  // Step a few ticks while enemy is still early in windup; bot should stay free to parry
-  for (let i = 0; i < 4; i++) {
-    const cmd = ai.decide(state.blue, state.red, true);
-    assert.equal(cmd.ability, null);
-  }
+  const cmd = ai.decide(state.blue, state.red, true);
+  assert.equal(cmd.ability, 'block');
 });
 
-test('BotAI blocks incoming enemy windup near the arena edge', () => {
-  const origRandom = Math.random;
-  Math.random = () => 0.1;
-  try {
-    const ai = new BotAI(0);
-    const state = createInitialSimState();
-    groundFighters(state);
-    state.blue.x = ARENA_RADIUS - 30;
-    state.blue.y = 0;
-    state.red.x = ARENA_RADIUS - 82;
-    state.red.y = 0;
-    state.red.action = 'push';
-    state.red.actionPhase = 'windup';
-    state.red.actionElapsed = ABILITY_SPECS.push.windup - 0.10;
-    state.red.attackSeq = 2;
-
-    const cmd = ai.decide(state.blue, state.red, true);
-    assert.equal(cmd.ability, 'block');
-  } finally {
-    Math.random = origRandom;
-  }
-});
-
-test('BotAI immediately punishes a stunned enemy with push when ready', () => {
-  const ai = new BotAI(0);
+test('BrainEngine immediately punishes a stunned enemy with push with starter loadout', () => {
+  const ai = createDefaultBot(() => 0.0);
   const state = createInitialSimState();
   positionCloseForDuel(state, 52);
   state.red.hitstun = 0.9;
 
   const cmd = ai.decide(state.blue, state.red, true);
   assert.equal(cmd.ability, 'push');
-});
-
-test('BotAI decays consecutive jab chance and breaks endless jab spam', () => {
-  const origRandom = Math.random;
-  // Low random value passes 1.0, 0.5, 0.2, then fails 0.0 on the 4th attempt
-  Math.random = () => 0.1;
-  try {
-    const ai = new BotAI(0);
-    const state = createInitialSimState();
-    positionCloseForDuel(state, 52);
-    state.blue.cooldowns.push = 5;
-    state.blue.cooldowns.dash = 5;
-
-    const chosen: Array<string | null> = [];
-    for (let attempt = 0; attempt < 4; attempt++) {
-      // Advance just enough ticks (3 * 0.05s = 0.15s) to pass normal jab delay (0.094s)
-      let cmd = ai.decide(state.blue, state.red, true);
-      for (let t = 0; t < 3 && cmd.ability === null; t++) {
-        cmd = ai.decide(state.blue, state.red, true);
-      }
-      chosen.push(cmd.ability);
-    }
-
-    assert.deepEqual(chosen, ['jab', 'jab', 'jab', null]);
-  } finally {
-    Math.random = origRandom;
-  }
 });
 

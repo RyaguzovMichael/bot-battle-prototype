@@ -1,0 +1,258 @@
+import { ARENA_RADIUS, SIM_DT } from '../../config';
+import type { ControlCommand, FighterId, FighterState, SimEvent } from '../../types';
+import { CHIP_REGISTRY } from './chips';
+import { BrainCellRunner, MovementSlotRunner } from './slots';
+import type {
+  BotController,
+  BrainCellTriggerInfo,
+  BrainLoadout,
+  BrainSceneContext,
+  CellRuntimeSnapshot,
+  ChipDefinition,
+  ChipRuntimeContext,
+} from './types';
+
+/** Relative decay multipliers applied on consecutive triggers of the same cell:
+ * for baseChance = 0.80 -> 0.80, 0.50, 0.25, 0.10. */
+export const CELL_CHANCE_DECAY_FACTORS: readonly number[] = [1.0, 0.625, 0.3125, 0.125];
+
+/** Seconds of inactivity after which a cell's consecutive-trigger fatigue resets to 0. */
+export const CELL_FATIGUE_RESET_SEC = 1.8;
+
+export function computeEffectiveCellChance(
+  baseChance: number,
+  consecutiveTriggers: number,
+  chanceMultiplier = 1,
+): number {
+  if (baseChance >= 1) return 1;
+  if (baseChance <= 0 || chanceMultiplier <= 0) return 0;
+  const idx = Math.min(
+    Math.max(0, Math.floor(consecutiveTriggers)),
+    CELL_CHANCE_DECAY_FACTORS.length - 1,
+  );
+  return Math.max(
+    0,
+    Math.min(1, baseChance * chanceMultiplier * CELL_CHANCE_DECAY_FACTORS[idx]),
+  );
+}
+
+export interface BrainEngineOptions {
+  fighterId?: FighterId;
+  registry?: Record<string, ChipDefinition>;
+  rng?: () => number;
+  onTrigger?: (info: BrainCellTriggerInfo) => void;
+}
+
+function createRuntimeContext(slotId: string, cellIndex: number): ChipRuntimeContext {
+  return {
+    slotId,
+    cellIndex,
+    cooldownRemaining: 0,
+    consecutiveTriggers: 0,
+    lastTriggerTime: -Infinity,
+    rerollCooldown: 0,
+    localState: {},
+  };
+}
+
+export class BrainEngine implements BotController {
+  private readonly fighterId: FighterId;
+  private readonly registry: Record<string, ChipDefinition>;
+  private readonly rng: () => number;
+  private readonly onTrigger?: (info: BrainCellTriggerInfo) => void;
+
+  private movementRunner!: MovementSlotRunner;
+  private movementCtx!: ChipRuntimeContext;
+  private cellRunners: BrainCellRunner[] = [];
+  private cellCtxs: ChipRuntimeContext[] = [];
+
+  private tick = 0;
+  private simTime = 0;
+
+  constructor(loadout: BrainLoadout, options: BrainEngineOptions = {}) {
+    this.fighterId = options.fighterId ?? 'blue';
+    this.registry = options.registry ?? CHIP_REGISTRY;
+    this.rng = options.rng ?? Math.random;
+    this.onTrigger = options.onTrigger;
+    this.setLoadout(loadout);
+  }
+
+  setLoadout(loadout: BrainLoadout): void {
+    this.movementRunner = new MovementSlotRunner(loadout.movementSlot, this.registry);
+    this.movementCtx = createRuntimeContext(loadout.movementSlot.id, -1);
+    this.cellRunners = loadout.cells.map(
+      (cell, idx) => new BrainCellRunner(cell, idx, this.registry),
+    );
+    this.cellCtxs = loadout.cells.map((cell, idx) =>
+      createRuntimeContext(cell.id, idx),
+    );
+    this.reset();
+  }
+
+  reset(): void {
+    this.tick = 0;
+    this.simTime = 0;
+    this.movementCtx.cooldownRemaining = 0;
+    this.movementCtx.consecutiveTriggers = 0;
+    this.movementCtx.lastTriggerTime = -Infinity;
+    this.movementCtx.rerollCooldown = 0;
+    this.movementRunner.reset(this.movementCtx);
+
+    for (const ctx of this.cellCtxs) {
+      ctx.cooldownRemaining = 0;
+      ctx.consecutiveTriggers = 0;
+      ctx.lastTriggerTime = -Infinity;
+      ctx.rerollCooldown = 0;
+      ctx.localState = {};
+    }
+  }
+
+  getCellRuntimes(): readonly CellRuntimeSnapshot[] {
+    return this.cellCtxs.map((ctx) => ({
+      cellId: ctx.slotId,
+      cooldownRemaining: ctx.cooldownRemaining,
+      consecutiveTriggers: ctx.consecutiveTriggers,
+      lastTriggerTime: ctx.lastTriggerTime,
+    }));
+  }
+
+  private tickCellTimers(): void {
+    for (const ctx of this.cellCtxs) {
+      if (ctx.cooldownRemaining > 0) {
+        const next = ctx.cooldownRemaining - SIM_DT;
+        ctx.cooldownRemaining = next <= 1e-6 ? 0 : next;
+      }
+      if (ctx.rerollCooldown > 0) {
+        const next = ctx.rerollCooldown - SIM_DT;
+        ctx.rerollCooldown = next <= 1e-6 ? 0 : next;
+      }
+    }
+  }
+
+  decide(
+    self: FighterState,
+    enemy: FighterState,
+    allowAbilities = true,
+    outEvents?: SimEvent[],
+  ): ControlCommand {
+    this.tick += 1;
+    this.simTime += SIM_DT;
+    this.tickCellTimers();
+
+    const toEnemyX = enemy.x - self.x;
+    const toEnemyY = enemy.y - self.y;
+    const enemyDist = Math.max(0.001, Math.hypot(toEnemyX, toEnemyY));
+    const dirToEnemyX = toEnemyX / enemyDist;
+    const dirToEnemyY = toEnemyY / enemyDist;
+    const lookAngle = Math.atan2(toEnemyY, toEnemyX);
+    const myCenterDist = Math.hypot(self.x, self.y);
+    const enemyCenterDist = Math.hypot(enemy.x, enemy.y);
+    const distToEdge = ARENA_RADIUS - myCenterDist;
+
+    const cellsRuntime = this.getCellRuntimes();
+    const scene: BrainSceneContext = {
+      tick: this.tick,
+      simTime: this.simTime,
+      self,
+      enemy,
+      arenaRadius: ARENA_RADIUS,
+      enemyDist,
+      dirToEnemyX,
+      dirToEnemyY,
+      lookAngle,
+      myCenterDist,
+      enemyCenterDist,
+      distToEdge,
+      allowAbilities: allowAbilities && self.dropTimer <= 0 && enemy.dropTimer <= 0,
+      cellsRuntime,
+    };
+
+    const baseMove = this.movementRunner.computeMove(scene, this.movementCtx);
+    let moveX = baseMove.moveX;
+    let moveY = baseMove.moveY;
+
+    if (!scene.allowAbilities) {
+      return { moveX, moveY, lookAngle, ability: null };
+    }
+
+    // Evaluate cells strictly top-to-bottom by priority
+    for (let i = 0; i < this.cellRunners.length; i++) {
+      const cell = this.cellRunners[i];
+      const ctx = this.cellCtxs[i];
+
+      if (!cell.isConfigured()) continue;
+      if (ctx.cooldownRemaining > 0 || ctx.rerollCooldown > 0) continue;
+      if (!cell.canExecute(scene, ctx)) continue;
+      if (!cell.evaluateCondition(scene, ctx)) continue;
+
+      if (
+        ctx.consecutiveTriggers > 0 &&
+        this.simTime - ctx.lastTriggerTime >= CELL_FATIGUE_RESET_SEC
+      ) {
+        ctx.consecutiveTriggers = 0;
+      }
+
+      const effectiveChance = computeEffectiveCellChance(
+        cell.baseChance,
+        ctx.consecutiveTriggers,
+        cell.computeChanceMultiplier(),
+      );
+
+      if (this.rng() >= effectiveChance) {
+        ctx.rerollCooldown = cell.getRerollCooldown();
+        continue;
+      }
+
+      const executed = cell.execute(scene, ctx);
+      if (!executed) continue;
+
+      // Put the whole brain cell on cooldown equal to the sum of all its chips' cooldown costs
+      ctx.cooldownRemaining = executed.cellCooldown;
+      ctx.consecutiveTriggers += 1;
+      ctx.lastTriggerTime = this.simTime;
+
+      // Reset fatigue on all other cells when a different cell triggers
+      for (let j = 0; j < this.cellCtxs.length; j++) {
+        if (j !== i) {
+          this.cellCtxs[j].consecutiveTriggers = 0;
+        }
+      }
+
+      if (executed.result.moveOverride) {
+        moveX = executed.result.moveOverride.x;
+        moveY = executed.result.moveOverride.y;
+      }
+
+      const triggerInfo: BrainCellTriggerInfo = {
+        fighter: self.id ?? this.fighterId,
+        cellId: cell.id,
+        cellIndex: i,
+        conditionChipIds: executed.conditionChipIds,
+        actionChipId: executed.actionChipId,
+        modifierChipIds: executed.modifierChipIds,
+        ability: executed.result.ability,
+        cellCooldown: executed.cellCooldown,
+        effectiveChance,
+        consecutiveTriggers: ctx.consecutiveTriggers,
+      };
+
+      if (outEvents) {
+        outEvents.push({
+          type: 'brain_cell_triggered',
+          ...triggerInfo,
+        });
+      }
+      this.onTrigger?.(triggerInfo);
+
+      return {
+        moveX,
+        moveY,
+        lookAngle,
+        ability: executed.result.ability,
+        actionModifierIds: executed.modifierChipIds,
+      };
+    }
+
+    return { moveX, moveY, lookAngle, ability: null };
+  }
+}

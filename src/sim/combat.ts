@@ -7,12 +7,16 @@ import {
   SIM_DT,
 } from '../config';
 import {
+  AbilitySpec,
   AbilityType,
+  ActionPhase,
   FighterState,
   SimEvent,
-  computeActionPhase,
+  SimState,
   getEffectiveAbilitySpec,
 } from '../types';
+import { CHIP_REGISTRY, getModifierChip } from './brain/chips';
+import type { ActionOutcome, ChipDefinition } from './brain/types';
 
 const ABILITIES: readonly AbilityType[] = ['jab', 'push', 'block', 'dash'];
 
@@ -30,10 +34,66 @@ export interface PendingAttackOutcome {
   events: SimEvent[];
 }
 
+export function resolveAbilitySpecWithModifiers(
+  ability: AbilityType,
+  godMode: boolean,
+  modifierIds: readonly string[],
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): AbilitySpec {
+  let spec = getEffectiveAbilitySpec(ability, godMode);
+  if (godMode || modifierIds.length === 0) return spec;
+
+  for (const modId of modifierIds) {
+    const mod = getModifierChip(modId, registry);
+    if (mod?.modifyAbilitySpec) {
+      spec = mod.modifyAbilitySpec({ ...spec }, ability);
+    }
+  }
+  return spec;
+}
+
+export function computeSpecPhaseDuration(spec: AbilitySpec): number {
+  return spec.windup + spec.active + spec.recovery;
+}
+
+export function computeSpecActionPhase(spec: AbilitySpec, elapsed: number): ActionPhase {
+  if (elapsed < spec.windup) return 'windup';
+  if (elapsed < spec.windup + spec.active) return 'active';
+  if (elapsed < spec.windup + spec.active + spec.recovery) return 'recovery';
+  return 'none';
+}
+
+export function dispatchActionOutcome(
+  state: SimState,
+  actor: FighterState,
+  opponent: FighterState,
+  ability: AbilityType,
+  outcome: ActionOutcome,
+  modifierIds: readonly string[],
+  events: SimEvent[],
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): void {
+  if (modifierIds.length === 0) return;
+
+  for (const modId of modifierIds) {
+    const mod = getModifierChip(modId, registry);
+    mod?.onActionOutcome?.({
+      state,
+      actor,
+      opponent,
+      ability,
+      outcome,
+      events,
+    });
+  }
+}
+
 export function clearFighterAction(f: FighterState): void {
   f.action = null;
   f.actionPhase = 'none';
   f.actionElapsed = 0;
+  f.activeActionModifierIds = [];
+  f.blockSucceeded = false;
 }
 
 export function tickFighterCooldowns(f: FighterState): void {
@@ -50,16 +110,20 @@ export function tryStartAbility(
   moveX: number,
   moveY: number,
   events: SimEvent[],
+  actionModifierIds: readonly string[] = [],
 ): boolean {
   if (!ability || f.action !== null || f.hitstun > 0 || f.cooldowns[ability] > 0) {
     return false;
   }
 
-  const spec = getEffectiveAbilitySpec(ability, f.godMode);
+  const effectiveModifiers = f.godMode ? [] : [...actionModifierIds];
+  const spec = resolveAbilitySpecWithModifiers(ability, f.godMode, effectiveModifiers);
   f.action = ability;
   f.actionElapsed = 0;
-  f.actionPhase = computeActionPhase(ability, 0, f.godMode);
+  f.actionPhase = computeSpecActionPhase(spec, 0);
   f.hitApplied = false;
+  f.activeActionModifierIds = effectiveModifiers;
+  f.blockSucceeded = false;
   f.cooldowns[ability] = spec.cooldown;
 
   if (ability === 'jab') {
@@ -94,6 +158,7 @@ export function evaluateAttackHit(
   activeAction: AbilityType | null,
   prevElapsed: number,
   currElapsed: number,
+  attackerModifierIds: readonly string[] = attacker.activeActionModifierIds,
 ): PendingAttackOutcome {
   const empty: PendingAttackOutcome = {
     triggered: false,
@@ -113,7 +178,11 @@ export function evaluateAttackHit(
   if (attacker.dropTimer > 0 || target.dropTimer > 0) return empty;
   if (attacker.hitApplied || attacker.hitstun > 0) return empty;
 
-  const spec = getEffectiveAbilitySpec(activeAction, attacker.godMode);
+  const spec = resolveAbilitySpecWithModifiers(
+    activeAction,
+    attacker.godMode,
+    attackerModifierIds,
+  );
   const activeStart = spec.windup;
   const activeEnd = spec.windup + spec.active;
 

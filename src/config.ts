@@ -1,4 +1,3 @@
-import aiRaw from '../config/ai.yml';
 import arenaRaw from '../config/arena.yml';
 import combatRaw from '../config/combat.yml';
 import godModeRaw from '../config/god-mode.yml';
@@ -69,6 +68,7 @@ interface GodModeYaml {
     max: number;
     gainJab: number;
     gainPush: number;
+    gainBlock: number;
     gainRoundWin: number;
   };
   godMode: {
@@ -82,42 +82,6 @@ interface GodModeYaml {
     respawnMinDist: number;
     respawnMaxDist: number;
     respawnEdgeMargin: number;
-  };
-}
-
-export interface AiConfig {
-  repeatJabChances: readonly number[];
-  edge: {
-    instinctDist: number;
-    emergencyDashDist: number;
-    highReactionDist: number;
-  };
-  defense: {
-    blockRange: number;
-    blockWindowRatio: number;
-    reactionChanceNormal: number;
-    reactionChanceEdgeOrPush: number;
-  };
-  offense: {
-    strikeRange: number;
-    enemyStunnedThreshold: number;
-    stunnedTargetDist: number;
-    readyTargetDist: number;
-    preferredRangeMin: number;
-    preferredRangeMax: number;
-    pushEnemyEdgeMargin: number;
-    pushEnemyCenterDist: number;
-    breakLoopDashChance: number;
-  };
-  timers: {
-    strafeMin: number;
-    strafeMax: number;
-    initAttackDelayMin: number;
-    initAttackDelayMax: number;
-    attackDelayMin: number;
-    attackDelayMax: number;
-    footsiesResetMin: number;
-    footsiesResetMax: number;
   };
 }
 
@@ -165,7 +129,6 @@ const arenaCfg = arenaRaw as unknown as ArenaYaml;
 const combatCfg = combatRaw as unknown as CombatYaml;
 const godCfg = godModeRaw as unknown as GodModeYaml;
 const visualsCfg = visualsRaw as unknown as RawVisualsYaml;
-export const AI_CONFIG = aiRaw as unknown as AiConfig;
 
 function degToRad(deg: number): number {
   return (deg * Math.PI) / 180;
@@ -240,6 +203,7 @@ export const BLOCK_ATTACKER_RECOIL = combatCfg.combat.blockAttackerRecoil;
 export const MAX_ENERGY = godCfg.energy.max;
 export const ENERGY_GAIN_JAB = godCfg.energy.gainJab;
 export const ENERGY_GAIN_PUSH = godCfg.energy.gainPush;
+export const ENERGY_GAIN_BLOCK = godCfg.energy.gainBlock;
 export const ENERGY_GAIN_ROUND_WIN = godCfg.energy.gainRoundWin;
 
 export const GOD_PASSIVE_DRAIN_PER_SEC = godCfg.godMode.passiveDrainPerSec;

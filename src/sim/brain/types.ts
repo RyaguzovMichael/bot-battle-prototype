@@ -1,0 +1,213 @@
+import type {
+  AbilitySpec,
+  AbilityType,
+  ControlCommand,
+  FighterId,
+  FighterState,
+  SimEvent,
+  SimState,
+} from '../../types';
+
+export type LeafSlotKind = 'condition' | 'action' | 'modifier' | 'movement';
+export type SlotKind = LeafSlotKind | 'cell';
+export type ConditionLogic = 'AND' | 'OR';
+export type ActionOutcome = 'success' | 'failed';
+
+export const ChipId = {
+  MoveDefault: 'move_default',
+  CondNearEdge: 'cond_near_edge',
+  CondEnemyWindup: 'cond_enemy_windup',
+  CondEnemyStunned: 'cond_enemy_stunned',
+  CondEnemyInRange: 'cond_enemy_in_range',
+  CondPrevCellOnCooldown: 'cond_prev_cell_on_cooldown',
+  ActDash: 'act_dash',
+  ActBlock: 'act_block',
+  ActPush: 'act_push',
+  ActJab: 'act_jab',
+  ModEnergySiphon: 'mod_energy_siphon',
+} as const;
+
+export type KnownChipId = (typeof ChipId)[keyof typeof ChipId];
+
+export const AchievementId = {
+  FirstGodModeUsed: 'first_god_mode_used',
+} as const;
+
+export type KnownAchievementId = (typeof AchievementId)[keyof typeof AchievementId];
+
+/** Read-only snapshot of a brain cell's runtime state for inter-cell conditions */
+export interface CellRuntimeSnapshot {
+  readonly cellId: string;
+  readonly cooldownRemaining: number;
+  readonly consecutiveTriggers: number;
+  readonly lastTriggerTime: number;
+}
+
+/** Read-only snapshot of the battle scene passed to chip delegates on each tick */
+export interface BrainSceneContext {
+  readonly tick: number;
+  readonly simTime: number;
+  readonly self: FighterState;
+  readonly enemy: FighterState;
+  readonly arenaRadius: number;
+  readonly enemyDist: number;
+  readonly dirToEnemyX: number;
+  readonly dirToEnemyY: number;
+  readonly lookAngle: number;
+  readonly myCenterDist: number;
+  readonly enemyCenterDist: number;
+  readonly distToEdge: number;
+  readonly allowAbilities: boolean;
+  readonly cellsRuntime: readonly CellRuntimeSnapshot[];
+}
+
+/** Mutable per-slot/per-cell runtime state reset at the start of every round */
+export interface ChipRuntimeContext {
+  readonly slotId: string;
+  readonly cellIndex: number; // -1 for movement slot, 0..N-1 for brain cells
+  cooldownRemaining: number;
+  consecutiveTriggers: number;
+  lastTriggerTime: number;
+  rerollCooldown: number;
+  localState: Record<string, number>;
+}
+
+/**
+ * Target slot context passed to `chip.canEquip(slotCtx)`.
+ * Exposes only chip IDs in the target slot and its linked slots within the same cell.
+ */
+export interface BrainSlotContext {
+  readonly slotKind: LeafSlotKind;
+  readonly slotGrade: number;
+  readonly cellIndex: number | null; // null for movement slot
+  readonly currentChipIds: readonly string[];
+  readonly linkedChipIds: {
+    readonly condition?: readonly string[];
+    readonly action?: readonly string[];
+    readonly modifier?: readonly string[];
+  };
+}
+
+export interface ActionExecutionResult {
+  ability: AbilityType;
+  moveOverride?: { x: number; y: number };
+}
+
+export interface ActionOutcomeContext {
+  state: SimState;
+  actor: FighterState;
+  opponent: FighterState;
+  ability: AbilityType;
+  outcome: ActionOutcome;
+  events: SimEvent[];
+}
+
+export interface BaseChipDefinition {
+  readonly id: string;
+  readonly kind: LeafSlotKind;
+  readonly grade: number;
+  readonly cooldownCost: number;
+  /** Optional multiplier applied to the cell's base trigger chance (e.g. 0.625 turns 80% -> 50%) */
+  readonly chanceMultiplier?: number;
+  canEquip: (slotCtx: BrainSlotContext) => boolean;
+}
+
+export interface ConditionChip extends BaseChipDefinition {
+  readonly kind: 'condition';
+  readonly rerollCooldown: number;
+  evaluate: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => boolean;
+}
+
+export interface ActionChip extends BaseChipDefinition {
+  readonly kind: 'action';
+  readonly ability: AbilityType;
+  canExecute: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => boolean;
+  execute: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => ActionExecutionResult;
+}
+
+export interface ModifierChip extends BaseChipDefinition {
+  readonly kind: 'modifier';
+  modifyExecution?: (
+    scene: BrainSceneContext,
+    chipCtx: ChipRuntimeContext,
+    result: ActionExecutionResult,
+  ) => ActionExecutionResult;
+  modifyAbilitySpec?: (spec: AbilitySpec, ability: AbilityType) => AbilitySpec;
+  onActionOutcome?: (ctx: ActionOutcomeContext) => void;
+}
+
+export interface MovementChip extends BaseChipDefinition {
+  readonly kind: 'movement';
+  reset?: (chipCtx: ChipRuntimeContext) => void;
+  computeMove: (
+    scene: BrainSceneContext,
+    chipCtx: ChipRuntimeContext,
+  ) => { moveX: number; moveY: number };
+}
+
+export type ChipDefinition = ConditionChip | ActionChip | ModifierChip | MovementChip;
+
+export interface BaseSlotConfig {
+  id: string;
+  kind: SlotKind;
+  grade: number;
+}
+
+export interface ChipSlotConfig extends BaseSlotConfig {
+  kind: LeafSlotKind;
+  chipIds: (string | null)[];
+  operator?: ConditionLogic;
+}
+
+export interface BrainCellConfig extends BaseSlotConfig {
+  kind: 'cell';
+  conditionSlot: ChipSlotConfig;
+  actionSlot: ChipSlotConfig;
+  modifierSlot: ChipSlotConfig;
+  baseChance: number;
+}
+
+export interface BrainLoadout {
+  movementSlot: ChipSlotConfig;
+  cells: BrainCellConfig[];
+}
+
+export interface PlayerState {
+  energy: number;
+  brain: BrainLoadout;
+  inventory: Record<string, number>;
+  unlockedChipIds: string[];
+  completedAchievements: string[];
+  [key: string]: unknown;
+}
+
+export type SlotAddress =
+  | { kind: 'movement'; socketIndex?: number }
+  | {
+      kind: 'condition' | 'action' | 'modifier';
+      cellIndex: number;
+      socketIndex?: number;
+    };
+
+export interface BrainCellTriggerInfo {
+  fighter: FighterId;
+  cellId: string;
+  cellIndex: number;
+  conditionChipIds: string[];
+  actionChipId: string;
+  modifierChipIds: string[];
+  ability: AbilityType;
+  cellCooldown: number;
+  effectiveChance: number;
+  consecutiveTriggers: number;
+}
+
+export interface BotController {
+  decide(
+    self: FighterState,
+    enemy: FighterState,
+    allowAbilities?: boolean,
+    outEvents?: SimEvent[],
+  ): ControlCommand;
+  reset(): void;
+}

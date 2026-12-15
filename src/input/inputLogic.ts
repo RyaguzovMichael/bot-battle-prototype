@@ -1,6 +1,6 @@
 import { ABILITY_BUFFER_TTL, MAX_ENERGY, SIM_DT } from '../config';
-import type { BotAI } from '../sim/botAi';
-import type { AbilityType, ControlCommand, SimState } from '../types';
+import type { BotController } from '../sim/brain/types';
+import type { AbilityType, ControlCommand, SimEvent, SimState } from '../types';
 
 export type MoveDir = 'up' | 'down' | 'left' | 'right';
 
@@ -197,7 +197,11 @@ export class InputLogic {
     return null;
   }
 
-  buildBlueCommand(state: SimState, botBlue: BotAI): ControlCommand {
+  buildBlueCommand(
+    state: SimState,
+    botBlue: BotController,
+    outEvents?: SimEvent[],
+  ): ControlCommand {
     const lookAngle = Math.atan2(state.red.y - state.blue.y, state.red.x - state.blue.x);
 
     if (!state.godMode) {
@@ -208,11 +212,11 @@ export class InputLogic {
         this.unlockRequested = false;
         this.unlockBufferTimer = 0;
         return {
-          ...botBlue.decide(state.blue, state.red, true),
+          ...botBlue.decide(state.blue, state.red, !state.roundOver, outEvents),
           activateGodMode: true,
         };
       }
-      return botBlue.decide(state.blue, state.red, true);
+      return botBlue.decide(state.blue, state.red, !state.roundOver, outEvents);
     }
 
     this.unlockRequested = false;

@@ -4,11 +4,11 @@ import test from 'node:test';
 import { parseYaml } from '../scripts/yamlParser.mjs';
 import {
   ABILITY_SPECS,
-  AI_CONFIG,
   ARENA_RADIUS,
   BLOCK_FACING_COS,
   EDGE_DANGER_THRESHOLD,
   EDGE_DANGER_WIDTH,
+  ENERGY_GAIN_BLOCK,
   GOD_ABILITY_SPECS,
   HP_BLOCKS,
   HP_PER_BLOCK,
@@ -17,6 +17,8 @@ import {
   PALETTE,
   SCENE_CONFIG,
 } from '../src/config';
+import { createDefaultPlayerState } from '../src/sim/brain/loadout';
+import { ChipId } from '../src/sim/brain/types';
 import { getEffectiveAbilitySpec } from '../src/types';
 import {
   CURRENT_SAVE_VERSION,
@@ -41,7 +43,9 @@ function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
 
 test('saveGameData persists versioned game_data payload and loadGameData restores energy', () => {
   const storage = createMemoryStorage();
-  saveGameData({ energy: 42.5 }, storage);
+  const state = createDefaultPlayerState();
+  state.energy = 42.5;
+  saveGameData(state, storage);
 
   const raw = storage.getItem(GAME_DATA_STORAGE_KEY);
   assert.ok(raw);
@@ -51,6 +55,7 @@ test('saveGameData persists versioned game_data payload and loadGameData restore
 
   const loaded = loadGameData(storage);
   assert.equal(loaded.energy, 42.5);
+  assert.equal(loaded.brain.cells.length, 4);
 });
 
 test('loadGameData falls back to MAX_ENERGY when storage is empty or corrupted', () => {
@@ -64,17 +69,56 @@ test('loadGameData falls back to MAX_ENERGY when storage is empty or corrupted',
 
 test('loadGameData clamps out-of-range energy values into [0, MAX_ENERGY]', () => {
   const storage = createMemoryStorage();
+  const base = createDefaultPlayerState();
   storage.setItem(
     GAME_DATA_STORAGE_KEY,
-    JSON.stringify({ ver: 1, data: { energy: 999 } }),
+    JSON.stringify({ ver: CURRENT_SAVE_VERSION, data: { ...base, energy: 999 } }),
   );
   assert.equal(loadGameData(storage).energy, MAX_ENERGY);
 
   storage.setItem(
     GAME_DATA_STORAGE_KEY,
-    JSON.stringify({ ver: 1, data: { energy: -25 } }),
+    JSON.stringify({ ver: CURRENT_SAVE_VERSION, data: { ...base, energy: -25 } }),
   );
   assert.equal(loadGameData(storage).energy, 0);
+});
+
+test('v1 to v2 migration refills energy to MAX_ENERGY and initializes starter brain and inventory', () => {
+  const storage = createMemoryStorage();
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 1, data: { energy: 12.5 } }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.equal(loaded.energy, MAX_ENERGY);
+  assert.equal(loaded.brain.cells.length, 4);
+  assert.deepEqual(loaded.brain.movementSlot.chipIds, [ChipId.MoveDefault]);
+  assert.equal(loaded.inventory[ChipId.ActJab], 1);
+  assert.deepEqual(loaded.completedAchievements, []);
+
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, 2);
+  assert.equal(persisted.data.energy, MAX_ENERGY);
+});
+
+test('loadGameData strips unknown chip IDs and chips exceeding owned inventory count', () => {
+  const storage = createMemoryStorage();
+  const tampered = createDefaultPlayerState();
+  tampered.brain.cells[0].modifierSlot.chipIds = ['non_existent_chip'];
+  // Duplicate act_jab into two cells while inventory only owns 1 copy
+  tampered.brain.cells[0].actionSlot.chipIds = [ChipId.ActJab];
+  tampered.brain.cells[3].actionSlot.chipIds = [ChipId.ActJab];
+
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: CURRENT_SAVE_VERSION, data: tampered }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.deepEqual(loaded.brain.cells[0].modifierSlot.chipIds, [null]);
+  assert.deepEqual(loaded.brain.cells[0].actionSlot.chipIds, [ChipId.ActJab]);
+  assert.deepEqual(loaded.brain.cells[3].actionSlot.chipIds, [null]);
 });
 
 test('loadGameData automatically runs chained migrations from older versions and persists upgraded data', () => {
@@ -165,9 +209,9 @@ test('config converts ability and block cone degrees from YAML into cosines', ()
   assert.ok(Math.abs(BLOCK_FACING_COS - Math.cos((105 * Math.PI) / 180)) < 1e-9);
 });
 
-test('config loads visual palette and AI repeat jab chances from YAML', () => {
+test('config loads visual palette and block energy gain from YAML', () => {
   assert.equal(PALETTE.blueBody, '#0EA5E9');
-  assert.deepEqual(AI_CONFIG.repeatJabChances, [0.8, 0.5, 0.2, 0.0]);
+  assert.equal(ENERGY_GAIN_BLOCK, 15);
 });
 
 test('getEffectiveAbilitySpec replaces base ability with its god-* spec in God Mode', () => {

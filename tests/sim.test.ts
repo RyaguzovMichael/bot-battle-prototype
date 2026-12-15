@@ -6,6 +6,7 @@ import {
   ARENA_RADIUS,
   BLOCK_COUNTER_STUN,
   DROP_IN_DURATION,
+  ENERGY_GAIN_BLOCK,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
   ENERGY_GAIN_ROUND_WIN,
@@ -26,6 +27,7 @@ import {
   SIM_DT,
   SPAWN_RADIUS,
 } from '../src/config';
+import { ChipId } from '../src/sim/brain/types';
 import {
   createInitialSimState,
   pickGodRespawnPosition,
@@ -49,7 +51,7 @@ test('initial sim state starts with full energy ready to unlock God Mode', () =>
   assert.equal(state.blue.godMode, false);
 });
 
-test('energy charges on Blue unblocked jab in auto mode', () => {
+test('unmodified Blue jab does not charge energy in auto mode', () => {
   const state = createInitialSimState();
   state.energy = 0;
   positionCloseForDuel(state);
@@ -62,10 +64,10 @@ test('energy charges on Blue unblocked jab in auto mode', () => {
   );
 
   assert.equal(events.some((e) => e.type === 'hit' && e.attacker === 'blue'), true);
-  assert.ok(Math.abs(state.energy - ENERGY_GAIN_JAB) < 1e-9);
+  assert.equal(state.energy, 0);
 });
 
-test('energy charges on Blue unblocked push in auto mode', () => {
+test('unmodified Blue push does not charge energy in auto mode', () => {
   const state = createInitialSimState();
   state.energy = 0;
   positionCloseForDuel(state);
@@ -78,10 +80,94 @@ test('energy charges on Blue unblocked push in auto mode', () => {
   );
 
   assert.equal(events.some((e) => e.type === 'hit' && e.attacker === 'blue' && e.ability === 'push'), true);
+  assert.equal(state.energy, 0);
+});
+
+test('Blue jab with mod_energy_siphon charges energy on unblocked hit', () => {
+  const state = createInitialSimState();
+  state.energy = 0;
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    10,
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 0 ? 'jab' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
+    () => idleCmd(Math.PI),
+  );
+
+  assert.equal(events.some((e) => e.type === 'hit' && e.attacker === 'blue'), true);
+  assert.ok(Math.abs(state.energy - ENERGY_GAIN_JAB) < 1e-9);
+});
+
+test('Blue push with mod_energy_siphon charges energy on unblocked hit', () => {
+  const state = createInitialSimState();
+  state.energy = 0;
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    14,
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 0 ? 'push' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
+    () => idleCmd(Math.PI),
+  );
+
+  assert.equal(events.some((e) => e.type === 'hit' && e.attacker === 'blue' && e.ability === 'push'), true);
   assert.ok(Math.abs(state.energy - ENERGY_GAIN_PUSH) < 1e-9);
 });
 
-test('energy_full event emits once when Blue reaches MAX_ENERGY in auto mode', () => {
+test('Blue block with mod_energy_siphon charges energy on successful parry', () => {
+  const state = createInitialSimState();
+  state.energy = 0;
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    10,
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 7 ? 'block' : null,
+      actionModifierIds: i === 7 ? [ChipId.ModEnergySiphon] : [],
+    }),
+    (i) => ({ ...idleCmd(Math.PI), ability: i === 0 ? 'jab' : null }),
+  );
+
+  assert.equal(events.some((e) => e.type === 'blocked_hit' && e.target === 'blue'), true);
+  assert.ok(Math.abs(state.energy - ENERGY_GAIN_BLOCK) < 1e-9);
+  const gainEv = events.find((e) => e.type === 'energy_gain');
+  assert.ok(gainEv && gainEv.type === 'energy_gain');
+  assert.equal(gainEv.source, 'block');
+});
+
+test('Blue block with mod_energy_siphon does not charge energy when block expires without parrying', () => {
+  const state = createInitialSimState();
+  state.energy = 0;
+  positionCloseForDuel(state);
+
+  const events = stepTicks(
+    state,
+    12,
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 0 ? 'block' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
+    () => idleCmd(Math.PI),
+  );
+
+  assert.equal(state.blue.action, null);
+  assert.equal(state.energy, 0);
+  assert.equal(events.some((e) => e.type === 'energy_gain'), false);
+});
+
+test('energy_full event emits once when Blue with mod_energy_siphon reaches MAX_ENERGY', () => {
   const state = createInitialSimState();
   positionCloseForDuel(state);
   state.energy = MAX_ENERGY - ENERGY_GAIN_JAB * 0.5;
@@ -89,7 +175,11 @@ test('energy_full event emits once when Blue reaches MAX_ENERGY in auto mode', (
   const events = stepTicks(
     state,
     10,
-    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 0 ? 'jab' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
     () => idleCmd(Math.PI),
   );
 
@@ -106,14 +196,18 @@ test('energy does not charge when Red hits Blue in auto mode', () => {
     state,
     10,
     () => idleCmd(0),
-    (i) => ({ ...idleCmd(Math.PI), ability: i === 0 ? 'jab' : null }),
+    (i) => ({
+      ...idleCmd(Math.PI),
+      ability: i === 0 ? 'jab' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
   );
 
   assert.equal(events.some((e) => e.type === 'hit' && e.attacker === 'red'), true);
   assert.equal(state.energy, 0);
 });
 
-test('energy does not charge when Blue attack is blocked by Red', () => {
+test('energy does not charge when Blue attack with mod_energy_siphon is blocked by Red', () => {
   const state = createInitialSimState();
   state.energy = 0;
   positionCloseForDuel(state);
@@ -121,7 +215,11 @@ test('energy does not charge when Blue attack is blocked by Red', () => {
   const events = stepTicks(
     state,
     10,
-    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 0 ? 'jab' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
     (i) => ({ ...idleCmd(Math.PI), ability: i === 7 ? 'block' : null }),
   );
 
@@ -366,14 +464,14 @@ test('God Mode halves dash cooldown to 0.75s', () => {
   assert.ok(Math.abs(state.blue.cooldowns.dash - GOD_ABILITY_SPECS.dash.cooldown) < 1e-9);
 });
 
-test('God Mode doubles block active duration to 0.40s', () => {
+test('God Mode doubles block active duration to 0.90s', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
 
-  // Step 6 ticks (0.30s): normal block active is 0.20s, God Mode is 0.40s
+  // Step 12 ticks (0.60s): normal block active is 0.45s, God Mode is 0.90s
   stepTicks(
     state,
-    6,
+    12,
     (i) => ({ ...idleCmd(0), ability: i === 0 ? 'block' : null }),
     () => idleCmd(Math.PI),
   );
@@ -518,14 +616,14 @@ test('dash completes instantaneously on a single tick with full burst velocity',
   assert.ok(Math.abs(state.blue.x - (startX + expectedSpeed * SIM_DT)) < 1e-6);
 });
 
-test('ability timings match 0.5s jab, 0.7s push, 0.2s block, and 0.1s strike windows', () => {
+test('ability timings match 0.5s jab, 0.7s push, 0.45s block, and 0.1s strike windows', () => {
   assert.ok(Math.abs(getPhaseDuration('jab') - 0.5) < 1e-9);
   assert.ok(Math.abs(ABILITY_SPECS.jab.active - 0.1) < 1e-9);
   assert.ok(Math.abs(ABILITY_SPECS.jab.windup - 0.4) < 1e-9);
   assert.ok(Math.abs(getPhaseDuration('push') - 0.7) < 1e-9);
   assert.ok(Math.abs(ABILITY_SPECS.push.active - 0.1) < 1e-9);
   assert.ok(Math.abs(ABILITY_SPECS.push.windup - 0.6) < 1e-9);
-  assert.ok(Math.abs(getPhaseDuration('block') - 0.2) < 1e-9);
+  assert.ok(Math.abs(getPhaseDuration('block') - 0.45) < 1e-9);
 });
 
 test('jabSeq increments per jab and alternates right and left hands in jab_active events', () => {
@@ -673,13 +771,14 @@ test('pickGodRespawnPosition stays away from arena edge and not too close to Blu
   }
 });
 
-test('energy gain constants are doubled and round-win bonus equals one fifth of bar', () => {
+test('energy gain constants are loaded from god-mode config', () => {
   assert.equal(ENERGY_GAIN_JAB, 1.3);
   assert.equal(ENERGY_GAIN_PUSH, 1.6);
+  assert.equal(ENERGY_GAIN_BLOCK, 15);
   assert.equal(ENERGY_GAIN_ROUND_WIN, MAX_ENERGY / 5);
 });
 
-test('Blue hit emits energy_gain event in auto mode', () => {
+test('Blue hit with mod_energy_siphon emits energy_gain event in auto mode', () => {
   const state = createInitialSimState();
   state.energy = 20;
   positionCloseForDuel(state);
@@ -687,7 +786,11 @@ test('Blue hit emits energy_gain event in auto mode', () => {
   const events = stepTicks(
     state,
     10,
-    (i) => ({ ...idleCmd(0), ability: i === 0 ? 'jab' : null }),
+    (i) => ({
+      ...idleCmd(0),
+      ability: i === 0 ? 'jab' : null,
+      actionModifierIds: i === 0 ? [ChipId.ModEnergySiphon] : [],
+    }),
     () => idleCmd(Math.PI),
   );
 
@@ -697,7 +800,7 @@ test('Blue hit emits energy_gain event in auto mode', () => {
   assert.equal(gainEv.amount, ENERGY_GAIN_JAB);
 });
 
-test('winning a round in auto mode grants Blue a 1/5 bar energy boost', () => {
+test('winning a round in auto mode does not grant default round-win energy', () => {
   const state = createInitialSimState();
   groundFighters(state);
   state.energy = 30;
@@ -709,11 +812,8 @@ test('winning a round in auto mode grants Blue a 1/5 bar energy boost', () => {
 
   assert.equal(state.roundOver, true);
   assert.equal(state.lastWinner, 'blue');
-  assert.equal(state.energy, 30 + ENERGY_GAIN_ROUND_WIN);
-  const gainEv = events.find((e) => e.type === 'energy_gain');
-  assert.ok(gainEv && gainEv.type === 'energy_gain');
-  assert.equal(gainEv.source, 'round_win');
-  assert.equal(gainEv.amount, ENERGY_GAIN_ROUND_WIN);
+  assert.equal(state.energy, 30);
+  assert.equal(events.some((e) => e.type === 'energy_gain'), false);
 });
 
 test('losing a round does not grant Blue round-win bonus energy', () => {

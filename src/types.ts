@@ -44,6 +44,8 @@ export interface FighterState {
   ringOut: boolean;
   dropTimer: number;
   cooldowns: Record<AbilityType, number>;
+  activeActionModifierIds: string[];
+  blockSucceeded: boolean;
 }
 
 export interface ControlCommand {
@@ -52,6 +54,7 @@ export interface ControlCommand {
   lookAngle: number;
   ability: AbilityType | null;
   activateGodMode?: boolean;
+  actionModifierIds?: string[];
 }
 
 export type SimEvent =
@@ -104,13 +107,26 @@ export type SimEvent =
       winner: FighterId | 'draw';
       reason: RoundEndReason;
     }
-  | { type: 'energy_gain'; amount: number; source: 'jab' | 'push' | 'round_win' }
+  | { type: 'energy_gain'; amount: number; source: 'jab' | 'push' | 'block' | 'round_win' }
   | { type: 'energy_full' }
   | { type: 'god_activate_start'; x: number; y: number }
   | { type: 'god_blast'; x: number; y: number }
   | { type: 'god_mode_end' }
   | { type: 'drop_land'; fighter: FighterId; x: number; y: number }
-  | { type: 'god_enemy_respawn'; x: number; y: number };
+  | { type: 'god_enemy_respawn'; x: number; y: number }
+  | {
+      type: 'brain_cell_triggered';
+      fighter: FighterId;
+      cellId: string;
+      cellIndex: number;
+      conditionChipIds: string[];
+      actionChipId: string;
+      modifierChipIds: string[];
+      ability: AbilityType;
+      cellCooldown: number;
+      effectiveChance: number;
+      consecutiveTriggers: number;
+    };
 
 export interface SpawnPair {
   blueX: number;

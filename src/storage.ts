@@ -1,12 +1,12 @@
-import { MAX_ENERGY, clamp } from './types';
+import { MAX_ENERGY } from './config';
+import { createDefaultPlayerState, sanitizePlayerState } from './sim/brain/loadout';
+import type { PlayerState } from './sim/brain/types';
+
+export type { PlayerState };
+export type GameSaveData = PlayerState;
 
 export const GAME_DATA_STORAGE_KEY = 'game_data';
-export const CURRENT_SAVE_VERSION = 1;
-
-export interface GameSaveData {
-  energy: number;
-  [key: string]: unknown;
-}
+export const CURRENT_SAVE_VERSION = 2;
 
 export interface StoredGameData {
   ver: number;
@@ -34,14 +34,22 @@ export type MigrationFn = (
  * payload back to localStorage.
  */
 export const MIGRATIONS: Record<number, MigrationFn> = {
-  // Example for future v2:
-  // 1: (data) => ({ ...data, newField: defaultValue }),
+  // v1 -> v2: initialize modular brain, inventory, achievements, and refill energy to MAX_ENERGY
+  1: (data) => {
+    const defaults = createDefaultPlayerState();
+    return {
+      ...data,
+      energy: MAX_ENERGY,
+      brain: defaults.brain,
+      inventory: defaults.inventory,
+      unlockedChipIds: defaults.unlockedChipIds,
+      completedAchievements: defaults.completedAchievements,
+    };
+  },
 };
 
-export function createDefaultGameData(): GameSaveData {
-  return {
-    energy: MAX_ENERGY,
-  };
+export function createDefaultGameData(): PlayerState {
+  return createDefaultPlayerState();
 }
 
 function getDefaultStorage(): StorageLike | null {
@@ -55,17 +63,8 @@ function getDefaultStorage(): StorageLike | null {
   return null;
 }
 
-function sanitizeGameData(raw: Record<string, unknown>): GameSaveData {
-  const defaults = createDefaultGameData();
-  const energy =
-    typeof raw.energy === 'number' && Number.isFinite(raw.energy)
-      ? clamp(raw.energy, 0, MAX_ENERGY)
-      : defaults.energy;
-
-  return {
-    ...raw,
-    energy,
-  };
+function sanitizeGameData(raw: Record<string, unknown>): PlayerState {
+  return sanitizePlayerState(raw);
 }
 
 export function migrateGameData(
@@ -94,7 +93,7 @@ export function loadGameData(
   storage: StorageLike | null = getDefaultStorage(),
   targetVersion = CURRENT_SAVE_VERSION,
   migrations: Record<number, MigrationFn> = MIGRATIONS,
-): GameSaveData {
+): PlayerState {
   if (!storage) return createDefaultGameData();
 
   try {
@@ -135,7 +134,7 @@ export function loadGameData(
 }
 
 export function saveGameData(
-  data: GameSaveData,
+  data: PlayerState,
   storage: StorageLike | null = getDefaultStorage(),
   version = CURRENT_SAVE_VERSION,
 ): void {

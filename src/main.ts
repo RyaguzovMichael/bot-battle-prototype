@@ -9,7 +9,13 @@ import {
 } from './config';
 import { InputController } from './input/inputController';
 import { Renderer } from './render/renderer';
-import { BotAI } from './sim/botAi';
+import { BrainEngine } from './sim/brain/engine';
+import { createDefaultBrainLoadout, grantAchievementChip } from './sim/brain/loadout';
+import {
+  AchievementId,
+  ChipId,
+  type BrainCellTriggerInfo,
+} from './sim/brain/types';
 import {
   cloneSimState,
   createInitialSimState,
@@ -37,10 +43,24 @@ renderer.setAudioCallbacks({
   onScrapDump: () => sound.playScrapDump(),
 });
 
-const botBlue = new BotAI(0);
-const botRed = new BotAI(1);
+function logBlueBrainTrigger(info: BrainCellTriggerInfo): void {
+  const conds = info.conditionChipIds.join(' + ');
+  const mods =
+    info.modifierChipIds.length > 0 ? ` [${info.modifierChipIds.join(', ')}]` : '';
+  console.log(
+    `[BRAIN][UNIT-01] ${info.cellId} (#${info.cellIndex}): (${conds}) -> ${info.actionChipId}${mods} | ability=${info.ability} | cd=${info.cellCooldown.toFixed(2)}s | chance=${Math.round(info.effectiveChance * 100)}% | streak=${info.consecutiveTriggers}`,
+  );
+}
 
 const savedGameData = loadGameData();
+const botBlue = new BrainEngine(savedGameData.brain, {
+  fighterId: 'blue',
+  onTrigger: logBlueBrainTrigger,
+});
+const botRed = new BrainEngine(createDefaultBrainLoadout(), {
+  fighterId: 'red',
+});
+
 const currState = createInitialSimState();
 currState.energy = savedGameData.energy;
 let prevState = cloneSimState(currState);
@@ -139,10 +159,24 @@ function processSimEvents(events: SimEvent[]): void {
     if (
       ev.type === 'energy_gain' ||
       ev.type === 'energy_full' ||
-      ev.type === 'god_activate_start' ||
-      ev.type === 'god_mode_end'
+      ev.type === 'god_activate_start'
     ) {
       persistEnergy(true);
+    } else if (ev.type === 'god_mode_end') {
+      const unlocked = grantAchievementChip(
+        savedGameData,
+        AchievementId.FirstGodModeUsed,
+        ChipId.ModEnergySiphon,
+      );
+      savedGameData.energy = Math.round(currState.energy * 100) / 100;
+      lastSavedEnergyCents = Math.round(currState.energy * 100);
+      saveGameData(savedGameData);
+      if (unlocked) {
+        console.log(
+          `[BRAIN][UNLOCK] Первый чип-модификатор получен: ${ChipId.ModEnergySiphon}`,
+          { inventory: { ...savedGameData.inventory } },
+        );
+      }
     } else if (ev.type === 'god_enemy_respawn') {
       botRed.reset();
     }
@@ -183,10 +217,15 @@ function frame(now: number): void {
         const roundBefore = currState.roundNumber;
         prevState = cloneSimState(currState);
 
-        const blueCmd = input.buildBlueCommand(currState, botBlue);
-        const redCmd = botRed.decide(currState.red, currState.blue);
-
         const events: SimEvent[] = [];
+        const blueCmd = input.buildBlueCommand(currState, botBlue, events);
+        const redCmd = botRed.decide(
+          currState.red,
+          currState.blue,
+          !currState.roundOver,
+          events,
+        );
+
         stepSim(currState, blueCmd, redCmd, events);
         processSimEvents(events);
 

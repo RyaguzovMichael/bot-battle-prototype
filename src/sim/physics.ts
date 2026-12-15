@@ -16,19 +16,27 @@ import {
   RoundEndReason,
   SimEvent,
   SimState,
-  computeActionPhase,
-  getEffectiveAbilitySpec,
-  getPhaseDuration,
   lerpAngle,
   normalizeAngle,
 } from '../types';
-import { clearFighterAction, tickFighterCooldowns, tryStartAbility } from './combat';
+import {
+  clearFighterAction,
+  computeSpecActionPhase,
+  computeSpecPhaseDuration,
+  resolveAbilitySpecWithModifiers,
+  tickFighterCooldowns,
+  tryStartAbility,
+} from './combat';
 
 export interface FighterStepResult {
   prevElapsed: number;
   currElapsed: number;
   activeAction: AbilityType | null;
+  activeActionModifierIds: string[];
   startedAbility: boolean;
+  finishedAction: AbilityType | null;
+  finishedActionModifierIds: string[];
+  finishedBlockSucceeded: boolean;
 }
 
 export function updateFighterStep(
@@ -50,7 +58,16 @@ export function updateFighterStep(
     if (f.dropTimer <= 0) {
       events.push({ type: 'drop_land', fighter: f.id, x: f.x, y: f.y });
     }
-    return { prevElapsed: 0, currElapsed: 0, activeAction: null, startedAbility: false };
+    return {
+      prevElapsed: 0,
+      currElapsed: 0,
+      activeAction: null,
+      activeActionModifierIds: [],
+      startedAbility: false,
+      finishedAction: null,
+      finishedActionModifierIds: [],
+      finishedBlockSucceeded: false,
+    };
   }
 
   if (f.hitstun > 0) {
@@ -64,7 +81,14 @@ export function updateFighterStep(
   const moveMag = Math.min(1, rawLen);
 
   // Trigger new ability if requested
-  const startedAbility = tryStartAbility(f, cmd.ability, moveX, moveY, events);
+  const startedAbility = tryStartAbility(
+    f,
+    cmd.ability,
+    moveX,
+    moveY,
+    events,
+    cmd.actionModifierIds ?? [],
+  );
 
   // Rotation
   if (f.hitstun <= 0) {
@@ -76,17 +100,29 @@ export function updateFighterStep(
   let prevElapsed = f.actionElapsed;
   let currElapsed = f.actionElapsed;
   const activeAction = f.action;
+  const activeActionModifierIds = [...f.activeActionModifierIds];
+  let finishedAction: AbilityType | null = null;
+  let finishedActionModifierIds: string[] = [];
+  let finishedBlockSucceeded = false;
 
   if (f.action !== null) {
     prevElapsed = f.actionElapsed;
     f.actionElapsed += SIM_DT;
     currElapsed = f.actionElapsed;
 
-    const totalDur = getPhaseDuration(f.action, f.godMode);
+    const spec = resolveAbilitySpecWithModifiers(
+      f.action,
+      f.godMode,
+      f.activeActionModifierIds,
+    );
+    const totalDur = computeSpecPhaseDuration(spec);
     if (f.actionElapsed >= totalDur) {
+      finishedAction = f.action;
+      finishedActionModifierIds = [...f.activeActionModifierIds];
+      finishedBlockSucceeded = f.blockSucceeded;
       clearFighterAction(f);
     } else {
-      f.actionPhase = computeActionPhase(f.action, f.actionElapsed, f.godMode);
+      f.actionPhase = computeSpecActionPhase(spec, f.actionElapsed);
     }
   }
 
@@ -98,7 +134,8 @@ export function updateFighterStep(
   const moveSpeed = MOVEMENT_CONFIG.moveSpeed * (f.godMode ? GOD_MOVE_SPEED_MULT : 1.0);
 
   if (isDashing) {
-    const dashSpeed = getEffectiveAbilitySpec('dash', f.godMode).speed ?? 560;
+    const dashSpeed =
+      resolveAbilitySpecWithModifiers('dash', f.godMode, activeActionModifierIds).speed ?? 560;
     f.vx = Math.cos(f.dashAngle) * dashSpeed;
     f.vy = Math.sin(f.dashAngle) * dashSpeed;
   } else if (f.hitstun > 0) {
@@ -140,7 +177,16 @@ export function updateFighterStep(
     f.stepPhase += f.speed * SIM_DT * 0.14;
   }
 
-  return { prevElapsed, currElapsed, activeAction, startedAbility };
+  return {
+    prevElapsed,
+    currElapsed,
+    activeAction,
+    activeActionModifierIds,
+    startedAbility,
+    finishedAction,
+    finishedActionModifierIds,
+    finishedBlockSucceeded,
+  };
 }
 
 export function resolveBodyCollision(
