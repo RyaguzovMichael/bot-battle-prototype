@@ -1,17 +1,15 @@
-import { t } from './i18n';
-import { InputController, MoveDir } from './input';
+import { HP_BLOCKS, HP_PER_BLOCK, MAX_ENERGY } from '../config';
+import type { InputController, MoveDir } from '../input/inputController';
 import {
   AbilityType,
   DebugSettings,
   FighterId,
-  HP_BLOCKS,
-  HP_PER_BLOCK,
-  MAX_ENERGY,
   SimEvent,
   SimState,
   clamp,
   getEffectiveAbilitySpec,
-} from './types';
+} from '../types';
+import { t } from './i18n';
 
 type BlockState = 'intact' | 'cracked' | 'broken';
 
@@ -134,23 +132,15 @@ export class Hud {
     this.resultTitleEl = this.q('#result-title');
     this.resultSubEl = this.q('#result-sub');
 
+    const makeCards = (ab: AbilityType) => [
+      { el: this.q(`#ab-${ab}`), cdFill: this.q(`#ab-${ab} .ab-cd`), syncPressed: true },
+      { el: this.q(`#mab-${ab}`), cdFill: this.q(`#mab-${ab} .ab-cd`), syncPressed: false },
+    ];
     this.abilityCards = {
-      jab: [
-        { el: this.q('#ab-jab'), cdFill: this.q('#ab-jab .ab-cd'), syncPressed: true },
-        { el: this.q('#mab-jab'), cdFill: this.q('#mab-jab .ab-cd'), syncPressed: false },
-      ],
-      push: [
-        { el: this.q('#ab-push'), cdFill: this.q('#ab-push .ab-cd'), syncPressed: true },
-        { el: this.q('#mab-push'), cdFill: this.q('#mab-push .ab-cd'), syncPressed: false },
-      ],
-      block: [
-        { el: this.q('#ab-block'), cdFill: this.q('#ab-block .ab-cd'), syncPressed: true },
-        { el: this.q('#mab-block'), cdFill: this.q('#mab-block .ab-cd'), syncPressed: false },
-      ],
-      dash: [
-        { el: this.q('#ab-dash'), cdFill: this.q('#ab-dash .ab-cd'), syncPressed: true },
-        { el: this.q('#mab-dash'), cdFill: this.q('#mab-dash .ab-cd'), syncPressed: false },
-      ],
+      jab: makeCards('jab'),
+      push: makeCards('push'),
+      block: makeCards('block'),
+      dash: makeCards('dash'),
     };
 
     this.userSpeedBtns = Array.from(
@@ -237,12 +227,7 @@ export class Hud {
 
     container.append(createLightningSvg('horiz'), createLightningSvg('vert'));
 
-    return {
-      container,
-      blocks,
-      states,
-      lightningTimer: null,
-    };
+    return { container, blocks, states, lightningTimer: null };
   }
 
   ingestEvents(events: SimEvent[]): void {
@@ -329,16 +314,10 @@ export class Hud {
         el.dataset.state = nextState;
         bar.states[i] = nextState;
 
-        if (nextState === 'intact') {
-          el.classList.remove('just-cracked', 'just-broken');
-        } else if (nextState === 'cracked') {
-          el.classList.remove('just-cracked', 'just-broken');
+        el.classList.remove('just-cracked', 'just-broken');
+        if (nextState === 'cracked' || nextState === 'broken') {
           void el.offsetWidth;
-          el.classList.add('just-cracked');
-        } else if (nextState === 'broken') {
-          el.classList.remove('just-cracked', 'just-broken');
-          void el.offsetWidth;
-          el.classList.add('just-broken');
+          el.classList.add(nextState === 'cracked' ? 'just-cracked' : 'just-broken');
         }
       }
     }
@@ -376,7 +355,6 @@ export class Hud {
       this.moveKeys[dir].classList.toggle('pressed', input.isMoveDirActive(dir));
     }
 
-    // Ability cooldown overlays (desktop keycaps + mobile buttons)
     const abilities: AbilityType[] = ['jab', 'push', 'block', 'dash'];
     for (const ab of abilities) {
       const cd = sim.blue.cooldowns[ab];
@@ -392,7 +370,6 @@ export class Hud {
       }
     }
 
-    // Round-end winner display inside top center HUD (replaces timer)
     if (sim.roundOver && sim.lastEndReason && sim.lastWinner) {
       this.centerHudEl.classList.add('round-over');
       this.resultTitleEl.textContent =
@@ -426,7 +403,6 @@ export class Hud {
       btn.classList.toggle('is-active', isActive);
     }
 
-    // Debug panel active state sync (dev-only)
     if (this.debugPanel && this.btnSlowMo) {
       this.btnSlowMo.classList.toggle('is-active', Math.abs(debug.gameSpeed - 0.25) < 0.01);
     }

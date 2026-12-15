@@ -1,27 +1,26 @@
-import './style.css';
-import { SoundEngine } from './audio';
-import { BotAI } from './botAi';
-import { detectMobileDevice } from './device';
-import { Hud } from './hud';
-import { initI18n, onLocaleChange, t } from './i18n';
-import { InputController } from './input';
-import { Renderer } from './renderer';
+import './styles/index.css';
+import { SoundEngine } from './audio/soundEngine';
+import {
+  ARENA_RADIUS,
+  BASE_GAME_SPEED,
+  EDGE_DANGER_THRESHOLD,
+  MAX_ENERGY,
+  SIM_DT,
+} from './config';
+import { InputController } from './input/inputController';
+import { Renderer } from './render/renderer';
+import { BotAI } from './sim/botAi';
 import {
   cloneSimState,
   createInitialSimState,
   resetRound,
   stepSim,
-} from './sim';
+} from './sim/match';
 import { loadGameData, saveGameData } from './storage';
-import {
-  ARENA_RADIUS,
-  BASE_GAME_SPEED,
-  DebugSettings,
-  EDGE_DANGER_THRESHOLD,
-  MAX_ENERGY,
-  SIM_DT,
-  SimEvent,
-} from './types';
+import type { DebugSettings, SimEvent } from './types';
+import { Hud } from './ui/hud';
+import { initI18n } from './ui/i18n';
+import { initWindowControls } from './ui/windowControls';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#arena-canvas');
 if (!canvas) {
@@ -60,14 +59,18 @@ const debug: DebugSettings = {
   muted: false,
 };
 
-function handleRestartRound(resetScores = false): void {
-  resetRound(currState, resetScores);
+function resetRoundControllers(): void {
   prevState = cloneSimState(currState);
   botBlue.reset();
   botRed.reset();
   input.resetInput();
   renderer.resetVisuals();
   hud.resetEffects();
+}
+
+function handleRestartRound(resetScores = false): void {
+  resetRound(currState, resetScores);
+  resetRoundControllers();
   if (resetScores) {
     persistEnergy(true);
   }
@@ -95,226 +98,63 @@ const hud = new Hud(
   IS_DEBUG_MODE,
 );
 
-const fullscreenBtn = document.querySelector<HTMLButtonElement>('#btn-fullscreen');
-const mobileMenuBtn = document.querySelector<HTMLButtonElement>('#btn-mobile-menu');
-const mobileMenuPopover = document.querySelector<HTMLElement>('#mobile-menu-popover');
-const toggleMuteBtn = document.querySelector<HTMLButtonElement>('#btn-toggle-mute');
-const muteBtnText = document.querySelector<HTMLElement>('#mute-btn-text');
-const resetMatchBtn = document.querySelector<HTMLButtonElement>('#btn-reset-match');
-
-function isFullscreenSupported(): boolean {
-  return Boolean(
-    document.fullscreenEnabled &&
-      typeof document.documentElement.requestFullscreen === 'function',
-  );
-}
-
-function isStandaloneDisplay(): boolean {
-  const nav = navigator as Navigator & { standalone?: boolean };
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    window.matchMedia?.('(display-mode: fullscreen)').matches ||
-    nav.standalone === true
-  );
-}
-
-function updateFullscreenButton(isMobile: boolean): void {
-  if (!fullscreenBtn) return;
-  const inFullscreen = Boolean(document.fullscreenElement);
-  const show =
-    isMobile &&
-    isFullscreenSupported() &&
-    (inFullscreen || !isStandaloneDisplay());
-  fullscreenBtn.classList.toggle('visible', show);
-  fullscreenBtn.classList.toggle('is-fullscreen', inFullscreen);
-  const label = inFullscreen ? t('fullscreen.exit') : t('fullscreen.enter');
-  fullscreenBtn.title = label;
-  fullscreenBtn.setAttribute('aria-label', label);
-}
-
-function tryEnterFullscreen(): void {
-  if (!detectMobileDevice() || isStandaloneDisplay() || !isFullscreenSupported()) {
-    return;
-  }
-  if (document.fullscreenElement) return;
-  document.documentElement
-    .requestFullscreen({ navigationUI: 'hide' })
-    .catch(() => {});
-}
-
-function toggleFullscreen(): void {
-  if (!isFullscreenSupported()) return;
-  if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => {});
-  } else {
-    document.documentElement
-      .requestFullscreen({ navigationUI: 'hide' })
-      .catch(() => {});
-  }
-}
-
-function updateMuteButton(): void {
-  if (!toggleMuteBtn) return;
-  toggleMuteBtn.classList.toggle('is-on', !debug.muted);
-  toggleMuteBtn.classList.toggle('is-muted', debug.muted);
-  toggleMuteBtn.setAttribute('aria-pressed', debug.muted ? 'true' : 'false');
-  if (muteBtnText) {
-    muteBtnText.textContent = debug.muted ? t('menu.soundOff') : t('menu.soundOn');
-  }
-}
-
-function setMobileMenuOpen(open: boolean): void {
-  if (!mobileMenuPopover || !mobileMenuBtn) return;
-  mobileMenuPopover.hidden = !open;
-  mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-}
-
-function syncDeviceMode(): void {
-  const isMobile = detectMobileDevice();
-  document.documentElement.classList.toggle('is-mobile', isMobile);
-  renderer.setMobileMode(isMobile);
-  hud.setMobileMode(isMobile);
-  updateFullscreenButton(isMobile);
-}
-
 initI18n();
-syncDeviceMode();
-updateMuteButton();
-
-onLocaleChange(() => {
-  updateFullscreenButton(detectMobileDevice());
-  updateMuteButton();
-});
-
-fullscreenBtn?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleFullscreen();
-});
-
-mobileMenuBtn?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const isOpen = mobileMenuPopover ? !mobileMenuPopover.hidden : false;
-  setMobileMenuOpen(!isOpen);
-});
-
-toggleMuteBtn?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  debug.muted = !debug.muted;
-  sound.setMuted(debug.muted);
-  updateMuteButton();
-});
-
-resetMatchBtn?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  handleRestartRound(true);
-  setMobileMenuOpen(false);
-});
-
-window.addEventListener('pointerdown', (e) => {
-  if (mobileMenuPopover && !mobileMenuPopover.hidden) {
-    const target = e.target as Node | null;
-    if (
-      target &&
-      !mobileMenuPopover.contains(target) &&
-      !mobileMenuBtn?.contains(target)
-    ) {
-      setMobileMenuOpen(false);
-    }
-  }
-});
-
-window.addEventListener(
-  'pointerdown',
-  (e) => {
-    const target = e.target as Node | null;
-    if (target && fullscreenBtn?.contains(target)) return;
-    tryEnterFullscreen();
+initWindowControls({
+  isDebugMode: IS_DEBUG_MODE,
+  isMuted: () => debug.muted,
+  onToggleMute: () => {
+    debug.muted = !debug.muted;
+    sound.setMuted(debug.muted);
   },
-  { once: true, capture: true },
-);
-
-document.addEventListener('fullscreenchange', () => {
-  updateFullscreenButton(detectMobileDevice());
-  renderer.resize();
+  onResetMatch: () => handleRestartRound(true),
+  onRestartRound: () => handleRestartRound(false),
+  onTogglePause: () => {
+    debug.paused = !debug.paused;
+  },
+  onDeviceModeChange: (isMobile) => {
+    renderer.setMobileMode(isMobile);
+    hud.setMobileMode(isMobile);
+  },
+  onResize: () => renderer.resize(),
+  onFlushSave: () => persistEnergy(true),
 });
-
-window.addEventListener('resize', () => {
-  syncDeviceMode();
-  renderer.resize();
-});
-
-window.addEventListener('orientationchange', () => {
-  syncDeviceMode();
-  renderer.resize();
-});
-
-window.addEventListener('pagehide', () => {
-  persistEnergy(true);
-});
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') {
-    persistEnergy(true);
-  }
-});
-
-if (IS_DEBUG_MODE) {
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat) return;
-    if (e.code === 'KeyP') {
-      debug.paused = !debug.paused;
-    } else if (e.code === 'Backspace') {
-      handleRestartRound();
-    }
-  });
-}
-
-let accumulator = 0;
-let lastFrameTime = performance.now();
 
 function processSimEvents(events: SimEvent[]): void {
   renderer.ingestEvents(events);
   hud.ingestEvents(events);
+  sound.ingestEvents(events);
 
   for (const ev of events) {
-    if (ev.type === 'hit') {
-      sound.playHit(ev.heavy, Boolean(ev.godMode));
-      sound.boostCrowdExcitement(ev.godMode ? 0.72 : ev.heavy ? 0.55 : 0.3);
-    } else if (ev.type === 'jab_active' && ev.godMode) {
-      sound.playGodSwing(false);
-    } else if (ev.type === 'push_active' && ev.godMode) {
-      sound.playGodSwing(true);
-    } else if (ev.type === 'blocked_hit') {
-      sound.playBlock();
-      sound.boostCrowdExcitement(0.35);
-    } else if (ev.type === 'dash_start') {
-      sound.playDash();
-    } else if (ev.type === 'ring_out') {
-      sound.playElectrocute();
-      sound.playRingOut();
-    } else if (ev.type === 'ko_explode') {
-      sound.playExplosion();
-    } else if (ev.type === 'round_end') {
-      sound.playCrowdVictory(ev.winner === 'draw');
-    } else if (ev.type === 'energy_gain') {
+    if (
+      ev.type === 'energy_gain' ||
+      ev.type === 'energy_full' ||
+      ev.type === 'god_activate_start' ||
+      ev.type === 'god_mode_end'
+    ) {
       persistEnergy(true);
-    } else if (ev.type === 'energy_full') {
-      sound.playEnergyReady();
-      persistEnergy(true);
-    } else if (ev.type === 'god_activate_start') {
-      sound.playGodActivate();
-      persistEnergy(true);
-    } else if (ev.type === 'god_mode_end') {
-      persistEnergy(true);
-    } else if (ev.type === 'god_blast') {
-      sound.playGodBlast();
-    } else if (ev.type === 'drop_land') {
-      sound.playDropImpact();
     } else if (ev.type === 'god_enemy_respawn') {
       botRed.reset();
     }
   }
 }
+
+function computeEdgeIntensity(): number {
+  if (currState.roundOver) return 0;
+  let maxDist = 0;
+  for (const f of [currState.blue, currState.red]) {
+    if (!f.ringOut && f.hp > 0 && f.dropTimer <= 0) {
+      maxDist = Math.max(maxDist, Math.hypot(f.x, f.y));
+    }
+  }
+  if (maxDist <= EDGE_DANGER_THRESHOLD) return 0;
+  return Math.min(
+    1,
+    (maxDist - EDGE_DANGER_THRESHOLD) / (ARENA_RADIUS - EDGE_DANGER_THRESHOLD),
+  );
+}
+
+let accumulator = 0;
+let lastFrameTime = performance.now();
 
 function frame(now: number): void {
   const rawDt = Math.min(0.1, Math.max(0, (now - lastFrameTime) / 1000));
@@ -324,9 +164,7 @@ function frame(now: number): void {
     if (renderer.hitstopTimer > 0) {
       renderer.hitstopTimer = Math.max(0, renderer.hitstopTimer - rawDt);
     } else {
-      const timeScale = BASE_GAME_SPEED * debug.gameSpeed;
-      const scaledDt = rawDt * timeScale;
-
+      const scaledDt = rawDt * BASE_GAME_SPEED * debug.gameSpeed;
       input.updateTimers(scaledDt, currState.roundOver);
 
       accumulator += scaledDt;
@@ -341,14 +179,8 @@ function frame(now: number): void {
         stepSim(currState, blueCmd, redCmd, events);
         processSimEvents(events);
 
-        // If round auto-restarted on this tick, sync prevState & reset round controllers
         if (currState.roundNumber !== roundBefore) {
-          prevState = cloneSimState(currState);
-          botBlue.reset();
-          botRed.reset();
-          input.resetInput();
-          renderer.resetVisuals();
-          hud.resetEffects();
+          resetRoundControllers();
         }
 
         accumulator -= SIM_DT;
@@ -358,22 +190,7 @@ function frame(now: number): void {
     }
   }
 
-  let edgeIntensity = 0;
-  if (!currState.roundOver) {
-    let maxDist = 0;
-    for (const f of [currState.blue, currState.red]) {
-      if (!f.ringOut && f.hp > 0 && f.dropTimer <= 0) {
-        maxDist = Math.max(maxDist, Math.hypot(f.x, f.y));
-      }
-    }
-    if (maxDist > EDGE_DANGER_THRESHOLD) {
-      edgeIntensity = Math.min(
-        1,
-        (maxDist - EDGE_DANGER_THRESHOLD) / (ARENA_RADIUS - EDGE_DANGER_THRESHOLD),
-      );
-    }
-  }
-  sound.updateAmbient(rawDt, edgeIntensity, debug.paused, currState.roundOver);
+  sound.updateAmbient(rawDt, computeEdgeIntensity(), debug.paused, currState.roundOver);
 
   if (energySaveCooldown > 0) {
     energySaveCooldown = Math.max(0, energySaveCooldown - rawDt);
@@ -381,13 +198,7 @@ function frame(now: number): void {
   persistEnergy(false);
 
   const alpha = debug.paused ? 1 : accumulator / SIM_DT;
-  renderer.render(
-    prevState,
-    currState,
-    alpha,
-    currState.energy,
-    currState.godMode,
-  );
+  renderer.render(prevState, currState, alpha, currState.energy, currState.godMode);
   hud.update(currState, input, debug);
 
   requestAnimationFrame(frame);

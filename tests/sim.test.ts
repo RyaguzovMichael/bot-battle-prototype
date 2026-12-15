@@ -1,43 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BotAI } from '../src/botAi';
-import { InputLogic } from '../src/input';
-import {
-  createInitialSimState,
-  pickGodRespawnPosition,
-  resetRound,
-  stepSim,
-} from '../src/sim';
-import {
-  CURRENT_SAVE_VERSION,
-  GAME_DATA_STORAGE_KEY,
-  StorageLike,
-  loadGameData,
-  saveGameData,
-} from '../src/storage';
 import {
   ABILITY_SPECS,
   ARENA_RADIUS,
   BLOCK_COUNTER_STUN,
-  ControlCommand,
   DROP_IN_DURATION,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
   ENERGY_GAIN_ROUND_WIN,
-  ENERGY_PER_BLOCK,
+  GOD_ABILITY_SPECS,
   GOD_ACTION_ENERGY_COST,
   GOD_ACTIVATION_DURATION,
   GOD_BLAST_KNOCKBACK,
-  GOD_DASH_CD_MULT,
   GOD_INCOMING_KB_MULT,
-  GOD_JAB_DAMAGE,
-  GOD_JAB_EXTRA_REACH,
-  GOD_JAB_KB_MULT,
   GOD_MOVE_SPEED_MULT,
   GOD_PASSIVE_DRAIN_PER_SEC,
-  GOD_PUSH_BLOCKED_KB_MULT,
-  GOD_PUSH_KB_MULT,
   GOD_RESPAWN_EDGE_MARGIN,
   GOD_RESPAWN_MIN_DIST,
   HP_PER_BLOCK,
@@ -45,67 +23,21 @@ import {
   MAX_HP,
   SIM_DT,
   SPAWN_RADIUS,
-  SimEvent,
-  SimState,
-  clamp,
-  getPhaseDuration,
-} from '../src/types';
-
-function idleCmd(lookAngle = 0): ControlCommand {
-  return { moveX: 0, moveY: 0, lookAngle, ability: null };
-}
-
-function groundFighters(state: SimState): void {
-  state.blue.dropTimer = 0;
-  state.red.dropTimer = 0;
-}
-
-function positionCloseForDuel(state: SimState, dist = 52): void {
-  groundFighters(state);
-  state.blue.x = -dist * 0.5;
-  state.blue.y = 0;
-  state.blue.vx = 0;
-  state.blue.vy = 0;
-  state.blue.hitstun = 0;
-  state.blue.lookAngle = 0;
-  state.red.x = dist * 0.5;
-  state.red.y = 0;
-  state.red.vx = 0;
-  state.red.vy = 0;
-  state.red.hitstun = 0;
-  state.red.lookAngle = Math.PI;
-}
-
-function stepTicks(
-  state: SimState,
-  ticks: number,
-  getBlueCmd: (tickIndex: number) => ControlCommand,
-  getRedCmd: (tickIndex: number) => ControlCommand,
-): SimEvent[] {
-  const allEvents: SimEvent[] = [];
-  for (let i = 0; i < ticks; i++) {
-    const tickEvents: SimEvent[] = [];
-    stepSim(state, getBlueCmd(i), getRedCmd(i), tickEvents);
-    allEvents.push(...tickEvents);
-  }
-  return allEvents;
-}
-
-function activateGodModeImmediately(state: SimState): SimEvent[] {
-  groundFighters(state);
-  state.energy = MAX_ENERGY;
-  const freezeTicks = Math.round(GOD_ACTIVATION_DURATION / SIM_DT);
-  const events = stepTicks(
-    state,
-    freezeTicks,
-    (i) => ({ ...idleCmd(0), activateGodMode: i === 0 }),
-    () => idleCmd(Math.PI),
-  );
-  state.red.vx = 0;
-  state.red.vy = 0;
-  state.red.hitstun = 0;
-  return events;
-}
+} from '../src/config';
+import {
+  createInitialSimState,
+  pickGodRespawnPosition,
+  resetRound,
+  stepSim,
+} from '../src/sim/match';
+import { SimEvent, clamp, getPhaseDuration } from '../src/types';
+import {
+  activateGodModeImmediately,
+  groundFighters,
+  idleCmd,
+  positionCloseForDuel,
+  stepTicks,
+} from './helpers';
 
 test('initial sim state starts with full energy ready to unlock God Mode', () => {
   const state = createInitialSimState();
@@ -277,10 +209,10 @@ test('God Mode activation restores Blue HP to full', () => {
 });
 
 test('God Mode jab damage shatters 2 full HP blocks', () => {
-  assert.equal(GOD_JAB_DAMAGE, HP_PER_BLOCK * 2);
+  assert.equal(GOD_ABILITY_SPECS.jab.damage, HP_PER_BLOCK * 2);
 });
 
-test('God Mode jab deals GOD_JAB_DAMAGE on unblocked hit', () => {
+test('God Mode jab deals god-jab damage on unblocked hit', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
   positionCloseForDuel(state);
@@ -295,12 +227,12 @@ test('God Mode jab deals GOD_JAB_DAMAGE on unblocked hit', () => {
 
   const hitEvent = events.find((e) => e.type === 'hit' && e.attacker === 'blue');
   assert.ok(hitEvent && hitEvent.type === 'hit');
-  assert.equal(hitEvent.damage, GOD_JAB_DAMAGE);
-  assert.equal(state.red.hp, startHp - GOD_JAB_DAMAGE);
+  assert.equal(hitEvent.damage, GOD_ABILITY_SPECS.jab.damage);
+  assert.equal(state.red.hp, startHp - GOD_ABILITY_SPECS.jab.damage);
 });
 
-test('God Mode jab hits beyond normal jab reach by one hand diameter', () => {
-  const extendedDist = ABILITY_SPECS.jab.reach + GOD_JAB_EXTRA_REACH * 0.6;
+test('God Mode jab hits beyond normal jab reach using god-jab reach', () => {
+  const extendedDist = (ABILITY_SPECS.jab.reach + GOD_ABILITY_SPECS.jab.reach) * 0.5;
 
   const normalState = createInitialSimState();
   positionCloseForDuel(normalState, extendedDist);
@@ -339,11 +271,11 @@ test('God Mode jab applies stronger knockback and tags hit event as godMode', ()
   const hitEvent = events.find((e) => e.type === 'hit' && e.attacker === 'blue');
   assert.ok(hitEvent && hitEvent.type === 'hit');
   assert.equal(hitEvent.godMode, true);
-  const expectedKb = ABILITY_SPECS.jab.knockback * GOD_JAB_KB_MULT;
+  const expectedKb = GOD_ABILITY_SPECS.jab.knockback;
   assert.ok(Math.abs(godState.red.vx - expectedKb) < 1e-6);
 });
 
-test('God Mode push deals 1.5x knockback on unblocked hit', () => {
+test('God Mode push deals god-push knockback on unblocked hit', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
   positionCloseForDuel(state);
@@ -356,11 +288,10 @@ test('God Mode push deals 1.5x knockback on unblocked hit', () => {
   );
 
   assert.equal(events.some((e) => e.type === 'hit' && e.attacker === 'blue' && e.ability === 'push'), true);
-  const expectedKb = ABILITY_SPECS.push.knockback * GOD_PUSH_KB_MULT;
-  assert.ok(Math.abs(state.red.vx - expectedKb) < 1e-6);
+  assert.ok(Math.abs(state.red.vx - GOD_ABILITY_SPECS.push.knockback) < 1e-6);
 });
 
-test('God Mode push deals 0.5x of standard push knockback against blocking target', () => {
+test('God Mode push deals god-push blockedKnockback against blocking target', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
   positionCloseForDuel(state);
@@ -373,8 +304,7 @@ test('God Mode push deals 0.5x of standard push knockback against blocking targe
   );
 
   assert.equal(events.some((e) => e.type === 'blocked_hit' && e.attacker === 'blue' && e.ability === 'push'), true);
-  const expectedBlockedKb = ABILITY_SPECS.push.knockback * GOD_PUSH_BLOCKED_KB_MULT;
-  assert.ok(Math.abs(state.red.vx - expectedBlockedKb) < 1e-6);
+  assert.ok(Math.abs(state.red.vx - GOD_ABILITY_SPECS.push.blockedKnockback) < 1e-6);
 });
 
 test('God Mode Blue takes half knockback and zero hitstun from Red attacks', () => {
@@ -431,8 +361,7 @@ test('God Mode halves dash cooldown to 0.75s', () => {
   activateGodModeImmediately(state);
 
   stepSim(state, { ...idleCmd(0), ability: 'dash' }, idleCmd(Math.PI), []);
-  const expectedDashCd = ABILITY_SPECS.dash.cooldown * GOD_DASH_CD_MULT;
-  assert.ok(Math.abs(state.blue.cooldowns.dash - expectedDashCd) < 1e-9);
+  assert.ok(Math.abs(state.blue.cooldowns.dash - GOD_ABILITY_SPECS.dash.cooldown) < 1e-9);
 });
 
 test('God Mode doubles block active duration to 0.40s', () => {
@@ -625,252 +554,6 @@ test('jabSeq increments per jab and alternates right and left hands in jab_activ
   assert.equal(ev2.hand, 'left');
 });
 
-test('BotAI.decide with allowAbilities=false returns movement vectors and never selects an ability', () => {
-  const ai = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 50);
-  state.red.action = 'jab';
-  state.red.actionPhase = 'windup';
-  state.red.attackSeq = 1;
-
-  for (let i = 0; i < 20; i++) {
-    const cmd = ai.decide(state.blue, state.red, false);
-    assert.equal(cmd.ability, null);
-    assert.ok(Number.isFinite(cmd.moveX));
-    assert.ok(Number.isFinite(cmd.moveY));
-    assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
-  }
-});
-
-test('InputLogic delegates to BotAI and ignores buffered abilities when God Mode is inactive', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 50);
-
-  input.handleKeyDown('KeyJ', false);
-  input.handleKeyUp('KeyJ');
-  const cmd = input.buildBlueCommand(state, bot);
-  assert.equal(cmd.activateGodMode, undefined);
-
-  // Buffered jab should have been cleared before God Mode activates
-  state.godMode = true;
-  state.godActivationTimer = 0;
-  const godCmd = input.buildBlueCommand(state, bot);
-  assert.equal(godCmd.ability, null);
-});
-
-test('InputLogic triggers activateGodMode on Space when energy is full and consumes request', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  state.energy = MAX_ENERGY;
-
-  input.handleKeyDown('Space', false);
-  const firstCmd = input.buildBlueCommand(state, bot);
-  assert.equal(firstCmd.activateGodMode, true);
-
-  const secondCmd = input.buildBlueCommand(state, bot);
-  assert.equal(secondCmd.activateGodMode, undefined);
-});
-
-test('InputLogic expires buffered Space unlock request after buffer TTL', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-
-  input.handleKeyDown('Space', false);
-  input.updateTimers(0.26, false);
-  state.energy = MAX_ENERGY;
-
-  const cmd = input.buildBlueCommand(state, bot);
-  assert.equal(cmd.activateGodMode, undefined);
-});
-
-test('InputLogic freezes movement and abilities during God Mode activation timer', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  state.godMode = true;
-  state.godActivationTimer = 0.25;
-
-  input.handleKeyDown('KeyW', false);
-  input.handleKeyDown('KeyJ', false);
-  const cmd = input.buildBlueCommand(state, bot);
-
-  assert.equal(cmd.moveX, 0);
-  assert.equal(cmd.moveY, 0);
-  assert.equal(cmd.ability, null);
-});
-
-test('InputLogic uses WASD movement and auto-aims toward Red during God Mode', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  state.godMode = true;
-  state.blue.x = 0;
-  state.blue.y = 0;
-  state.red.x = 0;
-  state.red.y = 100;
-
-  input.handleKeyDown('KeyA', false);
-  input.handleKeyDown('KeyS', false);
-  const cmd = input.buildBlueCommand(state, bot);
-
-  assert.equal(cmd.moveX, -1);
-  assert.equal(cmd.moveY, 1);
-  assert.ok(Math.abs(cmd.lookAngle - Math.PI * 0.5) < 1e-9);
-});
-
-test('InputLogic ignores Arrow keys and falls back to BotAI movement without abilities', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 50);
-  state.godMode = true;
-
-  input.handleKeyDown('ArrowLeft', false);
-  input.handleKeyDown('ArrowUp', false);
-  const cmd = input.buildBlueCommand(state, bot);
-
-  assert.equal(cmd.ability, null);
-  assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
-});
-
-test('InputLogic maps IJKL keys to jab, push, block, and dash during God Mode', () => {
-  const bot = new BotAI(0);
-  const cases: Array<[string, 'jab' | 'push' | 'block' | 'dash']> = [
-    ['KeyJ', 'jab'],
-    ['KeyI', 'push'],
-    ['KeyK', 'block'],
-    ['KeyL', 'dash'],
-  ];
-
-  for (const [code, expected] of cases) {
-    const input = new InputLogic();
-    const state = createInitialSimState();
-    state.godMode = true;
-    input.handleKeyDown(code, false);
-
-    const cmd = input.buildBlueCommand(state, bot);
-    assert.equal(cmd.ability, expected);
-  }
-});
-
-test('InputLogic ignores key repeat for Space and ability buffering', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  state.energy = MAX_ENERGY;
-
-  input.handleKeyDown('Space', true);
-  assert.equal(input.buildBlueCommand(state, bot).activateGodMode, undefined);
-
-  state.godMode = true;
-  input.handleKeyDown('KeyJ', true);
-  input.handleKeyUp('KeyJ');
-  assert.equal(input.buildBlueCommand(state, bot).ability, null);
-});
-
-test('InputLogic resetInput clears buffered actions and pointers while preserving held WASD keys', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  state.godMode = true;
-
-  input.handleKeyDown('KeyD', false);
-  input.handleKeyDown('KeyI', false);
-  input.handleKeyUp('KeyI');
-  input.setPointerAbility(1, 'block');
-  input.setPointerMoveDir(2, 'up');
-
-  input.resetInput();
-
-  assert.equal(input.isMoveDirActive('right'), true);
-  assert.equal(input.isMoveDirActive('up'), false);
-  assert.equal(input.isAbilityInputPressed('block'), false);
-
-  const cmd = input.buildBlueCommand(state, bot);
-  assert.equal(cmd.moveX, 1);
-  assert.equal(cmd.moveY, 0);
-  assert.equal(cmd.ability, null);
-});
-
-test('InputLogic reports active move dirs and ability presses from keyboard and pointers', () => {
-  const input = new InputLogic();
-
-  input.handleKeyDown('KeyW', false);
-  input.setPointerMoveDir(10, 'left');
-  input.handleKeyDown('KeyK', false);
-  input.setPointerAbility(11, 'dash');
-
-  assert.equal(input.isMoveDirActive('up'), true);
-  assert.equal(input.isMoveDirActive('left'), true);
-  assert.equal(input.isMoveDirActive('down'), false);
-  assert.equal(input.isAbilityInputPressed('block'), true);
-  assert.equal(input.isAbilityInputPressed('dash'), true);
-  assert.equal(input.isAbilityInputPressed('jab'), false);
-});
-
-test('InputLogic stops autonomous movement for the rest of God Mode after any move input', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 50);
-  state.godMode = true;
-
-  input.handleKeyDown('KeyW', false);
-  const movingCmd = input.buildBlueCommand(state, bot);
-  assert.equal(movingCmd.moveY, -1);
-
-  input.handleKeyUp('KeyW');
-  const idleAfterInputCmd = input.buildBlueCommand(state, bot);
-  assert.equal(idleAfterInputCmd.moveX, 0);
-  assert.equal(idleAfterInputCmd.moveY, 0);
-  assert.equal(idleAfterInputCmd.ability, null);
-});
-
-test('InputLogic stops autonomous movement for the rest of God Mode after any ability input', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 50);
-  state.godMode = true;
-
-  input.handleKeyDown('KeyJ', false);
-  input.handleKeyUp('KeyJ');
-  const firstCmd = input.buildBlueCommand(state, bot);
-  assert.equal(firstCmd.ability, 'jab');
-  assert.equal(firstCmd.moveX, 0);
-  assert.equal(firstCmd.moveY, 0);
-
-  const followUpCmd = input.buildBlueCommand(state, bot);
-  assert.equal(followUpCmd.moveX, 0);
-  assert.equal(followUpCmd.moveY, 0);
-  assert.equal(followUpCmd.ability, null);
-});
-
-test('InputLogic resets manual takeover flag when God Mode ends', () => {
-  const input = new InputLogic();
-  const bot = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 50);
-  state.godMode = true;
-
-  input.handleKeyDown('KeyD', false);
-  input.buildBlueCommand(state, bot);
-  input.handleKeyUp('KeyD');
-  assert.equal(input.buildBlueCommand(state, bot).moveX, 0);
-
-  // Leave God Mode, then re-enter without player input
-  state.godMode = false;
-  input.buildBlueCommand(state, bot);
-  state.godMode = true;
-
-  const cmd = input.buildBlueCommand(state, bot);
-  assert.equal(cmd.ability, null);
-  assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
-});
 
 test('initial state spawns Blue and Red opposite each other on SPAWN_RADIUS with dropTimer active', () => {
   const state = createInitialSimState();
@@ -927,7 +610,7 @@ test('God Mode keeps round active and drops a new Red enemy on KO', () => {
   const state = createInitialSimState();
   activateGodModeImmediately(state);
   positionCloseForDuel(state);
-  state.red.hp = GOD_JAB_DAMAGE;
+  state.red.hp = GOD_ABILITY_SPECS.jab.damage;
 
   const events = stepTicks(
     state,
@@ -991,7 +674,6 @@ test('pickGodRespawnPosition stays away from arena edge and not too close to Blu
 test('energy gain constants are doubled and round-win bonus equals one fifth of bar', () => {
   assert.equal(ENERGY_GAIN_JAB, 1.3);
   assert.equal(ENERGY_GAIN_PUSH, 1.6);
-  assert.equal(ENERGY_GAIN_ROUND_WIN, ENERGY_PER_BLOCK);
   assert.equal(ENERGY_GAIN_ROUND_WIN, MAX_ENERGY / 5);
 });
 
@@ -1048,165 +730,3 @@ test('losing a round does not grant Blue round-win bonus energy', () => {
   assert.equal(events.some((e) => e.type === 'energy_gain'), false);
 });
 
-test('BotAI holds off attacking during enemy windup when block is ready', () => {
-  const ai = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 52);
-  state.red.action = 'jab';
-  state.red.actionPhase = 'windup';
-  state.red.actionElapsed = 0.05;
-  state.red.attackSeq = 1;
-
-  // Step a few ticks while enemy is still early in windup; bot should stay free to parry
-  for (let i = 0; i < 4; i++) {
-    const cmd = ai.decide(state.blue, state.red, true);
-    assert.equal(cmd.ability, null);
-  }
-});
-
-test('BotAI blocks incoming enemy windup near the arena edge', () => {
-  const origRandom = Math.random;
-  Math.random = () => 0.1;
-  try {
-    const ai = new BotAI(0);
-    const state = createInitialSimState();
-    groundFighters(state);
-    state.blue.x = ARENA_RADIUS - 30;
-    state.blue.y = 0;
-    state.red.x = ARENA_RADIUS - 82;
-    state.red.y = 0;
-    state.red.action = 'push';
-    state.red.actionPhase = 'windup';
-    state.red.actionElapsed = ABILITY_SPECS.push.windup - 0.10;
-    state.red.attackSeq = 2;
-
-    const cmd = ai.decide(state.blue, state.red, true);
-    assert.equal(cmd.ability, 'block');
-  } finally {
-    Math.random = origRandom;
-  }
-});
-
-test('BotAI immediately punishes a stunned enemy with push when ready', () => {
-  const ai = new BotAI(0);
-  const state = createInitialSimState();
-  positionCloseForDuel(state, 52);
-  state.red.hitstun = 0.9;
-
-  const cmd = ai.decide(state.blue, state.red, true);
-  assert.equal(cmd.ability, 'push');
-});
-
-test('BotAI decays consecutive jab chance and breaks endless jab spam', () => {
-  const origRandom = Math.random;
-  // Low random value passes 1.0, 0.5, 0.2, then fails 0.0 on the 4th attempt
-  Math.random = () => 0.1;
-  try {
-    const ai = new BotAI(0);
-    const state = createInitialSimState();
-    positionCloseForDuel(state, 52);
-    state.blue.cooldowns.push = 5;
-    state.blue.cooldowns.dash = 5;
-
-    const chosen: Array<string | null> = [];
-    for (let attempt = 0; attempt < 4; attempt++) {
-      // Advance just enough ticks (3 * 0.05s = 0.15s) to pass normal jab delay (0.094s)
-      let cmd = ai.decide(state.blue, state.red, true);
-      for (let t = 0; t < 3 && cmd.ability === null; t++) {
-        cmd = ai.decide(state.blue, state.red, true);
-      }
-      chosen.push(cmd.ability);
-    }
-
-    assert.deepEqual(chosen, ['jab', 'jab', 'jab', null]);
-  } finally {
-    Math.random = origRandom;
-  }
-});
-
-function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
-  const store = new Map<string, string>();
-  return {
-    store,
-    getItem(key: string): string | null {
-      return store.get(key) ?? null;
-    },
-    setItem(key: string, value: string): void {
-      store.set(key, value);
-    },
-  };
-}
-
-test('saveGameData persists versioned game_data payload and loadGameData restores energy', () => {
-  const storage = createMemoryStorage();
-  saveGameData({ energy: 42.5 }, storage);
-
-  const raw = storage.getItem(GAME_DATA_STORAGE_KEY);
-  assert.ok(raw);
-  const parsed = JSON.parse(raw);
-  assert.equal(parsed.ver, CURRENT_SAVE_VERSION);
-  assert.equal(parsed.data.energy, 42.5);
-
-  const loaded = loadGameData(storage);
-  assert.equal(loaded.energy, 42.5);
-});
-
-test('loadGameData falls back to MAX_ENERGY when storage is empty or corrupted', () => {
-  const emptyStorage = createMemoryStorage();
-  assert.equal(loadGameData(emptyStorage).energy, MAX_ENERGY);
-
-  const badStorage = createMemoryStorage();
-  badStorage.setItem(GAME_DATA_STORAGE_KEY, '{not valid json');
-  assert.equal(loadGameData(badStorage).energy, MAX_ENERGY);
-});
-
-test('loadGameData clamps out-of-range energy values into [0, MAX_ENERGY]', () => {
-  const storage = createMemoryStorage();
-  storage.setItem(
-    GAME_DATA_STORAGE_KEY,
-    JSON.stringify({ ver: 1, data: { energy: 999 } }),
-  );
-  assert.equal(loadGameData(storage).energy, MAX_ENERGY);
-
-  storage.setItem(
-    GAME_DATA_STORAGE_KEY,
-    JSON.stringify({ ver: 1, data: { energy: -25 } }),
-  );
-  assert.equal(loadGameData(storage).energy, 0);
-});
-
-test('loadGameData automatically runs chained migrations from older versions and persists upgraded data', () => {
-  const storage = createMemoryStorage();
-  storage.setItem(
-    GAME_DATA_STORAGE_KEY,
-    JSON.stringify({ ver: 1, data: { energy: 50 } }),
-  );
-
-  const loaded = loadGameData(storage, 3, {
-    1: (data) => ({ ...data, energy: Number(data.energy) + 10, rank: 'bronze' }),
-    2: (data) => ({ ...data, wins: 3 }),
-  });
-
-  assert.equal(loaded.energy, 60);
-  assert.equal(loaded.rank, 'bronze');
-  assert.equal(loaded.wins, 3);
-
-  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
-  assert.equal(persisted.ver, 3);
-  assert.equal(persisted.data.energy, 60);
-  assert.equal(persisted.data.rank, 'bronze');
-  assert.equal(persisted.data.wins, 3);
-});
-
-test('loadGameData reads known fields from newer schema version without downgrading storage', () => {
-  const storage = createMemoryStorage();
-  const original = JSON.stringify({
-    ver: 99,
-    data: { energy: 73, futureFlag: true },
-  });
-  storage.setItem(GAME_DATA_STORAGE_KEY, original);
-
-  const loaded = loadGameData(storage, 1, {});
-  assert.equal(loaded.energy, 73);
-  assert.equal(storage.getItem(GAME_DATA_STORAGE_KEY), original);
-});

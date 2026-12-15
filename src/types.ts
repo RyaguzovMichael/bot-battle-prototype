@@ -1,61 +1,6 @@
-export const ARENA_RADIUS = 230;
-export const SPAWN_RADIUS = 110;
-export const DROP_IN_DURATION = 0.55;
-export const GOD_RESPAWN_MIN_DIST = 105;
-export const GOD_RESPAWN_MAX_DIST = 190;
-export const GOD_RESPAWN_EDGE_MARGIN = 62;
-export const EDGE_DANGER_RATIO = 0.45;
-export const EDGE_DANGER_THRESHOLD = ARENA_RADIUS * (1 - EDGE_DANGER_RATIO);
-export const FIGHTER_RADIUS = 24;
-export const SIM_DT = 0.05; // 20 Hz fixed simulation tick
-export const ROUND_DURATION = 30.0;
-export const ROUND_END_DELAY = 2.8;
-export const HP_BLOCKS = 5;
-export const HP_PER_BLOCK = 2;
-export const MAX_HP = HP_BLOCKS * HP_PER_BLOCK;
-export const BASE_GAME_SPEED = 0.75;
+import { ABILITY_SPECS, GOD_ABILITY_SPECS } from './config';
 
-export const MAX_ENERGY = 100;
-export const ENERGY_BLOCKS = 5;
-export const ENERGY_PER_BLOCK = MAX_ENERGY / ENERGY_BLOCKS;
-export const ENERGY_GAIN_JAB = 1.3;
-export const ENERGY_GAIN_PUSH = 1.6;
-export const ENERGY_GAIN_ROUND_WIN = ENERGY_PER_BLOCK;
-
-export const GOD_PASSIVE_DRAIN_PER_SEC = 2.8;
-export const GOD_ACTION_ENERGY_COST = 3.2;
-export const GOD_ACTIVATION_DURATION = 0.50;
-export const GOD_MOVE_SPEED_MULT = 1.2;
-export const GOD_JAB_DAMAGE = HP_PER_BLOCK * 2;
-export const GOD_JAB_EXTRA_REACH = 14;
-export const GOD_JAB_KB_MULT = 1.45;
-export const GOD_PUSH_KB_MULT = 1.5;
-export const GOD_PUSH_BLOCKED_KB_MULT = 0.5;
-export const GOD_INCOMING_KB_MULT = 0.5;
-export const GOD_DASH_CD_MULT = 0.5;
-export const GOD_BLOCK_ACTIVE_MULT = 2.0;
-export const GOD_BLAST_KNOCKBACK = 680;
-export const BLOCK_COUNTER_STUN = 1.0;
-
-export const PALETTE = {
-  abyssBg: '#0B0E14',
-  gridColor: '#131822',
-  gridStep: 40,
-  arenaFloor: '#181E29',
-  arenaMarkings: '#232B3A',
-  rimCalm: '#38BDF8',
-  rimDanger: '#EF4444',
-  stroke: '#05080F',
-  strokeWidth: 2.5,
-  shadow: 'rgba(0, 0, 0, 0.45)',
-  blueBody: '#0EA5E9',
-  blueVisor: '#E0F2FE',
-  redBody: '#F43F5E',
-  redVisor: '#FFE4E6',
-  overrideAmber: '#F59E0B',
-  overrideGold: '#FCD34D',
-  hitFlash: '#FFFFFF',
-} as const;
+export * from './config';
 
 export type FighterId = 'blue' | 'red';
 export type AbilityType = 'jab' | 'push' | 'block' | 'dash';
@@ -69,54 +14,12 @@ export interface AbilitySpec {
   cooldown: number;
   damage: number;
   knockback: number;
+  blockedKnockback: number;
+  hitstun: number;
   reach: number;
   coneCos: number;
   speed?: number;
 }
-
-export const ABILITY_SPECS: Record<AbilityType, AbilitySpec> = {
-  jab: {
-    windup: 0.40,
-    active: 0.10,
-    recovery: 0.00,
-    cooldown: 0.68,
-    damage: 1,
-    knockback: 270,
-    reach: 64,
-    coneCos: Math.cos((55 * Math.PI) / 180),
-  },
-  push: {
-    windup: 0.60,
-    active: 0.10,
-    recovery: 0.00,
-    cooldown: 1.25,
-    damage: 0,
-    knockback: 580,
-    reach: 68,
-    coneCos: Math.cos((68 * Math.PI) / 180),
-  },
-  block: {
-    windup: 0.00,
-    active: 0.20,
-    recovery: 0.00,
-    cooldown: 1.40,
-    damage: 0,
-    knockback: 0,
-    reach: 0,
-    coneCos: 1,
-  },
-  dash: {
-    windup: 0.00,
-    active: 0.05,
-    recovery: 0.00,
-    cooldown: 1.50,
-    damage: 0,
-    knockback: 0,
-    reach: 0,
-    coneCos: 1,
-    speed: 780,
-  },
-};
 
 export interface FighterState {
   id: FighterId;
@@ -247,19 +150,54 @@ export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
+export function easeOutCubic(t: number): number {
+  const inv = 1 - clamp(t, 0, 1);
+  return 1 - inv * inv * inv;
+}
+
+export function easeOutExpo(t: number): number {
+  const c = clamp(t, 0, 1);
+  return c === 1 ? 1 : 1 - Math.pow(2, -10 * c);
+}
+
+/**
+ * Unconditionally stable sub-stepped semi-implicit Euler damped spring.
+ */
+export function stepSpring(
+  pos: number,
+  vel: number,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number,
+): [number, number] {
+  let rem = Math.min(dt, 0.05);
+  const maxStep = 1 / 120;
+  let p = pos;
+  let v = vel;
+  while (rem > 1e-6) {
+    const h = Math.min(rem, maxStep);
+    const acc = stiffness * (target - p) - damping * v;
+    v += acc * h;
+    p += v * h;
+    rem -= h;
+  }
+  return [p, v];
+}
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export function getEffectiveAbilitySpec(ability: AbilityType, godMode = false): AbilitySpec {
-  const base = ABILITY_SPECS[ability];
-  if (!godMode) return base;
-  if (ability === 'jab') {
-    return { ...base, reach: base.reach + GOD_JAB_EXTRA_REACH };
-  }
-  if (ability === 'block') {
-    return { ...base, active: base.active * GOD_BLOCK_ACTIVE_MULT };
-  }
-  if (ability === 'dash') {
-    return { ...base, cooldown: base.cooldown * GOD_DASH_CD_MULT };
-  }
-  return base;
+  return godMode ? GOD_ABILITY_SPECS[ability] : ABILITY_SPECS[ability];
 }
 
 export function getPhaseDuration(ability: AbilityType, godMode = false): number {

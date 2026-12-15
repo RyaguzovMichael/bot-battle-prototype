@@ -1,0 +1,566 @@
+import { FIGHTER_RADIUS, PALETTE, SCENE_CONFIG } from '../config';
+import { FighterState, clamp } from '../types';
+import type { CrowdVfxEmitter } from './environment';
+
+interface DustMote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  ember: boolean;
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  age: number;
+  life: number;
+  rotation: number;
+  rotSpeed: number;
+}
+
+export interface SmokePuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  age: number;
+  life: number;
+}
+
+interface Afterimage {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  age: number;
+  life: number;
+  startAlpha: number;
+}
+
+interface GhostTrail {
+  x: number;
+  y: number;
+  lookAngle: number;
+  color: string;
+  visorColor: string;
+  age: number;
+  life: number;
+}
+
+export type ShockwaveKind = 'push' | 'shield_ring' | 'edge_flash' | 'god_blast' | 'drop_impact';
+
+interface ShockwaveArc {
+  x: number;
+  y: number;
+  angle: number;
+  color: string;
+  age: number;
+  life: number;
+  kind: ShockwaveKind;
+}
+
+interface WeldingSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  color: string;
+}
+
+interface CrowdChant {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  age: number;
+  life: number;
+}
+
+export interface RadialSparkOptions {
+  x: number;
+  y: number;
+  count: number;
+  minSpeed: number;
+  speedSpread: number;
+  minSize: number;
+  sizeSpread: number;
+  minLife: number;
+  lifeSpread: number;
+  jitterPos?: number;
+  rotSpeedSpread?: number;
+  evenlySpaced?: boolean;
+  colorAt: (index: number) => string;
+}
+
+/**
+ * Centralized VFX particle, smoke, trail, shockwave, crowd spark/chant,
+ * player indicator, and screen-space vignette system.
+ */
+export class VfxSystem implements CrowdVfxEmitter {
+  private dust: DustMote[] = [];
+  private particles: Particle[] = [];
+  private smoke: SmokePuff[] = [];
+  private afterimages: Afterimage[] = [];
+  private ghosts: GhostTrail[] = [];
+  private shockwaves: ShockwaveArc[] = [];
+  private weldSparks: WeldingSpark[] = [];
+  private chants: CrowdChant[] = [];
+
+  constructor() {
+    this.initDust();
+  }
+
+  private initDust(): void {
+    this.dust = [];
+    for (let i = 0; i < SCENE_CONFIG.dustCount; i++) {
+      const ember = i % 5 === 0;
+      this.dust.push({
+        x: (Math.random() - 0.5) * 1400,
+        y: (Math.random() - 0.5) * 900,
+        vx: (Math.random() - 0.5) * 10,
+        vy: -5 - Math.random() * 12,
+        size: ember ? 1.5 + Math.random() * 1.6 : 1.2 + Math.random() * 2.2,
+        alpha: ember ? 0.25 + Math.random() * 0.3 : 0.08 + Math.random() * 0.16,
+        ember,
+      });
+    }
+  }
+
+  reset(): void {
+    this.particles = [];
+    this.smoke = [];
+    this.afterimages = [];
+    this.ghosts = [];
+    this.shockwaves = [];
+    this.weldSparks = [];
+    this.chants = [];
+  }
+
+  addParticle(p: Particle): void {
+    this.particles.push(p);
+  }
+
+  addSmoke(s: SmokePuff): void {
+    this.smoke.push(s);
+  }
+
+  spawnRadialSparks(opts: RadialSparkOptions): void {
+    const jitter = opts.jitterPos ?? 0;
+    const rotSpread = opts.rotSpeedSpread ?? 14;
+    for (let i = 0; i < opts.count; i++) {
+      const ang = opts.evenlySpaced
+        ? (i / opts.count) * Math.PI * 2 + (Math.random() - 0.5) * 0.25
+        : Math.random() * Math.PI * 2;
+      const spd = opts.minSpeed + Math.random() * opts.speedSpread;
+      this.particles.push({
+        x: opts.x + (jitter > 0 ? (Math.random() - 0.5) * jitter : 0),
+        y: opts.y + (jitter > 0 ? (Math.random() - 0.5) * jitter : 0),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: opts.minSize + Math.random() * opts.sizeSpread,
+        color: opts.colorAt(i),
+        age: 0,
+        life: opts.minLife + Math.random() * opts.lifeSpread,
+        rotation: Math.random() * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * rotSpread,
+      });
+    }
+  }
+
+  spawnHandAfterimages(
+    x: number,
+    y: number,
+    angle: number,
+    color: string,
+    mode: 'jab' | 'push',
+    hand: 'left' | 'right' = 'right',
+  ): void {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const rightX = -sin;
+    const rightY = cos;
+
+    if (mode === 'jab') {
+      const handSign = hand === 'left' ? -1 : 1;
+      for (let i = 0; i < 4; i++) {
+        const f = (i + 1) / 4;
+        const fwd = 14 + f * 36;
+        const lat = handSign * (15 - f * 7);
+        this.afterimages.push({
+          x: x + cos * fwd + rightX * lat,
+          y: y + sin * fwd + rightY * lat,
+          radius: 3.8 + f * 2.6,
+          color,
+          age: (3 - i) * 0.02,
+          life: 0.18,
+          startAlpha: 0.12 + f * 0.38,
+        });
+      }
+      return;
+    }
+
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const f = (i + 1) / 4;
+        const fwd = 10 + f * 36;
+        const lat = side * (8 + f * 6);
+        this.afterimages.push({
+          x: x + cos * fwd + rightX * lat,
+          y: y + sin * fwd + rightY * lat,
+          radius: 3.8 + f * 2.6,
+          color,
+          age: (3 - i) * 0.02,
+          life: 0.18,
+          startAlpha: 0.12 + f * 0.38,
+        });
+      }
+    }
+  }
+
+  spawnGhost(x: number, y: number, lookAngle: number, isBlue: boolean): void {
+    this.ghosts.push({
+      x,
+      y,
+      lookAngle,
+      color: isBlue ? PALETTE.blueBody : PALETTE.redBody,
+      visorColor: isBlue ? PALETTE.blueVisor : PALETTE.redVisor,
+      age: 0,
+      life: 0.22,
+    });
+  }
+
+  spawnShockwave(
+    x: number,
+    y: number,
+    angle: number,
+    color: string,
+    life: number,
+    kind: ShockwaveKind,
+  ): void {
+    this.shockwaves.push({ x, y, angle, color, age: 0, life, kind });
+  }
+
+  spawnWeldSparks(x: number, y: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 25 + Math.random() * 55;
+      this.weldSparks.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 15,
+        age: 0,
+        life: 0.25 + Math.random() * 0.2,
+        color: Math.random() > 0.4 ? '#FCD34D' : '#FB923C',
+      });
+    }
+  }
+
+  spawnChant(x: number, y: number, text: string, color: string): void {
+    this.chants.push({ x, y, vy: -13, text, color, age: 0, life: 1.55 });
+  }
+
+  update(dt: number): void {
+    for (const m of this.dust) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.y < -460) m.y = 460;
+      if (m.x < -720) m.x = 720;
+      if (m.x > 720) m.x = -720;
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.exp(-5.5 * dt);
+      p.vy *= Math.exp(-5.5 * dt);
+      p.rotation += p.rotSpeed * dt;
+    }
+
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const s = this.smoke[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        this.smoke.splice(i, 1);
+        continue;
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= Math.exp(-3.5 * dt);
+      s.vy *= Math.exp(-3.5 * dt);
+      s.radius += dt * 11;
+    }
+
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].age += dt;
+      if (this.afterimages[i].age >= this.afterimages[i].life) this.afterimages.splice(i, 1);
+    }
+
+    for (let i = this.ghosts.length - 1; i >= 0; i--) {
+      this.ghosts[i].age += dt;
+      if (this.ghosts[i].age >= this.ghosts[i].life) this.ghosts.splice(i, 1);
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      this.shockwaves[i].age += dt;
+      if (this.shockwaves[i].age >= this.shockwaves[i].life) this.shockwaves.splice(i, 1);
+    }
+
+    for (let i = this.weldSparks.length - 1; i >= 0; i--) {
+      const sp = this.weldSparks[i];
+      sp.age += dt;
+      if (sp.age >= sp.life) {
+        this.weldSparks.splice(i, 1);
+        continue;
+      }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 90 * dt;
+    }
+
+    for (let i = this.chants.length - 1; i >= 0; i--) {
+      const c = this.chants[i];
+      c.age += dt;
+      c.y += c.vy * dt;
+      if (c.age >= c.life) this.chants.splice(i, 1);
+    }
+  }
+
+  drawDustAndEmbers(
+    ctx: CanvasRenderingContext2D,
+    camX: number,
+    camY: number,
+    viewW: number,
+    viewH: number,
+    totalTime: number,
+  ): void {
+    const halfW = viewW * 0.55;
+    const halfH = viewH * 0.55;
+    for (const m of this.dust) {
+      if (Math.abs(m.x - camX) > halfW || Math.abs(m.y - camY) > halfH) continue;
+      if (m.ember) {
+        const flicker = 0.7 + 0.3 * Math.sin(totalTime * 11 + m.x);
+        ctx.fillStyle = `rgba(251, 146, 60, ${(m.alpha * flicker).toFixed(3)})`;
+      } else {
+        ctx.fillStyle = `rgba(148, 163, 184, ${m.alpha.toFixed(3)})`;
+      }
+      ctx.fillRect(m.x, m.y, m.size, m.size);
+    }
+  }
+
+  drawGroundVfx(ctx: CanvasRenderingContext2D): void {
+    // Smoke puffs
+    for (const s of this.smoke) {
+      const p = clamp(s.age / s.life, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = s.alpha * (1 - p);
+      ctx.fillStyle = '#0F172A';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Dash ghosts
+    for (const g of this.ghosts) {
+      const alpha = (1 - g.age / g.life) * 0.42;
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.lookAngle);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = g.color;
+      ctx.beginPath();
+      ctx.roundRect(-11, -17, 22, 34, 8);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-9, -9, 18, 18, 5);
+      ctx.fill();
+      ctx.fillStyle = g.visorColor;
+      ctx.fillRect(4, -6, 4, 12);
+      ctx.restore();
+    }
+
+    // Attack hand afterimages
+    for (const a of this.afterimages) {
+      const lifeRatio = 1 - clamp(a.age / a.life, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a.startAlpha * lifeRatio;
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.radius * (0.65 + 0.35 * lifeRatio), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawCrowdVfx(ctx: CanvasRenderingContext2D): void {
+    for (const sp of this.weldSparks) {
+      const a = 1 - clamp(sp.age / sp.life, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = sp.color;
+      ctx.fillRect(sp.x - 1, sp.y - 1, 2.2, 2.2);
+      ctx.restore();
+    }
+
+    for (const c of this.chants) {
+      const p = clamp(c.age / c.life, 0, 1);
+      const alpha = p < 0.12 ? p / 0.12 : p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.font = '800 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#05080F';
+      ctx.fillText(c.text, c.x + 1, c.y + 1);
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, c.x, c.y);
+      ctx.restore();
+    }
+  }
+
+  drawTopVfx(ctx: CanvasRenderingContext2D): void {
+    // Shockwaves
+    for (const s of this.shockwaves) {
+      const p = clamp(s.age / s.life, 0, 1);
+      const alpha = 1 - p;
+
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 12;
+
+      if (s.kind === 'push') {
+        ctx.rotate(s.angle);
+        ctx.lineWidth = 4 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, 14 + p * 34, -0.78, 0.78);
+        ctx.stroke();
+      } else if (s.kind === 'shield_ring') {
+        ctx.lineWidth = 3 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 10 + p * 26, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (s.kind === 'god_blast') {
+        ctx.lineWidth = 6 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 + p * (235 - 18), 0, Math.PI * 2);
+        ctx.stroke();
+
+        const innerR = 12 + p * 200;
+        ctx.strokeStyle = '#38BDF8';
+        ctx.shadowColor = '#38BDF8';
+        ctx.lineWidth = 3 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.shadowColor = '#FFFFFF';
+        ctx.lineWidth = 1.4 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (s.kind === 'drop_impact') {
+        ctx.lineWidth = 3.5 * (1 - p * 0.6);
+        ctx.beginPath();
+        ctx.arc(0, 0, 14 + p * 38, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = 5 * (1 - p * 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 12 + p * 52, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Sparks & impact particles
+    for (const p of this.particles) {
+      const lifeRatio = 1 - clamp(p.age / p.life, 0, 1);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      ctx.globalAlpha = lifeRatio;
+      ctx.fillStyle = p.color;
+      const sz = p.size * (0.4 + 0.6 * lifeRatio);
+      ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
+      ctx.restore();
+    }
+  }
+
+  drawPlayerTriangle(
+    ctx: CanvasRenderingContext2D,
+    blue: FighterState,
+    shattered: boolean,
+    totalTime: number,
+  ): void {
+    if (blue.ringOut || shattered || blue.dropTimer > 0) return;
+
+    const bob = Math.sin(totalTime * 5.2) * 2.2;
+    const tipY = blue.y - FIGHTER_RADIUS - 11 + bob;
+    const halfW = 6.2;
+    const height = 8.5;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(blue.x, tipY);
+    ctx.lineTo(blue.x - halfW, tipY - height);
+    ctx.lineTo(blue.x + halfW, tipY - height);
+    ctx.closePath();
+
+    ctx.shadowColor = PALETTE.blueBody;
+    ctx.shadowBlur = 9;
+    ctx.fillStyle = '#38BDF8';
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = PALETTE.stroke;
+    ctx.lineWidth = 1.7;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawGodVignette(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    totalTime: number,
+  ): void {
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    const outerR = Math.hypot(cx, cy) * 1.06;
+    const innerR = Math.min(width, height) * 0.28;
+    const pulse = 0.88 + 0.12 * Math.sin(totalTime * 6.5);
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+    grad.addColorStop(0, 'rgba(14, 165, 233, 0)');
+    grad.addColorStop(0.55, `rgba(14, 165, 233, ${(0.07 * pulse).toFixed(3)})`);
+    grad.addColorStop(0.82, `rgba(14, 165, 233, ${(0.22 * pulse).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(56, 189, 248, ${(0.38 * pulse).toFixed(3)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+}

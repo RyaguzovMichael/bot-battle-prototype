@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "esbuild tests/sim.test.ts --bundle --platform=node --format=esm --outfile=/tmp/battler-sim-test.mjs && node --test /tmp/battler-sim-test.mjs"
+    "test": "node scripts/run-tests.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.2",

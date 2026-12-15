@@ -1,13 +1,9 @@
-import {
-  ABILITY_SPECS,
-  ARENA_RADIUS,
-  AbilityType,
-  ControlCommand,
-  FighterState,
-  SIM_DT,
-} from './types';
+import { ABILITY_SPECS, AI_CONFIG, ARENA_RADIUS, SIM_DT } from '../config';
+import type { AbilityType, ControlCommand, FighterState } from '../types';
 
-const REPEAT_JAB_CHANCES = [0.8, 0.5, 0.2, 0.0] as const;
+function randomRange(min: number, max: number): number {
+  return min + Math.random() * Math.max(0, max - min);
+}
 
 export class BotAI {
   private strafeDir: number;
@@ -19,30 +15,43 @@ export class BotAI {
 
   constructor(seedOffset = 0) {
     this.strafeDir = seedOffset % 2 === 0 ? 1 : -1;
-    this.strafeTimer = 0.7 + Math.random() * 0.7;
-    this.attackDelayTimer = 0.05 + Math.random() * 0.13;
-    this.preferredRange = 68 + Math.random() * 14;
+    this.strafeTimer = randomRange(AI_CONFIG.timers.strafeMin, AI_CONFIG.timers.strafeMax);
+    this.attackDelayTimer = randomRange(
+      AI_CONFIG.timers.initAttackDelayMin,
+      AI_CONFIG.timers.initAttackDelayMax,
+    );
+    this.preferredRange = randomRange(
+      AI_CONFIG.offense.preferredRangeMin,
+      AI_CONFIG.offense.preferredRangeMax,
+    );
   }
 
   reset(): void {
     this.strafeDir = Math.random() < 0.5 ? 1 : -1;
-    this.strafeTimer = 0.6 + Math.random() * 0.8;
-    this.attackDelayTimer = 0.05 + Math.random() * 0.13;
+    this.strafeTimer = randomRange(AI_CONFIG.timers.strafeMin, AI_CONFIG.timers.strafeMax);
+    this.attackDelayTimer = randomRange(
+      AI_CONFIG.timers.initAttackDelayMin,
+      AI_CONFIG.timers.initAttackDelayMax,
+    );
     this.reactedEnemyAttackSeq = -1;
-    this.preferredRange = 68 + Math.random() * 14;
+    this.preferredRange = randomRange(
+      AI_CONFIG.offense.preferredRangeMin,
+      AI_CONFIG.offense.preferredRangeMax,
+    );
     this.consecutiveJabs = 0;
   }
 
   private getNextJabChance(): number {
-    const idx = Math.min(this.consecutiveJabs, REPEAT_JAB_CHANCES.length - 1);
-    return REPEAT_JAB_CHANCES[idx];
+    const chances = AI_CONFIG.repeatJabChances;
+    const idx = Math.min(this.consecutiveJabs, chances.length - 1);
+    return chances[idx];
   }
 
   decide(self: FighterState, enemy: FighterState, allowAbilities = true): ControlCommand {
     this.strafeTimer -= SIM_DT;
     if (this.strafeTimer <= 0) {
       this.strafeDir *= -1;
-      this.strafeTimer = 0.6 + Math.random() * 0.8;
+      this.strafeTimer = randomRange(AI_CONFIG.timers.strafeMin, AI_CONFIG.timers.strafeMax);
     }
 
     if (this.attackDelayTimer > 0) {
@@ -78,10 +87,9 @@ export class BotAI {
         ? ABILITY_SPECS[enemy.action].windup - enemy.actionElapsed
         : Infinity;
     const blockReady = self.cooldowns.block <= 0;
-    const blockWindow = ABILITY_SPECS.block.active * 0.85; // 0.17s — fires right before impact
-    const inBlockRange = enemyDist < 88;
+    const blockWindow = ABILITY_SPECS.block.active * AI_CONFIG.defense.blockWindowRatio;
+    const inBlockRange = enemyDist < AI_CONFIG.defense.blockRange;
 
-    // Decide once per enemy swing whether we intend to bait & block it (85% normal, 92% near edge or vs push)
     const shouldBaitBlock =
       effectiveAllowAbilities &&
       enemyWindingUp &&
@@ -101,7 +109,9 @@ export class BotAI {
     ) {
       this.reactedEnemyAttackSeq = enemy.attackSeq;
       const reactionChance =
-        distToEdge < 55 || enemy.action === 'push' ? 0.92 : 0.85;
+        distToEdge < AI_CONFIG.edge.highReactionDist || enemy.action === 'push'
+          ? AI_CONFIG.defense.reactionChanceEdgeOrPush
+          : AI_CONFIG.defense.reactionChanceNormal;
       if (Math.random() < reactionChance) {
         if (blockReady) {
           reactiveBlockOrDash = 'block';
@@ -111,12 +121,11 @@ export class BotAI {
       }
     }
 
-    // Priority 1: Edge instinct (< 45px from arena rim) — still blocks incoming strikes!
-    if (distToEdge < 45 && myCenterDist > 0.001) {
+    // Priority 1: Edge instinct — still blocks incoming strikes
+    if (distToEdge < AI_CONFIG.edge.instinctDist && myCenterDist > 0.001) {
       const toCenterX = -self.x / myCenterDist;
       const toCenterY = -self.y / myCenterDist;
 
-      // Arc around enemy if enemy blocks the direct path to center
       const tangentX = -toCenterY * this.strafeDir;
       const tangentY = toCenterX * this.strafeDir;
       const enemyBlocksCenter =
@@ -135,7 +144,7 @@ export class BotAI {
         this.consecutiveJabs = 0;
       } else if (
         effectiveAllowAbilities &&
-        distToEdge < 26 &&
+        distToEdge < AI_CONFIG.edge.emergencyDashDist &&
         self.cooldowns.dash <= 0 &&
         self.action === null
       ) {
@@ -161,11 +170,15 @@ export class BotAI {
     // Priority 3: Positioning & Strafe (close in immediately to punish stunned enemy)
     const perpX = -dirToEnemyY * this.strafeDir;
     const perpY = dirToEnemyX * this.strafeDir;
-    const enemyStunned = enemy.hitstun > 0.25;
+    const enemyStunned = enemy.hitstun > AI_CONFIG.offense.enemyStunnedThreshold;
 
     const readyToAttack =
       enemyStunned || self.cooldowns.jab <= 0 || self.cooldowns.push <= 0;
-    const targetDist = enemyStunned ? 48 : readyToAttack ? 56 : this.preferredRange;
+    const targetDist = enemyStunned
+      ? AI_CONFIG.offense.stunnedTargetDist
+      : readyToAttack
+        ? AI_CONFIG.offense.readyTargetDist
+        : this.preferredRange;
 
     if (enemyDist > targetDist + 10) {
       moveX = dirToEnemyX * (enemyStunned ? 0.98 : 0.88) + perpX * (enemyStunned ? 0.12 : 0.35);
@@ -178,8 +191,7 @@ export class BotAI {
       moveY = perpY * 0.85 + dirToEnemyY * 0.15;
     }
 
-    // Priority 4: Attack decision when in strike range (< 64px)
-    // Hold attack while waiting to parry an incoming windup with ready block
+    // Priority 4: Attack decision when in strike range
     const waitingToParry =
       shouldBaitBlock && enemy.attackSeq !== this.reactedEnemyAttackSeq;
 
@@ -187,7 +199,7 @@ export class BotAI {
       effectiveAllowAbilities &&
       ability === null &&
       !waitingToParry &&
-      enemyDist < 64 &&
+      enemyDist < AI_CONFIG.offense.strikeRange &&
       self.action === null &&
       self.hitstun <= 0 &&
       (enemyStunned || this.attackDelayTimer <= 0)
@@ -197,37 +209,46 @@ export class BotAI {
 
       if (!enemyBlocking) {
         const enemyCloserToEdge =
-          enemyCenterDist > myCenterDist + 10 || enemyCenterDist > 135;
+          enemyCenterDist > myCenterDist + AI_CONFIG.offense.pushEnemyEdgeMargin ||
+          enemyCenterDist > AI_CONFIG.offense.pushEnemyCenterDist;
+        const nextDelay = () =>
+          randomRange(AI_CONFIG.timers.attackDelayMin, AI_CONFIG.timers.attackDelayMax);
 
         if ((enemyStunned || enemyCloserToEdge) && self.cooldowns.push <= 0) {
           ability = 'push';
           this.consecutiveJabs = 0;
-          this.attackDelayTimer = 0.08 + Math.random() * 0.14;
+          this.attackDelayTimer = nextDelay();
         } else if (self.cooldowns.jab <= 0) {
           if (Math.random() < this.getNextJabChance()) {
             ability = 'jab';
             this.consecutiveJabs += 1;
-            this.attackDelayTimer = 0.08 + Math.random() * 0.14;
+            this.attackDelayTimer = nextDelay();
           } else {
             // Break jab-trade loop: mix in push, lateral dash, or a brief footsies reset
             this.consecutiveJabs = 0;
             if (self.cooldowns.push <= 0) {
               ability = 'push';
               this.attackDelayTimer = 0.1 + Math.random() * 0.14;
-            } else if (self.cooldowns.dash <= 0 && Math.random() < 0.45) {
+            } else if (
+              self.cooldowns.dash <= 0 &&
+              Math.random() < AI_CONFIG.offense.breakLoopDashChance
+            ) {
               ability = 'dash';
               moveX = -dirToEnemyX * 0.45 + perpX * 0.89;
               moveY = -dirToEnemyY * 0.45 + perpY * 0.89;
               this.attackDelayTimer = 0.2 + Math.random() * 0.15;
             } else {
               this.strafeDir *= -1;
-              this.attackDelayTimer = 0.4 + Math.random() * 0.25;
+              this.attackDelayTimer = randomRange(
+                AI_CONFIG.timers.footsiesResetMin,
+                AI_CONFIG.timers.footsiesResetMax,
+              );
             }
           }
         } else if (self.cooldowns.push <= 0) {
           ability = 'push';
           this.consecutiveJabs = 0;
-          this.attackDelayTimer = 0.08 + Math.random() * 0.14;
+          this.attackDelayTimer = nextDelay();
         }
       }
     }
