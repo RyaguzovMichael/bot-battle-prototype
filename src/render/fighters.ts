@@ -87,6 +87,11 @@ export interface FighterVisual {
   godSparkTimer: number;
   shattered: boolean;
   electrocuteTime: number;
+  pendingBlockStun: boolean;
+  stunActive: boolean;
+  stunElapsed: number;
+  stunHeadTilt: number;
+  stunSparkTimer: number;
 }
 
 const SCRAP_PART_KINDS: readonly ScrapPartKind[] = [
@@ -129,7 +134,43 @@ function createFighterVisual(): FighterVisual {
     godSparkTimer: 0,
     shattered: false,
     electrocuteTime: 0,
+    pendingBlockStun: false,
+    stunActive: false,
+    stunElapsed: 0,
+    stunHeadTilt: 1,
+    stunSparkTimer: 0,
   };
+}
+
+const STUN_VISUAL_MIN_HITSTUN = 0.35;
+
+/**
+ * Returns optic glow power in [0, 1] during stun:
+ * quick power-down right after the impact flash, completely dark through stun,
+ * then a brief mechanical reboot flicker right before recovery.
+ */
+export function computeStunEyePower(f: FighterState, v: FighterVisual): number {
+  if (!v.stunActive || f.hitstun <= 0) return 1;
+
+  // Brief power-down drop right after the initial hit-flash clears
+  if (v.stunElapsed < 0.11) {
+    const downT = clamp((v.stunElapsed - 0.04) / 0.07, 0, 1);
+    return 1 - downT;
+  }
+
+  // Reboot flicker over the final recovery window (0.22s -> 0.05s)
+  if (f.hitstun < 0.22) {
+    const wakeT = clamp((0.22 - f.hitstun) / 0.17, 0, 1);
+    if (wakeT < 0.24) {
+      return (wakeT / 0.24) * 0.52;
+    }
+    if (wakeT < 0.44) {
+      return 0.08;
+    }
+    return 0.28 + 0.72 * ((wakeT - 0.44) / 0.56);
+  }
+
+  return 0;
 }
 
 function roundRectPath(
@@ -220,12 +261,23 @@ export class FighterRenderer {
     v.headRotVel += (Math.random() > 0.5 ? 1 : -1) * (heavy ? 8.5 : 5.5);
   }
 
-  applyBlockedImpulse(attacker: FighterId, target: FighterId): void {
+  applyBlockedImpulse(
+    attacker: FighterId,
+    target: FighterId,
+    dirX = 0,
+    dirY = 0,
+  ): void {
     this.visuals[target].handBounceVel = -120;
-    this.visuals[attacker].hitFlashTimer = Math.max(
-      this.visuals[attacker].hitFlashTimer,
-      0.06,
-    );
+    const av = this.visuals[attacker];
+    av.hitFlashTimer = Math.max(av.hitFlashTimer, 0.06);
+    av.pendingBlockStun = true;
+    if (dirX !== 0 || dirY !== 0) {
+      av.headVelX -= dirX * 72;
+      av.headVelY -= dirY * 72;
+      av.headOffX = clamp(av.headOffX - dirX * 4.2, -10, 10);
+      av.headOffY = clamp(av.headOffY - dirY * 4.2, -10, 10);
+    }
+    av.headRotVel += (Math.random() > 0.5 ? 1 : -1) * 6.5;
   }
 
   startElectrocution(loser: FighterId): void {
@@ -308,6 +360,11 @@ export class FighterRenderer {
           ? b.actionElapsed * alpha
           : b.actionElapsed;
 
+    const hitstun =
+      b.hitstun <= a.hitstun
+        ? a.hitstun + (b.hitstun - a.hitstun) * alpha
+        : b.hitstun;
+
     return {
       ...b,
       x: a.x + (b.x - a.x) * alpha,
@@ -316,6 +373,7 @@ export class FighterRenderer {
       moveAngle: lerpAngle(a.moveAngle, b.moveAngle, alpha),
       stepPhase: a.stepPhase + (b.stepPhase - a.stepPhase) * alpha,
       dropTimer: a.dropTimer + (b.dropTimer - a.dropTimer) * alpha,
+      hitstun,
       actionElapsed,
       actionPhase: b.action
         ? computeActionPhase(b.action, actionElapsed, b.godMode)
@@ -382,11 +440,67 @@ export class FighterRenderer {
     celebrating: boolean,
     vfx: VfxSystem,
     decals: DecalLayer,
+    roundOver = false,
   ): void {
     const v = this.visuals[f.id];
 
     if (v.hitFlashTimer > 0) {
       v.hitFlashTimer = Math.max(0, v.hitFlashTimer - dt);
+    }
+
+    // Track full stun visual state (block counter-stun or any long stun)
+    const canBeStunned =
+      !roundOver && !f.ringOut && f.dropTimer <= 0 && f.hp > 0 && f.hitstun > 0;
+    const enteringStun =
+      canBeStunned &&
+      (v.pendingBlockStun || (!v.stunActive && f.hitstun >= STUN_VISUAL_MIN_HITSTUN));
+    v.pendingBlockStun = false;
+
+    if (!canBeStunned) {
+      v.stunActive = false;
+      v.stunElapsed = 0;
+      v.stunSparkTimer = 0;
+    } else if (enteringStun) {
+      v.stunActive = true;
+      v.stunElapsed = 0;
+      v.stunHeadTilt = Math.random() > 0.5 ? 1 : -1;
+      v.stunSparkTimer = 0.1;
+    } else if (v.stunActive) {
+      v.stunElapsed += dt;
+    }
+
+    // Occasional tiny short-circuit sparks & faint smoke wisp while stunned
+    if (v.stunActive && f.hitstun > 0.14) {
+      v.stunSparkTimer -= dt;
+      if (v.stunSparkTimer <= 0) {
+        v.stunSparkTimer = 0.2 + Math.random() * 0.14;
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 38 + Math.random() * 48;
+        vfx.addParticle({
+          x: f.x + v.headOffX + Math.cos(ang) * 7,
+          y: f.y + v.headOffY + Math.sin(ang) * 7,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 1.9 + Math.random() * 1.1,
+          color: Math.random() > 0.4 ? '#7DD3FC' : '#E0F2FE',
+          age: 0,
+          life: 0.14 + Math.random() * 0.08,
+          rotation: Math.random() * Math.PI,
+          rotSpeed: (Math.random() - 0.5) * 12,
+        });
+        if (Math.random() < 0.35) {
+          vfx.addSmoke({
+            x: f.x + v.headOffX + (Math.random() - 0.5) * 6,
+            y: f.y + v.headOffY - 4,
+            vx: (Math.random() - 0.5) * 12,
+            vy: -14 - Math.random() * 10,
+            radius: 2.4 + Math.random() * 1.4,
+            alpha: 0.2,
+            age: 0,
+            life: 0.34 + Math.random() * 0.14,
+          });
+        }
+      }
     }
 
     if (f.ringOut) {
@@ -507,7 +621,17 @@ export class FighterRenderer {
     v.headOffX = clamp(v.headOffX, -10, 10);
     v.headOffY = clamp(v.headOffY, -10, 10);
 
-    [v.headRot, v.headRotVel] = stepSpring(v.headRot, v.headRotVel, 0, kHead, cHead, dt);
+    const headRotTarget = v.stunActive ? v.stunHeadTilt * 0.22 : 0;
+    const kHeadRot = v.stunActive ? 150 : kHead;
+    const cHeadRot = v.stunActive ? 18 : cHead;
+    [v.headRot, v.headRotVel] = stepSpring(
+      v.headRot,
+      v.headRotVel,
+      headRotTarget,
+      kHeadRot,
+      cHeadRot,
+      dt,
+    );
     v.headRot = clamp(v.headRot, -0.5, 0.5);
 
     [v.handBounce, v.handBounceVel] = stepSpring(v.handBounce, v.handBounceVel, 0, 320, 26, dt);
@@ -550,11 +674,12 @@ export class FighterRenderer {
   }
 
   computeTargetPose(f: FighterState, celebrating = false): FighterRenderPose {
+    const stunned = !celebrating && this.visuals[f.id].stunActive && f.hitstun > 0;
     const pose: FighterRenderPose = {
-      leftX: celebrating ? 0 : 14,
-      leftY: celebrating ? -21 : -15,
-      rightX: celebrating ? 0 : 14,
-      rightY: celebrating ? 21 : 15,
+      leftX: celebrating ? 0 : stunned ? 5 : 14,
+      leftY: celebrating ? -21 : stunned ? -18.5 : -15,
+      rightX: celebrating ? 0 : stunned ? 5 : 14,
+      rightY: celebrating ? 21 : stunned ? 18.5 : 15,
       bodyTwist: 0,
       scaleX: 1,
       scaleY: 1,
@@ -689,13 +814,24 @@ export class FighterRenderer {
     const godScale = godActive ? 1.08 : 1.0;
     const celebBodyScale = (celebrating ? 1 + 0.025 * pump : 1) * godScale;
     const handScale = celebrating ? 1.0 + 0.24 * pump : 1;
+    const eyePower = computeStunEyePower(f, v);
     const idleBob =
-      f.speed < 12 && !f.action && !celebrating && !electrocuting
+      f.speed < 12 && !f.action && !celebrating && !electrocuting && !v.stunActive
         ? Math.sin(totalTime * 3.8 + (isBlue ? 0 : 1.7)) * 1.1
         : 0;
 
-    const shudderX = electrocuting ? Math.sin(totalTime * 95) * 3.5 : 0;
-    const shudderY = electrocuting ? Math.cos(totalTime * 113) * 3.5 : 0;
+    let shudderX = electrocuting ? Math.sin(totalTime * 95) * 3.5 : 0;
+    let shudderY = electrocuting ? Math.cos(totalTime * 113) * 3.5 : 0;
+    if (!electrocuting && v.stunActive && f.hitstun > 0) {
+      const entryBuzz = clamp(1 - v.stunElapsed / 0.22, 0, 1);
+      const midTwitch =
+        v.stunElapsed > 0.36 && v.stunElapsed < 0.43 ? 0.55 : 0;
+      const stunAmp = Math.max(entryBuzz * 1.15, midTwitch);
+      if (stunAmp > 0.01) {
+        shudderX += Math.sin(totalTime * 78) * stunAmp;
+        shudderY += Math.cos(totalTime * 92) * stunAmp;
+      }
+    }
 
     const isDropping = f.dropTimer > 0 && !f.ringOut;
     let dropOffsetY = 0;
@@ -787,7 +923,7 @@ export class FighterRenderer {
     }
     ctx.rotate(f.lookAngle + pose.bodyTwist);
 
-    this.drawChassis(ctx, f, pose, isBlue, flash, godActive, bodyColor, totalTime);
+    this.drawChassis(ctx, f, pose, isBlue, flash, godActive, bodyColor, totalTime, eyePower);
 
     if (f.action === 'block' && f.actionPhase === 'active') {
       this.drawEnergyShield(ctx, isBlue, godActive, totalTime);
@@ -803,7 +939,7 @@ export class FighterRenderer {
     ctx.restore();
 
     // 3. Head + optic lenses (world-space spring displacement)
-    this.drawHead(ctx, f, v, pose, isBlue, isDash, flash, bodyColor, visorColor);
+    this.drawHead(ctx, f, v, pose, isBlue, isDash, flash, bodyColor, visorColor, eyePower);
 
     // 4. Darken fighter as they drop into the abyss
     if (f.ringOut && v.ringOutFall > 0) {
@@ -825,6 +961,7 @@ export class FighterRenderer {
     godActive: boolean,
     bodyColor: string,
     totalTime: number,
+    eyePower: number,
   ): void {
     ctx.save();
     ctx.scale(pose.scaleX, pose.scaleY);
@@ -838,15 +975,25 @@ export class FighterRenderer {
       ctx.lineTo(-19, -13 + antWobble);
       ctx.stroke();
 
-      ctx.fillStyle = godActive ? '#E0F2FE' : '#38BDF8';
-      if (godActive) {
-        ctx.shadowColor = '#38BDF8';
-        ctx.shadowBlur = 12;
-      }
+      const ledR = godActive ? 2.6 : 1.9;
+      ctx.fillStyle = '#1E293B';
       ctx.beginPath();
-      ctx.arc(-19, -13 + antWobble, godActive ? 2.6 : 1.9, 0, Math.PI * 2);
+      ctx.arc(-19, -13 + antWobble, ledR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
+
+      if (eyePower > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = eyePower;
+        ctx.fillStyle = godActive ? '#E0F2FE' : '#38BDF8';
+        if (godActive) {
+          ctx.shadowColor = '#38BDF8';
+          ctx.shadowBlur = 12 * eyePower;
+        }
+        ctx.beginPath();
+        ctx.arc(-19, -13 + antWobble, ledR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     } else if (!isBlue && !flash) {
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 2.4;
@@ -1107,6 +1254,7 @@ export class FighterRenderer {
     flash: boolean,
     bodyColor: string,
     visorColor: string,
+    eyePower: number,
   ): void {
     ctx.save();
     ctx.translate(v.headOffX, v.headOffY);
@@ -1135,15 +1283,25 @@ export class FighterRenderer {
       roundRectPath(ctx, 3 + headLag, -7, 6, 14, 2);
       ctx.fill();
 
-      ctx.save();
-      ctx.fillStyle = visorColor;
-      ctx.shadowColor = visorColor;
-      ctx.shadowBlur = 10;
+      // Unlit dark glass lenses visible when eyes power down in stun
+      ctx.fillStyle = '#132236';
       ctx.beginPath();
       ctx.ellipse(6.2 + headLag, -3.3, 2.3 * squint, 2.6, 0, 0, Math.PI * 2);
       ctx.ellipse(6.2 + headLag, 3.2, 2.7 * squint, 3.1, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
+
+      if (eyePower > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = eyePower;
+        ctx.fillStyle = visorColor;
+        ctx.shadowColor = visorColor;
+        ctx.shadowBlur = 10 * eyePower;
+        ctx.beginPath();
+        ctx.ellipse(6.2 + headLag, -3.3, 2.3 * squint, 2.6, 0, 0, Math.PI * 2);
+        ctx.ellipse(6.2 + headLag, 3.2, 2.7 * squint, 3.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     } else {
       ctx.strokeStyle = '#05080F';
       ctx.lineWidth = 1.3;
@@ -1160,19 +1318,29 @@ export class FighterRenderer {
       ctx.fill();
 
       const flare = f.action === 'jab' || f.action === 'push' ? 1.2 : 1.0;
-      ctx.save();
-      ctx.fillStyle = '#FB7185';
-      ctx.shadowColor = '#F43F5E';
-      ctx.shadowBlur = 11;
+
+      // Unlit dark glass cyclops lens visible when eye powers down in stun
+      ctx.fillStyle = '#261017';
       ctx.beginPath();
       ctx.arc(6.0 + headLag, 0, 3.4 * flare, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = visorColor;
-      ctx.beginPath();
-      ctx.arc(6.4 + headLag, 0, 1.8 * flare, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      if (eyePower > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = eyePower;
+        ctx.fillStyle = '#FB7185';
+        ctx.shadowColor = '#F43F5E';
+        ctx.shadowBlur = 11 * eyePower;
+        ctx.beginPath();
+        ctx.arc(6.0 + headLag, 0, 3.4 * flare, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = visorColor;
+        ctx.beginPath();
+        ctx.arc(6.4 + headLag, 0, 1.8 * flare, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     ctx.restore();

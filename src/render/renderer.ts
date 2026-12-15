@@ -205,7 +205,7 @@ export class Renderer {
           break;
         }
         case 'blocked_hit': {
-          this.fighters.applyBlockedImpulse(ev.attacker, ev.target);
+          this.fighters.applyBlockedImpulse(ev.attacker, ev.target, ev.dirX, ev.dirY);
           this.electricity.addBlockBolt(ev.x, ev.y, ev.attacker);
           this.camera.triggerHitstop(0.02);
           this.camera.triggerShake(2.4, 0.12);
@@ -543,8 +543,8 @@ export class Renderer {
     const redCeleb =
       inCelebrationBeat && sim.lastWinner === 'red' && !sim.red.ringOut && sim.red.hp > 0;
 
-    this.fighters.updateFighterVisual(dt, sim.blue, blueCeleb, this.vfx, this.decals);
-    this.fighters.updateFighterVisual(dt, sim.red, redCeleb, this.vfx, this.decals);
+    this.fighters.updateFighterVisual(dt, sim.blue, blueCeleb, this.vfx, this.decals, sim.roundOver);
+    this.fighters.updateFighterVisual(dt, sim.red, redCeleb, this.vfx, this.decals, sim.roundOver);
   }
 
   render(
@@ -677,6 +677,7 @@ export class Renderer {
         electrocuting,
         this.totalTime,
       );
+      this.vfx.drawFighterStunHalo(ctx, f, v);
     };
 
     const blueGod = (godMode || blue.godMode) && !blue.ringOut;

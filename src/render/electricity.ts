@@ -855,6 +855,44 @@ export class ElectricitySystem {
       }
       ctx.restore();
     }
+
+    // 4. Residual short-circuit micro-arc while stunned
+    if (
+      v.stunActive &&
+      !electrocuting &&
+      !godActive &&
+      !f.ringOut &&
+      f.dropTimer <= 0 &&
+      f.hitstun > 0.08
+    ) {
+      const stunQuant = Math.floor(totalTime * 18);
+      const hash = Math.sin(stunQuant * 17.3 + (isBlue ? 3.1 : 11.7)) * 43758.5453;
+      const pulseRoll = hash - Math.floor(hash);
+      if (pulseRoll < 0.36) {
+        const fade = clamp((f.hitstun - 0.08) / 0.3, 0, 1);
+        const a0 = pulseRoll * Math.PI * 16 + stunQuant * 1.7;
+        const a1 = a0 + 1.45 + (stunQuant % 3) * 0.35;
+        const r0 = 7 + (stunQuant % 2) * 3;
+        const r1 = 10 + ((stunQuant + 1) % 3) * 2;
+        ctx.save();
+        ctx.translate(f.x + v.headOffX, f.y + v.headOffY);
+        drawLightningBolt(
+          ctx,
+          Math.cos(a0) * r0,
+          Math.sin(a0) * r0,
+          Math.cos(a1) * r1,
+          Math.sin(a1) * r1,
+          3.4,
+          4,
+          stunQuant * 23 + (isBlue ? 5 : 19),
+          '#38BDF8',
+          '#E0F2FE',
+          0.85,
+          (0.4 + 0.22 * (1 - pulseRoll)) * fade,
+        );
+        ctx.restore();
+      }
+    }
   }
 
   drawGodActivationConvergence(

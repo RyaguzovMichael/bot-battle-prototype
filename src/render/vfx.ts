@@ -1,6 +1,7 @@
 import { FIGHTER_RADIUS, PALETTE, SCENE_CONFIG } from '../config';
 import { FighterState, clamp } from '../types';
 import type { CrowdVfxEmitter } from './environment';
+import type { FighterVisual } from './fighters';
 
 interface DustMote {
   x: number;
@@ -538,6 +539,86 @@ export class VfxSystem implements CrowdVfxEmitter {
     ctx.lineWidth = 1.7;
     ctx.lineJoin = 'round';
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * Barely-visible rotating orbital micro-halo above a stunned bot's head —
+   * an understated implicit secondary cue complementing powered-down eyes.
+   */
+  drawFighterStunHalo(
+    ctx: CanvasRenderingContext2D,
+    f: FighterState,
+    v: FighterVisual,
+  ): void {
+    if (!v.stunActive || v.shattered || f.ringOut || f.dropTimer > 0 || f.hp <= 0 || f.hitstun <= 0) {
+      return;
+    }
+
+    const fadeIn = clamp(v.stunElapsed / 0.12, 0, 1);
+    const fadeOut = clamp((f.hitstun - 0.04) / 0.16, 0, 1);
+    const env = fadeIn * fadeOut;
+    if (env <= 0.01) return;
+
+    const cx = f.x + v.headOffX;
+    const cy = f.y + v.headOffY - 12.5;
+    const rx = 12.5;
+    const ry = 4.2;
+    const tilt = -0.07 + Math.sin(v.stunElapsed * 3.2) * 0.04;
+    const baseAngle = v.stunElapsed * 4.2 + (f.id === 'blue' ? 0 : 1.1);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+
+    // Whisper-thin orbital track
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 0.85;
+    ctx.globalAlpha = 0.09 * env;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 3 tiny delicate rotating cross-glints with faint ghost arc trails
+    const moteCount = 3;
+    for (let i = 0; i < moteCount; i++) {
+      const ang = baseAngle + i * ((Math.PI * 2) / moteCount);
+      const depth = 0.5 + 0.5 * Math.sin(ang);
+
+      // Delicate trailing arc behind the orbiting glint
+      ctx.strokeStyle = '#BAE6FD';
+      ctx.lineWidth = 0.9;
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 3; s++) {
+        const a1 = ang - s * 0.16;
+        const a0 = ang - (s + 1) * 0.16;
+        ctx.globalAlpha = 0.12 * (1 - s / 3) * (0.55 + 0.45 * depth) * env;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a0) * rx, Math.sin(a0) * ry);
+        ctx.lineTo(Math.cos(a1) * rx, Math.sin(a1) * ry);
+        ctx.stroke();
+      }
+
+      const mx = Math.cos(ang) * rx;
+      const my = Math.sin(ang) * ry;
+      const outer = 2.0 + 0.7 * depth;
+      const inner = outer * 0.34;
+
+      ctx.fillStyle = '#E2E8F0';
+      ctx.globalAlpha = (0.13 + 0.16 * depth) * env;
+      ctx.beginPath();
+      for (let p = 0; p < 8; p++) {
+        const r = p % 2 === 0 ? outer : inner;
+        const pa = (p * Math.PI) / 4;
+        const px = mx + Math.cos(pa) * r;
+        const py = my + Math.sin(pa) * r;
+        if (p === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
