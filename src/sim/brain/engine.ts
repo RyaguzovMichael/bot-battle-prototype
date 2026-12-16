@@ -67,6 +67,7 @@ export class BrainEngine implements BotController {
   private movementCtx!: ChipRuntimeContext;
   private cellRunners: BrainCellRunner[] = [];
   private cellCtxs: ChipRuntimeContext[] = [];
+  private cellConditionReady: boolean[][] = [];
 
   private tick = 0;
   private simTime = 0;
@@ -97,6 +98,9 @@ export class BrainEngine implements BotController {
     );
     this.cellCtxs = loadout.cells.map((cell, idx) =>
       createRuntimeContext(cell.id, idx),
+    );
+    this.cellConditionReady = this.cellRunners.map((runner) =>
+      new Array<boolean>(runner.getConditionSocketCount()).fill(false),
     );
 
     if (preserve) {
@@ -139,15 +143,19 @@ export class BrainEngine implements BotController {
       ctx.rerollCooldown = 0;
       ctx.localState = {};
     }
+    this.cellConditionReady = this.cellRunners.map((runner) =>
+      new Array<boolean>(runner.getConditionSocketCount()).fill(false),
+    );
   }
 
   getCellRuntimes(): readonly CellRuntimeSnapshot[] {
-    return this.cellCtxs.map((ctx) => ({
+    return this.cellCtxs.map((ctx, idx) => ({
       cellId: ctx.slotId,
       cooldownRemaining: ctx.cooldownRemaining,
       cooldownTotal: ctx.cooldownTotal,
       consecutiveTriggers: ctx.consecutiveTriggers,
       lastTriggerTime: ctx.lastTriggerTime,
+      conditionSocketReady: this.cellConditionReady[idx] ?? [],
     }));
   }
 
@@ -213,6 +221,13 @@ export class BrainEngine implements BotController {
     const baseMove = this.movementRunner.computeMove(scene, this.movementCtx);
     let moveX = baseMove.moveX;
     let moveY = baseMove.moveY;
+
+    // Evaluate all condition chips' intrinsic readiness independently of cooldowns, rerolls, and cell order
+    for (let i = 0; i < this.cellRunners.length; i++) {
+      this.cellConditionReady[i] = scene.allowAbilities
+        ? this.cellRunners[i].evaluateConditionSockets(scene, this.cellCtxs[i])
+        : new Array<boolean>(this.cellRunners[i].getConditionSocketCount()).fill(false);
+    }
 
     if (!scene.allowAbilities) {
       return { moveX, moveY, lookAngle, ability: null };

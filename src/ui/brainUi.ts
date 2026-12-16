@@ -62,6 +62,11 @@ interface CellCardHandle {
   entryEl: HTMLElement;
   cardEl: HTMLElement;
   cdEl: HTMLElement;
+  surgeHeadEl: HTMLElement;
+  conditionTiles: (HTMLElement | null)[];
+  surgeStartMs: number | null;
+  surgeDurationMs: number;
+  hadSurgeForCurrentCd: boolean;
   flashTimer: number | null;
   chipFlashTimers: Map<HTMLElement, number>;
 }
@@ -89,6 +94,10 @@ const CHEVRON_DOWN_SVG =
   '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 6 8 10 12 6"/></svg>';
 const GRIP_DOTS_SVG =
   '<svg viewBox="0 0 16 16" width="12" height="14" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="4" r="1.2"/><circle cx="10.5" cy="4" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12" r="1.2"/><circle cx="10.5" cy="12" r="1.2"/></svg>';
+const READY_CHEVRONS_UNIT_SVG =
+  '<svg class="chip-ready-chevrons-svg" viewBox="0 0 54 54" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5,13 13,27 5,41"/><polyline points="23,13 31,27 23,41"/><polyline points="41,13 49,27 41,41"/></svg>';
+const CELL_SURGE_CHEVRONS_SVG =
+  '<svg class="brain-cell-surge-svg" viewBox="0 0 44 64" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5,10 15,32 5,54" opacity="0.45"/><polyline points="17,10 27,32 17,54" opacity="0.78"/><polyline points="29,10 39,32 29,54" opacity="1"/></svg>';
 
 function encodeSlotAddress(addr: SlotAddress): string {
   const socketIdx = addr.socketIndex ?? 0;
@@ -515,12 +524,21 @@ export class BrainUi {
     const cdEl = document.createElement('div');
     cdEl.className = 'brain-cell-cd';
 
+    const surgeEl = document.createElement('div');
+    surgeEl.className = 'brain-cell-surge';
+    surgeEl.setAttribute('aria-hidden', 'true');
+    const surgeHeadEl = document.createElement('div');
+    surgeHeadEl.className = 'brain-cell-surge-head';
+    surgeHeadEl.innerHTML = CELL_SURGE_CHEVRONS_SVG;
+    surgeEl.append(surgeHeadEl);
+
     const rowEl = document.createElement('div');
     rowEl.className = 'brain-cell-row';
 
     // Conditions group (supports 1..N sockets + AND/OR toggle when >= 2)
     const condGroup = document.createElement('div');
     condGroup.className = 'brain-slot-group';
+    const conditionTiles: (HTMLElement | null)[] = [];
     cell.conditionSlot.chipIds.forEach((_, socketIndex) => {
       if (socketIndex > 0) {
         const opBtn = document.createElement('button');
@@ -536,13 +554,13 @@ export class BrainUi {
         });
         condGroup.append(opBtn);
       }
-      condGroup.append(
-        this.createBrainSocketEl(
-          { kind: 'condition', cellIndex, socketIndex },
-          cell.conditionSlot,
-          socketIndex,
-        ),
+      const socketEl = this.createBrainSocketEl(
+        { kind: 'condition', cellIndex, socketIndex },
+        cell.conditionSlot,
+        socketIndex,
       );
+      conditionTiles.push(socketEl.querySelector<HTMLElement>('.chip-tile'));
+      condGroup.append(socketEl);
     });
 
     // Action group
@@ -572,7 +590,7 @@ export class BrainUi {
     });
 
     rowEl.append(condGroup, actGroup, modGroup);
-    cardEl.append(cdEl, rowEl);
+    cardEl.append(cdEl, surgeEl, rowEl);
 
     // Right-side priority reorder rail: Up button, Drag grip handle, Down button
     const reorderRail = document.createElement('div');
@@ -632,7 +650,18 @@ export class BrainUi {
     reorderRail.append(upBtn, dragHandle, downBtn);
     entryEl.append(cardEl, reorderRail);
 
-    return { entryEl, cardEl, cdEl, flashTimer: null, chipFlashTimers: new Map() };
+    return {
+      entryEl,
+      cardEl,
+      cdEl,
+      surgeHeadEl,
+      conditionTiles,
+      surgeStartMs: null,
+      surgeDurationMs: 180,
+      hadSurgeForCurrentCd: false,
+      flashTimer: null,
+      chipFlashTimers: new Map(),
+    };
   }
 
   private createBrainSocketEl(
@@ -806,6 +835,14 @@ export class BrainUi {
     tileEl.dataset.chipId = chipId;
     tileEl.dataset.grade = String(grade);
     tileEl.innerHTML = buildChipIconMarkup(chipId);
+
+    if (source.origin === 'brain' && source.slot.kind === 'condition') {
+      const chevronsWrap = document.createElement('div');
+      chevronsWrap.className = 'chip-ready-chevrons';
+      chevronsWrap.setAttribute('aria-hidden', 'true');
+      chevronsWrap.innerHTML = `<div class="chip-ready-chevrons-track">${READY_CHEVRONS_UNIT_SVG}${READY_CHEVRONS_UNIT_SVG}</div>`;
+      tileEl.append(chevronsWrap);
+    }
 
     // Desktop hover tooltip
     tileEl.addEventListener('pointerenter', (e) => {
@@ -1395,6 +1432,11 @@ export class BrainUi {
     const handle = this.cellCards[info.cellIndex];
     if (!handle) return;
 
+    // Launch left-to-right >>> chevron surge across the whole cell before right-to-left cooldown wipe
+    handle.surgeStartMs = performance.now();
+    handle.surgeDurationMs = clamp(info.cellCooldown * 300, 120, 220);
+    handle.hadSurgeForCurrentCd = true;
+
     if (handle.flashTimer !== null) {
       window.clearTimeout(handle.flashTimer);
     }
@@ -1440,14 +1482,45 @@ export class BrainUi {
 
   updateRuntimes(runtimes: readonly CellRuntimeSnapshot[]): void {
     if (!this.brainOpen) return;
+    const now = performance.now();
+
     for (let i = 0; i < this.cellCards.length; i++) {
       const handle = this.cellCards[i];
       const rt = runtimes[i];
+
+      // 1. Update per-socket condition readiness (>>> chevrons), independent of CD or cell priority
+      for (let s = 0; s < handle.conditionTiles.length; s++) {
+        const tileEl = handle.conditionTiles[s];
+        if (!tileEl) continue;
+        const ready = rt?.conditionSocketReady[s] === true;
+        tileEl.classList.toggle('is-cond-ready', ready);
+      }
+
+      // 2. Phase A: Left-to-right >>> chevron surge deactivating the cell behind it
+      if (handle.surgeStartMs !== null) {
+        const elapsed = now - handle.surgeStartMs;
+        if (elapsed < handle.surgeDurationMs) {
+          const rawP = clamp(elapsed / handle.surgeDurationMs, 0, 1);
+          const easedP = 1 - (1 - rawP) * (1 - rawP);
+          handle.cardEl.classList.add('is-surging');
+          handle.cardEl.classList.remove('is-on-cooldown');
+          handle.surgeHeadEl.style.left = `${(easedP * 100).toFixed(1)}%`;
+          handle.cdEl.style.width = `${(easedP * 100).toFixed(1)}%`;
+          continue;
+        }
+        handle.surgeStartMs = null;
+        handle.cardEl.classList.remove('is-surging');
+      }
+
+      // 3. Phase B: Right-to-left cooldown wipe erasing the gray deactivation veil
       if (!rt || rt.cooldownRemaining <= 0.001 || rt.cooldownTotal <= 0) {
+        handle.hadSurgeForCurrentCd = false;
         handle.cardEl.classList.remove('is-on-cooldown');
         handle.cdEl.style.width = '0%';
       } else {
-        const ratio = clamp(rt.cooldownRemaining / rt.cooldownTotal, 0, 1);
+        const surgeSec = handle.hadSurgeForCurrentCd ? handle.surgeDurationMs / 1000 : 0;
+        const wipeTotal = Math.max(0.05, rt.cooldownTotal - surgeSec);
+        const ratio = clamp(rt.cooldownRemaining / wipeTotal, 0, 1);
         handle.cardEl.classList.add('is-on-cooldown');
         handle.cdEl.style.width = `${(ratio * 100).toFixed(1)}%`;
       }

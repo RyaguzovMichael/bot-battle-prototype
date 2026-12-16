@@ -44,6 +44,8 @@ export interface CellRuntimeSnapshot {
   readonly cooldownTotal: number;
   readonly consecutiveTriggers: number;
   readonly lastTriggerTime: number;
+  /** Per-socket condition truth on the latest tick, independent of cooldown or cell priority */
+  readonly conditionSocketReady: readonly boolean[];
 }
 
 /** Read-only snapshot of the battle scene passed to chip delegates on each tick */

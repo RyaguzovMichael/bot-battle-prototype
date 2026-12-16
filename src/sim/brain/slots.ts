@@ -171,6 +171,7 @@ export class MovementSlotRunner {
 
 export class ConditionSlotRunner {
   private readonly chips: ConditionChip[];
+  private readonly socketChips: (ConditionChip | null)[];
   private readonly operator: ConditionLogic;
 
   constructor(
@@ -179,11 +180,29 @@ export class ConditionSlotRunner {
   ) {
     this.operator = config.operator ?? 'AND';
     this.chips = [];
+    this.socketChips = [];
     for (const id of config.chipIds) {
-      if (!id) continue;
+      if (!id) {
+        this.socketChips.push(null);
+        continue;
+      }
       const chip = getConditionChip(id, registry);
+      this.socketChips.push(chip);
       if (chip) this.chips.push(chip);
     }
+  }
+
+  getSocketCount(): number {
+    return this.socketChips.length;
+  }
+
+  evaluateSocketReadiness(
+    scene: BrainSceneContext,
+    chipCtx: ChipRuntimeContext,
+  ): boolean[] {
+    return this.socketChips.map((chip) =>
+      chip ? chip.evaluate(scene, chipCtx) : false,
+    );
   }
 
   hasAnyChip(): boolean {
@@ -369,6 +388,17 @@ export class BrainCellRunner {
 
   evaluateCondition(scene: BrainSceneContext, chipCtx: ChipRuntimeContext): boolean {
     return this.conditionRunner.evaluate(scene, chipCtx);
+  }
+
+  getConditionSocketCount(): number {
+    return this.conditionRunner.getSocketCount();
+  }
+
+  evaluateConditionSockets(
+    scene: BrainSceneContext,
+    chipCtx: ChipRuntimeContext,
+  ): boolean[] {
+    return this.conditionRunner.evaluateSocketReadiness(scene, chipCtx);
   }
 
   getRerollCooldown(): number {

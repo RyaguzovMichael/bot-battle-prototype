@@ -943,3 +943,61 @@ test('unlockAllChips unlocks every registered chip without duplicates', () => {
   assert.equal(secondAdded, 0);
   assert.equal(player.unlockedChipIds.length, totalChips);
 });
+
+test('conditionSocketReady stays true on a matching cell even while that cell is on cooldown', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  positionCloseForDuel(state, 55);
+
+  const engine = new BrainEngine(createDefaultBrainLoadout(), { rng: () => 0 });
+  // Tick 1: cell 3 (cond_enemy_in_range -> act_jab) fires and enters cooldown
+  const cmd1 = engine.decide(state.blue, state.red, true);
+  assert.equal(cmd1.ability, 'jab');
+  assert.ok(engine.getCellRuntimes()[3].cooldownRemaining > 0);
+  assert.deepEqual(engine.getCellRuntimes()[3].conditionSocketReady, [true]);
+
+  // Tick 2: cell 3 is still on cooldown, yet cond_enemy_in_range still evaluates ready
+  const cmd2 = engine.decide(state.blue, state.red, true);
+  assert.equal(cmd2.ability, null);
+  assert.ok(engine.getCellRuntimes()[3].cooldownRemaining > 0);
+  assert.deepEqual(engine.getCellRuntimes()[3].conditionSocketReady, [true]);
+});
+
+test('conditionSocketReady evaluates lower-priority cells even when a higher-priority cell triggers', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  positionCloseForDuel(state, 55);
+  state.red.hitstun = 0.6; // both cell 2 (enemy stunned) and cell 3 (enemy in range) are true
+
+  const engine = new BrainEngine(createDefaultBrainLoadout(), { rng: () => 0 });
+  const cmd = engine.decide(state.blue, state.red, true);
+
+  assert.equal(cmd.ability, 'push');
+  const runtimes = engine.getCellRuntimes();
+  assert.deepEqual(runtimes[2].conditionSocketReady, [true]);
+  assert.deepEqual(runtimes[3].conditionSocketReady, [true]);
+});
+
+test('conditionSocketReady reports individual readiness per socket on multi-condition cells', () => {
+  const registry: Record<string, ChipDefinition> = {
+    ...CHIP_REGISTRY,
+    cond_t: makeAlwaysTrueCond('cond_t'),
+    cond_f: makeAlwaysFalseCond('cond_f'),
+  };
+  const cell = createBrainCellConfig('cell-1', 'cond_t', ChipId.ActJab, null, 1);
+  cell.conditionSlot.chipIds = ['cond_t', 'cond_f'];
+  cell.conditionSlot.operator = 'AND';
+
+  const loadout: BrainLoadout = {
+    movementSlot: createDefaultBrainLoadout().movementSlot,
+    cells: [cell],
+  };
+  const engine = new BrainEngine(loadout, { registry, rng: () => 0 });
+  const state = createInitialSimState();
+  groundFighters(state);
+  positionCloseForDuel(state, 55);
+
+  const cmd = engine.decide(state.blue, state.red, true);
+  assert.equal(cmd.ability, null);
+  assert.deepEqual(engine.getCellRuntimes()[0].conditionSocketReady, [true, false]);
+});
