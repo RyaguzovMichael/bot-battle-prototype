@@ -4,14 +4,14 @@ import test from 'node:test';
 import {
   ABILITY_SPECS,
   ARENA_RADIUS,
-  GOD_ACTIVATION_DURATION,
+  GOD_MANUAL_RETURN_DELAY,
   MAX_ENERGY,
-  SIM_DT,
 } from '../src/config';
 import { InputLogic } from '../src/input/inputLogic';
 import { BrainEngine } from '../src/sim/brain/engine';
 import { createDefaultBrainLoadout } from '../src/sim/brain/loadout';
 import { createInitialSimState } from '../src/sim/match';
+import type { SimEvent } from '../src/types';
 import { groundFighters, positionCloseForDuel } from './helpers';
 
 function createDefaultBot(rng: () => number = () => 0.1): BrainEngine {
@@ -37,7 +37,7 @@ test('BrainEngine.decide with allowAbilities=false returns movement vectors and 
 
 test('InputLogic delegates to BotAI and ignores buffered abilities when God Mode is inactive', () => {
   const input = new InputLogic();
-  const bot = createDefaultBot();
+  const bot = createDefaultBot(() => 0.99);
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
 
@@ -115,9 +115,24 @@ test('InputLogic uses WASD movement and auto-aims toward Red during God Mode', (
   assert.ok(Math.abs(cmd.lookAngle - Math.PI * 0.5) < 1e-9);
 });
 
-test('InputLogic ignores Arrow keys and falls back to BotAI movement without abilities', () => {
+test('InputLogic delegates both movement and abilities to BotAI in God Mode before player input', () => {
   const input = new InputLogic();
-  const bot = createDefaultBot();
+  const bot = createDefaultBot(() => 0.0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  const events: SimEvent[] = [];
+  const cmd = input.buildBlueCommand(state, bot, events);
+
+  assert.equal(cmd.ability, 'jab');
+  assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
+  assert.ok(events.some((ev) => ev.type === 'brain_cell_triggered'));
+});
+
+test('InputLogic ignores Arrow keys and delegates full control to BotAI during God Mode', () => {
+  const input = new InputLogic();
+  const bot = createDefaultBot(() => 0.0);
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -126,7 +141,7 @@ test('InputLogic ignores Arrow keys and falls back to BotAI movement without abi
   input.handleKeyDown('ArrowUp', false);
   const cmd = input.buildBlueCommand(state, bot);
 
-  assert.equal(cmd.ability, null);
+  assert.equal(cmd.ability, 'jab');
   assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
 });
 
@@ -205,9 +220,9 @@ test('InputLogic reports active move dirs and ability presses from keyboard and 
   assert.equal(input.isAbilityInputPressed('jab'), false);
 });
 
-test('InputLogic stops autonomous movement for the rest of God Mode after any move input', () => {
+test('InputLogic keeps BotAI idle during manual return delay after move input is released in God Mode', () => {
   const input = new InputLogic();
-  const bot = createDefaultBot();
+  const bot = createDefaultBot(() => 0.0);
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -217,15 +232,33 @@ test('InputLogic stops autonomous movement for the rest of God Mode after any mo
   assert.equal(movingCmd.moveY, -1);
 
   input.handleKeyUp('KeyW');
+  input.updateTimers(GOD_MANUAL_RETURN_DELAY - 0.1, false);
   const idleAfterInputCmd = input.buildBlueCommand(state, bot);
   assert.equal(idleAfterInputCmd.moveX, 0);
   assert.equal(idleAfterInputCmd.moveY, 0);
   assert.equal(idleAfterInputCmd.ability, null);
 });
 
-test('InputLogic stops autonomous movement for the rest of God Mode after any ability input', () => {
+test('InputLogic returns control to BotAI after manual return delay following move release in God Mode', () => {
   const input = new InputLogic();
-  const bot = createDefaultBot();
+  const bot = createDefaultBot(() => 0.0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyW', false);
+  input.buildBlueCommand(state, bot);
+  input.handleKeyUp('KeyW');
+
+  input.updateTimers(GOD_MANUAL_RETURN_DELAY, false);
+  const resumedCmd = input.buildBlueCommand(state, bot);
+  assert.equal(resumedCmd.ability, 'jab');
+  assert.ok(Math.hypot(resumedCmd.moveX, resumedCmd.moveY) > 0);
+});
+
+test('InputLogic keeps BotAI idle during manual return delay after ability tap in God Mode', () => {
+  const input = new InputLogic();
+  const bot = createDefaultBot(() => 0.0);
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -237,15 +270,78 @@ test('InputLogic stops autonomous movement for the rest of God Mode after any ab
   assert.equal(firstCmd.moveX, 0);
   assert.equal(firstCmd.moveY, 0);
 
+  input.updateTimers(GOD_MANUAL_RETURN_DELAY - 0.1, false);
   const followUpCmd = input.buildBlueCommand(state, bot);
   assert.equal(followUpCmd.moveX, 0);
   assert.equal(followUpCmd.moveY, 0);
   assert.equal(followUpCmd.ability, null);
 });
 
-test('InputLogic resets manual takeover flag when God Mode ends', () => {
+test('InputLogic returns control to BotAI after manual return delay following ability tap in God Mode', () => {
   const input = new InputLogic();
-  const bot = createDefaultBot();
+  const bot = createDefaultBot(() => 0.0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyJ', false);
+  input.handleKeyUp('KeyJ');
+  input.buildBlueCommand(state, bot);
+
+  input.updateTimers(GOD_MANUAL_RETURN_DELAY, false);
+  const resumedCmd = input.buildBlueCommand(state, bot);
+  assert.equal(resumedCmd.ability, 'jab');
+  assert.ok(Math.hypot(resumedCmd.moveX, resumedCmd.moveY) > 0);
+});
+
+test('InputLogic does not return control to BotAI while a move key stays held past manual return delay', () => {
+  const input = new InputLogic();
+  const bot = createDefaultBot(() => 0.0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyW', false);
+  input.buildBlueCommand(state, bot);
+  input.updateTimers(GOD_MANUAL_RETURN_DELAY + 0.5, false);
+
+  const heldCmd = input.buildBlueCommand(state, bot);
+  assert.equal(heldCmd.moveX, 0);
+  assert.equal(heldCmd.moveY, -1);
+  assert.equal(heldCmd.ability, null);
+});
+
+test('InputLogic refreshes manual return delay when player inputs again before timer expires', () => {
+  const input = new InputLogic();
+  const bot = createDefaultBot(() => 0.0);
+  const state = createInitialSimState();
+  positionCloseForDuel(state, 50);
+  state.godMode = true;
+
+  input.handleKeyDown('KeyW', false);
+  input.buildBlueCommand(state, bot);
+  input.handleKeyUp('KeyW');
+
+  input.updateTimers(0.3, false);
+  input.handleKeyDown('KeyD', false);
+  input.buildBlueCommand(state, bot);
+  input.handleKeyUp('KeyD');
+
+  input.updateTimers(0.3, false);
+  const stillManualCmd = input.buildBlueCommand(state, bot);
+  assert.equal(stillManualCmd.moveX, 0);
+  assert.equal(stillManualCmd.moveY, 0);
+  assert.equal(stillManualCmd.ability, null);
+
+  input.updateTimers(0.2, false);
+  const resumedCmd = input.buildBlueCommand(state, bot);
+  assert.equal(resumedCmd.ability, 'jab');
+  assert.ok(Math.hypot(resumedCmd.moveX, resumedCmd.moveY) > 0);
+});
+
+test('InputLogic resets manual return timer immediately when God Mode ends', () => {
+  const input = new InputLogic();
+  const bot = createDefaultBot(() => 0.0);
   const state = createInitialSimState();
   positionCloseForDuel(state, 50);
   state.godMode = true;
@@ -261,7 +357,6 @@ test('InputLogic resets manual takeover flag when God Mode ends', () => {
   state.godMode = true;
 
   const cmd = input.buildBlueCommand(state, bot);
-  assert.equal(cmd.ability, null);
   assert.ok(Math.hypot(cmd.moveX, cmd.moveY) > 0);
 });
 

@@ -89,7 +89,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'result.redWins': 'СВАРЩИК ПОБЕДИЛ',
       'result.draw': 'НИЧЬЯ',
       'energy.label': 'ЭНЕРГИЯ',
-      'power.unlock': 'UNLOCK POWER',
+      'power.unlock': 'ВЫСВОБОДИТЬ СИЛУ',
       'ability.jab.name': 'Джеб',
       'ability.push.name': 'Толчок',
       'ability.block.name': 'Щит',

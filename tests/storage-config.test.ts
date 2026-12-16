@@ -10,6 +10,7 @@ import {
   EDGE_DANGER_WIDTH,
   ENERGY_GAIN_BLOCK,
   GOD_ABILITY_SPECS,
+  GOD_MANUAL_RETURN_DELAY,
   HP_BLOCKS,
   HP_PER_BLOCK,
   MAX_ENERGY,
@@ -212,6 +213,10 @@ test('config converts ability and block cone degrees from YAML into cosines', ()
 test('config loads visual palette and block energy gain from YAML', () => {
   assert.equal(PALETTE.blueBody, '#0EA5E9');
   assert.equal(ENERGY_GAIN_BLOCK, 15);
+});
+
+test('config loads God Mode manual return delay from YAML', () => {
+  assert.equal(GOD_MANUAL_RETURN_DELAY, 0.5);
 });
 
 test('getEffectiveAbilitySpec replaces base ability with its god-* spec in God Mode', () => {

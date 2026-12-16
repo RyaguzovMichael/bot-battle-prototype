@@ -75,6 +75,7 @@ interface GodModeYaml {
     passiveDrainPerSec: number;
     actionEnergyCost: number;
     activationDuration: number;
+    manualReturnDelay: number;
     moveSpeedMult: number;
     incomingKbMult: number;
     blastKnockback: number;
@@ -209,6 +210,7 @@ export const ENERGY_GAIN_ROUND_WIN = godCfg.energy.gainRoundWin;
 export const GOD_PASSIVE_DRAIN_PER_SEC = godCfg.godMode.passiveDrainPerSec;
 export const GOD_ACTION_ENERGY_COST = godCfg.godMode.actionEnergyCost;
 export const GOD_ACTIVATION_DURATION = godCfg.godMode.activationDuration;
+export const GOD_MANUAL_RETURN_DELAY = godCfg.godMode.manualReturnDelay;
 export const GOD_MOVE_SPEED_MULT = godCfg.godMode.moveSpeedMult;
 export const GOD_INCOMING_KB_MULT = godCfg.godMode.incomingKbMult;
 export const GOD_BLAST_KNOCKBACK = godCfg.godMode.blastKnockback;

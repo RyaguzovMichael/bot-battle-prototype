@@ -1,4 +1,9 @@
-import { ABILITY_BUFFER_TTL, MAX_ENERGY, SIM_DT } from '../config';
+import {
+  ABILITY_BUFFER_TTL,
+  GOD_MANUAL_RETURN_DELAY,
+  MAX_ENERGY,
+  SIM_DT,
+} from '../config';
 import type { BotController } from '../sim/brain/types';
 import type { AbilityType, ControlCommand, SimEvent, SimState } from '../types';
 
@@ -40,7 +45,7 @@ export class InputLogic {
 
   private unlockRequested = false;
   private unlockBufferTimer = 0;
-  private godManualTakenOver = false;
+  private godManualReturnTimer = 0;
 
   private joystickActive = false;
   private joyX = 0;
@@ -118,6 +123,7 @@ export class InputLogic {
     this.bufferTimer = 0;
     this.unlockRequested = false;
     this.unlockBufferTimer = 0;
+    this.godManualReturnTimer = 0;
     this.resetPointers();
   }
 
@@ -127,8 +133,11 @@ export class InputLogic {
       this.bufferTimer = 0;
       this.unlockRequested = false;
       this.unlockBufferTimer = 0;
+      this.godManualReturnTimer = 0;
       return;
     }
+
+    const hadActiveManualInput = this.hasActiveManualInput();
 
     if (this.bufferedAbility !== null) {
       this.bufferTimer -= dt;
@@ -144,6 +153,11 @@ export class InputLogic {
         this.unlockRequested = false;
         this.unlockBufferTimer = 0;
       }
+    }
+
+    if (this.godManualReturnTimer > 0 && !hadActiveManualInput) {
+      const next = this.godManualReturnTimer - dt;
+      this.godManualReturnTimer = next <= 1e-6 ? 0 : next;
     }
   }
 
@@ -197,6 +211,14 @@ export class InputLogic {
     return null;
   }
 
+  private hasActiveManualInput(): boolean {
+    return (
+      this.hasMoveInput() ||
+      this.bufferedAbility !== null ||
+      this.getHeldAbility() !== null
+    );
+  }
+
   buildBlueCommand(
     state: SimState,
     botBlue: BotController,
@@ -205,7 +227,7 @@ export class InputLogic {
     const lookAngle = Math.atan2(state.red.y - state.blue.y, state.red.x - state.blue.x);
 
     if (!state.godMode) {
-      this.godManualTakenOver = false;
+      this.godManualReturnTimer = 0;
       this.bufferedAbility = null;
       this.bufferTimer = 0;
       if (this.unlockRequested && state.energy >= MAX_ENERGY && !state.roundOver) {
@@ -223,6 +245,7 @@ export class InputLogic {
     this.unlockBufferTimer = 0;
 
     if (state.godActivationTimer > 0) {
+      this.godManualReturnTimer = 0;
       this.bufferedAbility = null;
       this.bufferTimer = 0;
       return {
@@ -237,23 +260,14 @@ export class InputLogic {
     const hasAbilityInput =
       this.bufferedAbility !== null || this.getHeldAbility() !== null;
     if (hasMove || hasAbilityInput) {
-      this.godManualTakenOver = true;
+      this.godManualReturnTimer = GOD_MANUAL_RETURN_DELAY;
     }
 
-    let moveX: number;
-    let moveY: number;
-    if (hasMove) {
-      const move = this.getMoveVector();
-      moveX = move.x;
-      moveY = move.y;
-    } else if (this.godManualTakenOver) {
-      moveX = 0;
-      moveY = 0;
-    } else {
-      const botMove = botBlue.decide(state.blue, state.red, false);
-      moveX = botMove.moveX;
-      moveY = botMove.moveY;
+    if (!hasMove && !hasAbilityInput && this.godManualReturnTimer <= 0) {
+      return botBlue.decide(state.blue, state.red, !state.roundOver, outEvents);
     }
+
+    const move = hasMove ? this.getMoveVector() : { x: 0, y: 0 };
 
     const self = state.blue;
     let ability: AbilityType | null = null;
@@ -272,8 +286,8 @@ export class InputLogic {
     }
 
     return {
-      moveX,
-      moveY,
+      moveX: move.x,
+      moveY: move.y,
       lookAngle,
       ability,
     };
