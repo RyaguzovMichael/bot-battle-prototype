@@ -6,6 +6,7 @@ import {
   ABILITY_SPECS,
   ARENA_RADIUS,
   BLOCK_FACING_COS,
+  ECONOMY_CONFIG,
   EDGE_DANGER_THRESHOLD,
   EDGE_DANGER_WIDTH,
   ENERGY_GAIN_BLOCK,
@@ -100,8 +101,47 @@ test('v1 to v2 migration refills energy to MAX_ENERGY and initializes starter br
   assert.deepEqual(loaded.completedAchievements, []);
 
   const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
-  assert.equal(persisted.ver, 2);
+  assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
   assert.equal(persisted.data.energy, MAX_ENERGY);
+  assert.equal(persisted.data.credits, ECONOMY_CONFIG.startingCredits);
+});
+
+test('v2 to v3 migration initializes credits while preserving brain and inventory', () => {
+  const storage = createMemoryStorage();
+  const v2Payload = createDefaultPlayerState();
+  v2Payload.inventory[ChipId.ActJab] = 3;
+  delete (v2Payload as Record<string, unknown>).credits;
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 2, data: v2Payload }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.equal(loaded.credits, ECONOMY_CONFIG.startingCredits);
+  assert.equal(loaded.inventory[ChipId.ActJab], 3);
+  assert.equal(loaded.brain.cells.length, 4);
+
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, 3);
+  assert.equal(persisted.data.credits, ECONOMY_CONFIG.startingCredits);
+});
+
+test('loadGameData clamps negative credits to zero', () => {
+  const storage = createMemoryStorage();
+  const base = createDefaultPlayerState();
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: CURRENT_SAVE_VERSION, data: { ...base, credits: -120 } }),
+  );
+
+  assert.equal(loadGameData(storage).credits, 0);
+});
+
+test('config loads economy rewards, cell limits, and chip prices from economy.yml', () => {
+  assert.ok(ECONOMY_CONFIG.rewards.killBase > 0);
+  assert.equal(ECONOMY_CONFIG.maxGrade, 3);
+  assert.ok(ECONOMY_CONFIG.brainCells.maxCells > 4);
+  assert.ok(ECONOMY_CONFIG.chips.buyPrices[ChipId.ActJab] > 0);
 });
 
 test('loadGameData strips unknown chip IDs and chips exceeding owned inventory count', () => {

@@ -1,0 +1,71 @@
+# Балансные параметры экономики: награды за убийства, цены чипов, ячеек мозга и апгрейдов
+
+startingCredits: 0             # Стартовый баланс кредитов (CR) у нового игрока
+maxGrade: 3                    # Максимальный грейд слотов и чипов (0, 1, 2, 3)
+sellRefundRate: 0.5            # Доля возврата кредитов при продаже чипа (50% от вложенной стоимости)
+
+rewards:
+  killBase: 25                 # Базовая награда в кредитах за каждого уничтоженного противника (UNIT-02)
+  koBonus: 0                   # Дополнительная награда за уничтожение нокаутом (KO)
+  ringOutBonus: 5              # Дополнительная награда за уничтожение выталкиванием (Ring-Out — сложнее)
+  godModeKillMult: 1.0         # Множитель награды за убийства врага во время God Mode (без снижения)
+
+brainCells:
+  maxCells: 8                  # Максимум ячеек мозга (старт = 4, можно докупить ещё 4)
+  buyPrices: [100, 220, 420, 750] # Цены 5-й, 6-й, 7-й и 8-й ячеек мозга (CR)
+  maxLeafSockets: 3            # Максимум сокетов в одном слоте условий или модификаторов
+
+slots:
+  conditionUpgradePrices: [60, 150, 320] # Цены апгрейда слота условий: G0->G1, G1->G2, G2->G3
+  actionUpgradePrices: [70, 175, 360]    # Цены апгрейда слота действий: G0->G1, G1->G2, G2->G3
+  modifierUpgradePrices: [55, 140, 300]  # Цены апгрейда слота модификаторов: G0->G1, G1->G2, G2->G3
+  movementUpgradePrices: [70, 175, 360]  # Цены апгрейда слота движения: G0->G1, G1->G2, G2->G3
+  conditionBaseChanceByGrade: [0.80, 0.87, 0.94, 1.00] # Базовый шанс ячейки по грейду слота условий
+  actionCooldownMultByGrade: [1.00, 0.95, 0.90, 0.85]  # Множитель КД ячейки по грейду слота действий
+
+chips:
+  upgradePriceMultipliers: [1.5, 3.0, 5.5] # Множитель цены апгрейда чипа от базовой цены (G0->G1, G1->G2, G2->G3)
+  buyPrices:
+    move_default: 50
+    cond_near_edge: 40
+    cond_enemy_windup: 45
+    cond_enemy_stunned: 45
+    cond_enemy_in_range: 40
+    cond_prev_cell_on_cooldown: 60
+    cond_god_ready: 75
+    act_dash: 50
+    act_block: 55
+    act_push: 55
+    act_jab: 45
+    act_god_mode: 120
+    mod_energy_siphon: 80
+
+  # Бонусы грейдов (индекс 0..3 соответствует G0..G3)
+  gradeScaling:
+    moveSpeedMult: [1.00, 1.06, 1.12, 1.18]
+    moveEdgeDist: [45, 52, 58, 65]
+    condChanceMult: [1.00, 1.06, 1.12, 1.20]
+    condRerollMult: [1.00, 0.82, 0.65, 0.45]
+    condNearEdgeDist: [26, 32, 38, 44]
+    condWindupDist: [72, 78, 84, 90]
+    condWindupWindowMult: [0.65, 0.78, 0.90, 1.00]
+    condStunnedMinSec: [0.25, 0.20, 0.15, 0.10]
+    condStunnedDist: [68, 72, 76, 80]
+    condInRangeDist: [64, 68, 72, 76]
+    condCascadeCdDelta: [0.00, -0.03, -0.06, -0.10]
+    jabCooldownMult: [1.00, 0.90, 0.82, 0.75]
+    jabReachBonus: [0, 4, 8, 12]
+    jabKnockbackMult: [1.00, 1.10, 1.20, 1.30]
+    jabDamageByGrade: [1, 1, 1, 2]
+    pushCooldownMult: [1.00, 0.92, 0.84, 0.76]
+    pushKnockbackMult: [1.00, 1.14, 1.28, 1.42]
+    pushBlockedKbMult: [1.00, 1.25, 1.40, 1.55]
+    blockCooldownMult: [1.00, 0.90, 0.82, 0.74]
+    blockActiveMult: [1.00, 1.15, 1.30, 1.45]
+    blockChanceMult: [0.625, 0.72, 0.82, 0.92]
+    dashCooldownMult: [1.00, 0.88, 0.78, 0.68]
+    dashSpeedMult: [1.00, 1.10, 1.20, 1.30]
+    godModeCooldownByGrade: [0.60, 0.45, 0.30, 0.15]
+    godBlastKbMult: [1.00, 1.15, 1.30, 1.45]
+    energySiphonGainMult: [1.00, 1.35, 1.75, 2.25]
+    energySiphonCdCost: [0.10, 0.07, 0.04, 0.00]

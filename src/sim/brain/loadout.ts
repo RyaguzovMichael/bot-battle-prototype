@@ -1,6 +1,7 @@
-import { MAX_ENERGY } from '../../config';
+import { ECONOMY_CONFIG, MAX_ENERGY } from '../../config';
 import { clamp } from '../../types';
-import { CHIP_REGISTRY, getChipById } from './chips';
+import { CHIP_REGISTRY, getBaseChipId, getBaseChipIds, getChipById } from './chips';
+import { getChipBuyPrice, getChipSellPrice } from './economy';
 import { buildSlotContext, getLeafSlotConfig, getSlotCapacity } from './slots';
 import {
   ChipId,
@@ -95,6 +96,7 @@ export function createStarterInventory(): Record<string, number> {
 export function createDefaultPlayerState(): PlayerState {
   return {
     energy: MAX_ENERGY,
+    credits: ECONOMY_CONFIG.startingCredits,
     brain: createDefaultBrainLoadout(),
     inventory: createStarterInventory(),
     unlockedChipIds: [...STARTER_CHIP_IDS],
@@ -372,22 +374,27 @@ export function moveOrSwapBrainChip(
 }
 
 /**
- * Purchases 1 copy of an unlocked chip (price is currently 0 for testing) and adds it to inventory.
+ * Purchases 1 copy of an unlocked base chip for credits and adds it to inventory.
  */
 export function buyChip(
   player: PlayerState,
   chipId: string,
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
 ): boolean {
-  if (!getChipById(chipId, registry)) return false;
+  const def = getChipById(chipId, registry);
+  if (!def || def.grade !== 0) return false;
   if (!player.unlockedChipIds.includes(chipId)) return false;
 
+  const price = getChipBuyPrice(chipId, registry);
+  if (player.credits < price) return false;
+
+  player.credits -= price;
   player.inventory[chipId] = (player.inventory[chipId] ?? 0) + 1;
   return true;
 }
 
 /**
- * Debug helper: unlocks every chip registered in `registry` so they can be bought in Shop.
+ * Debug helper: unlocks every base (grade 0) chip registered in `registry` so they can be bought in Shop.
  * Returns the number of newly unlocked chip IDs.
  */
 export function unlockAllChips(
@@ -395,7 +402,7 @@ export function unlockAllChips(
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
 ): number {
   let added = 0;
-  for (const chipId of Object.keys(registry)) {
+  for (const chipId of getBaseChipIds(registry)) {
     if (!player.unlockedChipIds.includes(chipId)) {
       player.unlockedChipIds.push(chipId);
       added += 1;
@@ -405,7 +412,7 @@ export function unlockAllChips(
 }
 
 /**
- * Sells 1 copy of a chip. When `fromSlot` is provided, unequips that slot first
+ * Sells 1 copy of a chip and refunds credits. When `fromSlot` is provided, unequips that slot first
  * (with modifier cascade revalidation) and then removes 1 copy from inventory.
  */
 export function sellChip(
@@ -437,6 +444,7 @@ export function sellChip(
   } else {
     player.inventory[chipId] = nextOwned;
   }
+  player.credits = Math.max(0, Math.floor(player.credits) + getChipSellPrice(chipId, registry));
   return true;
 }
 
@@ -647,6 +655,11 @@ export function sanitizePlayerState(
       ? clamp(raw.energy, 0, MAX_ENERGY)
       : defaults.energy;
 
+  const credits =
+    typeof raw.credits === 'number' && Number.isFinite(raw.credits)
+      ? Math.max(0, Math.floor(raw.credits))
+      : defaults.credits;
+
   let inventory: Record<string, number>;
   if (isRecord(raw.inventory)) {
     inventory = {};
@@ -667,8 +680,12 @@ export function sanitizePlayerState(
   const unlockedSet = new Set<string>();
   if (Array.isArray(raw.unlockedChipIds)) {
     for (const id of raw.unlockedChipIds) {
-      if (typeof id === 'string' && getChipById(id, registry)) {
-        unlockedSet.add(id);
+      if (typeof id === 'string') {
+        const baseId = getBaseChipId(id, registry);
+        const baseDef = getChipById(baseId, registry);
+        if (baseDef && baseDef.grade === 0) {
+          unlockedSet.add(baseId);
+        }
       }
     }
   } else {
@@ -677,7 +694,11 @@ export function sanitizePlayerState(
     }
   }
   for (const id of Object.keys(inventory)) {
-    unlockedSet.add(id);
+    const baseId = getBaseChipId(id, registry);
+    const baseDef = getChipById(baseId, registry);
+    if (baseDef && baseDef.grade === 0) {
+      unlockedSet.add(baseId);
+    }
   }
 
   const completedAchievements: string[] = [];
@@ -694,6 +715,7 @@ export function sanitizePlayerState(
   return {
     ...raw,
     energy,
+    credits,
     brain,
     inventory,
     unlockedChipIds: [...unlockedSet],

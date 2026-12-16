@@ -1,5 +1,16 @@
+import { ECONOMY_CONFIG } from '../config';
 import type { ViewportInsets } from '../render/camera';
 import { getChipById } from '../sim/brain/chips';
+import {
+  buyBrainCell,
+  getChipBuyPrice,
+  getChipSellPrice,
+  getChipUpgradeInfo,
+  getNewBrainCellPrice,
+  getSlotUpgradeInfo,
+  upgradeBrainSlot,
+  upgradeChip,
+} from '../sim/brain/economy';
 import {
   buyChip,
   canEquipChipInSlot,
@@ -13,6 +24,7 @@ import {
   sellChip,
   toggleCellConditionOperator,
 } from '../sim/brain/loadout';
+import { getLeafSlotConfig } from '../sim/brain/slots';
 import type {
   BrainCellConfig,
   BrainCellTriggerInfo,
@@ -26,10 +38,10 @@ import { clamp } from '../types';
 import {
   CHIP_KIND_ORDER,
   buildChipIconMarkup,
-  canUpgradeChip,
   getAllCatalogChipIds,
   getChipKindTranslationKey,
   getChipUiMeta,
+  getChipUpgradeStatDiffs,
   getShopCategoryTranslationKey,
   sortChipIds,
 } from './chipCatalog';
@@ -81,6 +93,9 @@ interface PendingCellReorder {
 export interface BrainUiCallbacks {
   onStateChanged: () => void;
   onLayoutInsetsChanged: (insets: ViewportInsets) => void;
+  onPurchaseSfx?: () => void;
+  onUpgradeSfx?: () => void;
+  onSellSfx?: () => void;
 }
 
 const DRAG_THRESHOLD_PX = 6;
@@ -158,7 +173,14 @@ export class BrainUi {
   private readonly navShopBtn: HTMLButtonElement;
   private readonly navInventoryBadge: HTMLElement;
 
+  private readonly hudCreditsPill: HTMLElement;
+  private readonly hudCreditsValue: HTMLElement;
+  private readonly hudCreditsDelta: HTMLElement;
+  private readonly brainCreditsValue: HTMLElement;
+  private readonly shopCreditsValue: HTMLElement;
+
   private readonly brainDrawer: HTMLElement;
+  private readonly brainMovementUpgradeWrap: HTMLElement;
   private readonly brainMovementWrap: HTMLElement;
   private readonly brainCellsList: HTMLElement;
 
@@ -192,7 +214,11 @@ export class BrainUi {
   private currentDragOverEl: HTMLElement | null = null;
   private lastTapKey: string | null = null;
   private lastTapTime = 0;
-  private openInfoChipId: string | null = null;
+  private openInfoState:
+    | { kind: 'chip'; chipId: string; source?: ChipSource }
+    | { kind: 'slot'; target: SlotAddress }
+    | null = null;
+  private creditsPulseTimer: number | null = null;
 
   constructor(player: PlayerState, callbacks: BrainUiCallbacks) {
     this.player = player;
@@ -203,7 +229,14 @@ export class BrainUi {
     this.navShopBtn = this.q('#nav-btn-shop') as HTMLButtonElement;
     this.navInventoryBadge = this.q('#nav-inventory-badge');
 
+    this.hudCreditsPill = this.q('#hud-credits');
+    this.hudCreditsValue = this.q('#hud-credits-value');
+    this.hudCreditsDelta = this.q('#hud-credits-delta');
+    this.brainCreditsValue = this.q('#brain-credits-value');
+    this.shopCreditsValue = this.q('#shop-credits-value');
+
     this.brainDrawer = this.q('#brain-drawer');
+    this.brainMovementUpgradeWrap = this.q('#brain-movement-upgrade');
     this.brainMovementWrap = this.q('#brain-movement-slot');
     this.brainCellsList = this.q('#brain-cells-list');
 
@@ -225,9 +258,7 @@ export class BrainUi {
     this.bindStaticEvents();
     onLocaleChange(() => {
       this.renderAll();
-      if (this.openInfoChipId) {
-        this.openChipInfo(this.openInfoChipId);
-      }
+      this.refreshOpenModal();
     });
 
     this.renderAll();
@@ -342,6 +373,45 @@ export class BrainUi {
       this.navInventoryBadge.hidden = false;
     }
     this.renderAll();
+  }
+
+  notifyCreditsEarned(amount: number): void {
+    this.syncCreditsDisplay();
+    if (amount > 0) {
+      if (this.creditsPulseTimer !== null) {
+        window.clearTimeout(this.creditsPulseTimer);
+        this.creditsPulseTimer = null;
+      }
+      this.hudCreditsDelta.textContent = `+${amount}`;
+      this.hudCreditsPill.classList.remove('is-gaining');
+      void this.hudCreditsPill.offsetWidth;
+      this.hudCreditsPill.classList.add('is-gaining');
+      this.creditsPulseTimer = window.setTimeout(() => {
+        this.hudCreditsPill.classList.remove('is-gaining');
+        this.hudCreditsDelta.textContent = '';
+        this.creditsPulseTimer = null;
+      }, 900);
+    }
+    if (this.brainOpen || this.rightOpen) {
+      this.renderAll();
+    }
+    this.refreshOpenModal();
+  }
+
+  private syncCreditsDisplay(): void {
+    const val = String(Math.max(0, Math.floor(this.player.credits)));
+    this.hudCreditsValue.textContent = val;
+    this.brainCreditsValue.textContent = val;
+    this.shopCreditsValue.textContent = val;
+  }
+
+  private refreshOpenModal(): void {
+    if (!this.openInfoState) return;
+    if (this.openInfoState.kind === 'chip') {
+      this.openChipInfo(this.openInfoState.chipId, this.openInfoState.source);
+    } else {
+      this.openSlotUpgradeModal(this.openInfoState.target);
+    }
   }
 
   resetUiState(): void {
@@ -467,10 +537,41 @@ export class BrainUi {
   }
 
   renderAll(): void {
+    this.syncCreditsDisplay();
     this.renderBrain();
     this.renderInventory();
     this.renderShop();
     this.updateTargetHighlights();
+  }
+
+  private createSlotGradeButton(
+    target: SlotAddress,
+    slotConfig: ChipSlotConfig,
+  ): HTMLButtonElement {
+    const upgradeInfo = getSlotUpgradeInfo(this.player.brain, target);
+    const affordable = upgradeInfo !== null && this.player.credits >= upgradeInfo.price;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'slot-grade-btn';
+    btn.dataset.grade = String(slotConfig.grade);
+    if (upgradeInfo) {
+      btn.classList.toggle('is-affordable', affordable);
+      btn.innerHTML = `<span class="slot-grade-tag">G${slotConfig.grade}</span><span class="slot-grade-up">▲</span>`;
+      btn.title = `${t('ctx.upgradeSlot')} G${upgradeInfo.currentGrade} → G${upgradeInfo.nextGrade} (${upgradeInfo.price} ${t('credits.short')})`;
+    } else {
+      btn.classList.add('is-max');
+      btn.innerHTML = `<span class="slot-grade-tag">G${slotConfig.grade}</span>`;
+      btn.title = `${t('chip.gradeLabel')} ${slotConfig.grade} (${t('credits.max')})`;
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.hideTooltip();
+      this.hideContextMenu();
+      this.openSlotUpgradeModal(target);
+    });
+    return btn;
   }
 
   private renderBrain(): void {
@@ -485,6 +586,14 @@ export class BrainUi {
     }
     this.cellCards = [];
     this.slotElements.clear();
+
+    this.brainMovementUpgradeWrap.innerHTML = '';
+    this.brainMovementUpgradeWrap.append(
+      this.createSlotGradeButton(
+        { kind: 'movement', socketIndex: 0 },
+        this.player.brain.movementSlot,
+      ),
+    );
 
     this.brainMovementWrap.innerHTML = '';
     const moveSlotEl = this.createBrainSocketEl(
@@ -501,6 +610,38 @@ export class BrainUi {
       this.brainCellsList.append(card.entryEl);
       this.cellCards.push(card);
     });
+
+    // Bottom "+ New Brain Cell" purchase card
+    const nextCellPrice = getNewBrainCellPrice(this.player);
+    const maxCells = ECONOMY_CONFIG.brainCells.maxCells;
+    const buyCellBtn = document.createElement('button');
+    buyCellBtn.type = 'button';
+    buyCellBtn.className = 'buy-cell-btn';
+    if (nextCellPrice !== null) {
+      const canAfford = this.player.credits >= nextCellPrice;
+      buyCellBtn.classList.toggle('is-affordable', canAfford);
+      buyCellBtn.disabled = !canAfford;
+      buyCellBtn.innerHTML = `
+        <span class="buy-cell-label">+ ${t('brain.buyCell')} <span class="buy-cell-count">(${totalCells}/${maxCells})</span></span>
+        <span class="buy-cell-price">${nextCellPrice} ${t('credits.short')}</span>
+      `;
+      buyCellBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const res = buyBrainCell(this.player);
+        if (res.ok) {
+          this.callbacks.onPurchaseSfx?.();
+          this.commitStateChange();
+        }
+      });
+    } else {
+      buyCellBtn.disabled = true;
+      buyCellBtn.classList.add('is-max');
+      buyCellBtn.innerHTML = `
+        <span class="buy-cell-label">${t('brain.cellsMax')} <span class="buy-cell-count">(${totalCells}/${maxCells})</span></span>
+        <span class="buy-cell-price">${t('credits.max')}</span>
+      `;
+    }
+    this.brainCellsList.append(buyCellBtn);
   }
 
   private createBrainCellCard(
@@ -535,7 +676,9 @@ export class BrainUi {
     const rowEl = document.createElement('div');
     rowEl.className = 'brain-cell-row';
 
-    // Conditions group (supports 1..N sockets + AND/OR toggle when >= 2)
+    // Conditions column (1..N sockets + AND/OR toggle + per-slot grade upgrade trigger)
+    const condCol = document.createElement('div');
+    condCol.className = 'brain-slot-col';
     const condGroup = document.createElement('div');
     condGroup.className = 'brain-slot-group';
     const conditionTiles: (HTMLElement | null)[] = [];
@@ -562,8 +705,17 @@ export class BrainUi {
       conditionTiles.push(socketEl.querySelector<HTMLElement>('.chip-tile'));
       condGroup.append(socketEl);
     });
+    condCol.append(
+      condGroup,
+      this.createSlotGradeButton(
+        { kind: 'condition', cellIndex, socketIndex: 0 },
+        cell.conditionSlot,
+      ),
+    );
 
-    // Action group
+    // Action column
+    const actCol = document.createElement('div');
+    actCol.className = 'brain-slot-col';
     const actGroup = document.createElement('div');
     actGroup.className = 'brain-slot-group';
     cell.actionSlot.chipIds.forEach((_, socketIndex) => {
@@ -575,8 +727,17 @@ export class BrainUi {
         ),
       );
     });
+    actCol.append(
+      actGroup,
+      this.createSlotGradeButton(
+        { kind: 'action', cellIndex, socketIndex: 0 },
+        cell.actionSlot,
+      ),
+    );
 
-    // Modifier group (supports 1..N sockets)
+    // Modifier column (1..N sockets + per-slot grade upgrade trigger)
+    const modCol = document.createElement('div');
+    modCol.className = 'brain-slot-col';
     const modGroup = document.createElement('div');
     modGroup.className = 'brain-slot-group';
     cell.modifierSlot.chipIds.forEach((_, socketIndex) => {
@@ -588,8 +749,15 @@ export class BrainUi {
         ),
       );
     });
+    modCol.append(
+      modGroup,
+      this.createSlotGradeButton(
+        { kind: 'modifier', cellIndex, socketIndex: 0 },
+        cell.modifierSlot,
+      ),
+    );
 
-    rowEl.append(condGroup, actGroup, modGroup);
+    rowEl.append(condCol, actCol, modCol);
     cardEl.append(cdEl, surgeEl, rowEl);
 
     // Right-side priority reorder rail: Up button, Drag grip handle, Down button
@@ -715,6 +883,15 @@ export class BrainUi {
       }
     });
 
+    // Right-clicking an empty brain slot opens slot upgrade menu
+    slotEl.addEventListener('contextmenu', (e) => {
+      if (chipId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.hideTooltip();
+      this.openSlotContextMenu(addr, e.clientX, e.clientY);
+    });
+
     this.slotElements.set(slotKey, slotEl);
     return slotEl;
   }
@@ -762,6 +939,53 @@ export class BrainUi {
 
   private renderShop(): void {
     this.shopCatalog.innerHTML = '';
+
+    // Top section: Brain Cells purchase card
+    const cellSection = document.createElement('section');
+    cellSection.className = 'shop-section';
+
+    const cellTitle = document.createElement('div');
+    cellTitle.className = 'shop-section-title';
+    cellTitle.textContent = t('shop.cat.cells');
+
+    const totalCells = this.player.brain.cells.length;
+    const maxCells = ECONOMY_CONFIG.brainCells.maxCells;
+    const nextCellPrice = getNewBrainCellPrice(this.player);
+    const canAffordCell = nextCellPrice !== null && this.player.credits >= nextCellPrice;
+
+    const cellCard = document.createElement('div');
+    cellCard.className = 'shop-cell-card';
+    cellCard.innerHTML = `
+      <div class="shop-cell-info">
+        <div class="shop-cell-name">${t('brain.buyCell')} <span>(${totalCells}/${maxCells})</span></div>
+        <div class="shop-cell-desc">${t('shop.newCellDesc')}</div>
+      </div>
+    `;
+
+    const buyCellBtn = document.createElement('button');
+    buyCellBtn.type = 'button';
+    buyCellBtn.className = 'shop-cell-buy-btn';
+    if (nextCellPrice !== null) {
+      buyCellBtn.disabled = !canAffordCell;
+      buyCellBtn.classList.toggle('is-affordable', canAffordCell);
+      buyCellBtn.textContent = `${nextCellPrice} ${t('credits.short')}`;
+      buyCellBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const res = buyBrainCell(this.player);
+        if (res.ok) {
+          this.callbacks.onPurchaseSfx?.();
+          this.commitStateChange();
+        }
+      });
+    } else {
+      buyCellBtn.disabled = true;
+      buyCellBtn.textContent = t('credits.max');
+    }
+
+    cellCard.append(buyCellBtn);
+    cellSection.append(cellTitle, cellCard);
+    this.shopCatalog.append(cellSection);
+
     const allChipIds = getAllCatalogChipIds();
     const unlockedSet = new Set(this.player.unlockedChipIds);
 
@@ -782,7 +1006,8 @@ export class BrainUi {
       for (const chipId of idsInKind) {
         const unlocked = unlockedSet.has(chipId);
         const ownedTotal = this.player.inventory[chipId] ?? 0;
-        const meta = getChipUiMeta(chipId);
+        const price = getChipBuyPrice(chipId);
+        const canAfford = unlocked && this.player.credits >= price;
 
         const cardEl = document.createElement('div');
         cardEl.className = 'shop-item-card';
@@ -807,9 +1032,12 @@ export class BrainUi {
 
         const priceEl = document.createElement('span');
         priceEl.className = 'shop-price-tag';
-        priceEl.textContent = unlocked
-          ? String(meta?.price ?? 0)
-          : t('shop.locked');
+        if (unlocked) {
+          priceEl.classList.add(canAfford ? 'is-affordable' : 'is-unaffordable');
+          priceEl.textContent = `${price} ${t('credits.short')}`;
+        } else {
+          priceEl.textContent = t('shop.locked');
+        }
 
         slotEl.append(tileEl);
         cardEl.append(slotEl, priceEl);
@@ -1215,10 +1443,12 @@ export class BrainUi {
         ? `<div class="chip-tooltip-lock">${t(meta.unlockHintKey)}</div>`
         : '';
 
+    const gradeSuffix = def.grade > 0 ? ` <span style="color:${getGradeColorVar(def.grade)}">G${def.grade}</span>` : '';
+
     this.tooltipEl.innerHTML = `
       <div class="chip-tooltip-head">
         <span class="chip-tooltip-dot" style="background:${getGradeColorVar(def.grade)}"></span>
-        <span class="chip-tooltip-name">${t(meta.nameKey)}</span>
+        <span class="chip-tooltip-name">${t(meta.nameKey)}${gradeSuffix}</span>
       </div>
       <div class="chip-tooltip-desc">${t(meta.shortDescKey)}</div>
       ${lockLine}
@@ -1238,6 +1468,47 @@ export class BrainUi {
     this.tooltipEl.hidden = true;
   }
 
+  private openSlotContextMenu(addr: SlotAddress, x: number, y: number): void {
+    this.contextMenuEl.innerHTML = '';
+    const slotInfo = getSlotUpgradeInfo(this.player.brain, addr);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ctx-menu-btn';
+
+    const labelSpan = document.createElement('span');
+    if (slotInfo) {
+      const canAfford = this.player.credits >= slotInfo.price;
+      labelSpan.textContent = `${t('ctx.upgradeSlot')} → G${slotInfo.nextGrade}`;
+      btn.append(labelSpan);
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'ctx-menu-tag';
+      tagSpan.textContent = canAfford
+        ? `${slotInfo.price} ${t('credits.short')}`
+        : `${slotInfo.price} ${t('credits.short')} · ${t('credits.notEnough')}`;
+      btn.append(tagSpan);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.hideContextMenu();
+        this.openSlotUpgradeModal(addr);
+      });
+    } else {
+      labelSpan.textContent = t('ctx.upgradeSlot');
+      btn.disabled = true;
+      btn.append(labelSpan);
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'ctx-menu-tag';
+      tagSpan.textContent = t('credits.max');
+      btn.append(tagSpan);
+    }
+
+    this.contextMenuEl.append(btn);
+    this.contextMenuEl.hidden = false;
+    const rect = this.contextMenuEl.getBoundingClientRect();
+    const pos = clampPopupPosition(x, y, rect.width || 168, rect.height || 52);
+    this.contextMenuEl.style.left = `${pos.left}px`;
+    this.contextMenuEl.style.top = `${pos.top}px`;
+  }
+
   private openContextMenu(
     source: ChipSource,
     locked: boolean,
@@ -1249,12 +1520,13 @@ export class BrainUi {
     const addAction = (
       label: string,
       onClick: () => void,
-      options?: { disabled?: boolean; tag?: string; danger?: boolean },
+      options?: { disabled?: boolean; tag?: string; danger?: boolean; accent?: boolean },
     ): void => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ctx-menu-btn';
       if (options?.danger) btn.classList.add('is-danger');
+      if (options?.accent) btn.classList.add('is-accent');
       btn.disabled = options?.disabled ?? false;
 
       const textSpan = document.createElement('span');
@@ -1277,35 +1549,85 @@ export class BrainUi {
     };
 
     if (source.origin === 'shop') {
-      const meta = getChipUiMeta(source.chipId);
-      const price = meta?.price ?? 0;
+      const price = getChipBuyPrice(source.chipId);
+      const canAfford = !locked && this.player.credits >= price;
       addAction(
-        `${t('ctx.buy')} (${price})`,
+        `${t('ctx.buy')} (${price} ${t('credits.short')})`,
         () => {
           if (buyChip(this.player, source.chipId)) {
+            this.callbacks.onPurchaseSfx?.();
             this.commitStateChange();
           }
         },
         {
-          disabled: locked,
-          tag: locked ? t('shop.locked') : undefined,
+          disabled: !canAfford,
+          accent: canAfford,
+          tag: locked
+            ? t('shop.locked')
+            : !canAfford
+              ? t('credits.notEnough')
+              : undefined,
         },
       );
-      addAction(t('ctx.info'), () => this.openChipInfo(source.chipId));
+      addAction(t('ctx.info'), () => this.openChipInfo(source.chipId, source));
     } else {
-      const upgradable = canUpgradeChip(source.chipId);
+      const upgradeInfo = getChipUpgradeInfo(source.chipId);
+      const fromSlot = source.origin === 'brain' ? source.slot : undefined;
+      const slotCfg = fromSlot ? getLeafSlotConfig(this.player.brain, fromSlot) : null;
+      const slotTooLow =
+        upgradeInfo !== null &&
+        slotCfg !== null &&
+        slotCfg.grade < upgradeInfo.nextGrade;
+      const canAffordUpgrade =
+        upgradeInfo !== null && this.player.credits >= upgradeInfo.price;
+      const canUpgradeNow = upgradeInfo !== null && !slotTooLow && canAffordUpgrade;
+
+      let upgradeLabel = t('ctx.upgrade');
+      let upgradeTag: string | undefined;
+      if (!upgradeInfo) {
+        upgradeTag = t('credits.max');
+      } else {
+        upgradeLabel = `${t('ctx.upgrade')} → G${upgradeInfo.nextGrade}`;
+        if (slotTooLow) {
+          upgradeTag = `${t('brain.slotUpgradeNeed')} G${upgradeInfo.nextGrade}`;
+        } else if (!canAffordUpgrade) {
+          upgradeTag = `${upgradeInfo.price} ${t('credits.short')} · ${t('credits.notEnough')}`;
+        } else {
+          upgradeTag = `${upgradeInfo.price} ${t('credits.short')}`;
+        }
+      }
+
       addAction(
-        t('ctx.upgrade'),
+        upgradeLabel,
         () => {
-          // Reserved for future chip grade upgrades
+          const res = upgradeChip(this.player, source.chipId, fromSlot);
+          if (res.ok) {
+            this.clearSelection();
+            this.callbacks.onUpgradeSfx?.();
+            this.commitStateChange();
+          }
         },
         {
-          disabled: !upgradable,
-          tag: upgradable ? undefined : t('ctx.upgradeSoon'),
+          disabled: !canUpgradeNow,
+          accent: canUpgradeNow,
+          tag: upgradeTag,
         },
       );
 
       if (source.origin === 'brain') {
+        const slotInfo = getSlotUpgradeInfo(this.player.brain, source.slot);
+        if (slotInfo) {
+          const canAffordSlot = this.player.credits >= slotInfo.price;
+          addAction(
+            `${t('ctx.upgradeSlot')} → G${slotInfo.nextGrade}`,
+            () => this.openSlotUpgradeModal(source.slot),
+            {
+              accent: canAffordSlot,
+              tag: `${slotInfo.price} ${t('credits.short')}`,
+            },
+          );
+        }
+
         addAction(t('ctx.unequip'), () => {
           if (equipChipInSlot(this.player, source.slot, null)) {
             this.clearSelection();
@@ -1314,24 +1636,25 @@ export class BrainUi {
         });
       }
 
+      const sellPrice = getChipSellPrice(source.chipId);
       addAction(
         t('ctx.sell'),
         () => {
-          const fromSlot = source.origin === 'brain' ? source.slot : undefined;
           if (sellChip(this.player, source.chipId, fromSlot)) {
             this.clearSelection();
+            this.callbacks.onSellSfx?.();
             this.commitStateChange();
           }
         },
-        { danger: true },
+        { danger: true, tag: `+${sellPrice} ${t('credits.short')}` },
       );
 
-      addAction(t('ctx.info'), () => this.openChipInfo(source.chipId));
+      addAction(t('ctx.info'), () => this.openChipInfo(source.chipId, source));
     }
 
     this.contextMenuEl.hidden = false;
     const rect = this.contextMenuEl.getBoundingClientRect();
-    const pos = clampPopupPosition(x, y, rect.width || 150, rect.height || 120);
+    const pos = clampPopupPosition(x, y, rect.width || 180, rect.height || 140);
     this.contextMenuEl.style.left = `${pos.left}px`;
     this.contextMenuEl.style.top = `${pos.top}px`;
   }
@@ -1340,13 +1663,114 @@ export class BrainUi {
     this.contextMenuEl.hidden = true;
   }
 
-  openChipInfo(chipId: string): void {
+  openSlotUpgradeModal(target: SlotAddress): void {
+    const slotCfg = getLeafSlotConfig(this.player.brain, target);
+    if (!slotCfg) return;
+
+    this.openInfoState = { kind: 'slot', target };
+    const info = getSlotUpgradeInfo(this.player.brain, target);
+    const kindLabel = t(getChipKindTranslationKey(slotCfg.kind));
+    const cellTitle =
+      target.kind === 'movement'
+        ? kindLabel
+        : `${t('brain.cellLabel')} #${target.cellIndex + 1} • ${kindLabel}`;
+
+    let bodyStats = `
+      <div class="chip-info-stat-row">
+        <span class="chip-info-stat-label">${t('brain.slotStatGrade')}</span>
+        <span class="chip-info-stat-val">
+          <span style="color:${getGradeColorVar(slotCfg.grade)}">G${slotCfg.grade}</span>
+          ${info ? ` → <span style="color:${getGradeColorVar(info.nextGrade)}">G${info.nextGrade}</span>` : ` (${t('credits.max')})`}
+        </span>
+      </div>
+      <div class="chip-info-stat-row">
+        <span class="chip-info-stat-label">${t('brain.slotStatMaxChip')}</span>
+        <span class="chip-info-stat-val">
+          G${slotCfg.grade}${info ? ` → G${info.nextGrade}` : ''}
+        </span>
+      </div>
+    `;
+
+    if (info && info.nextCapacity !== info.currentCapacity) {
+      const extraAndOr =
+        slotCfg.kind === 'condition' && info.currentCapacity === 1 && info.nextCapacity >= 2
+          ? ` <span class="stat-bonus-note">(${t('brain.slotSocketsAndOr')})</span>`
+          : '';
+      bodyStats += `
+        <div class="chip-info-stat-row">
+          <span class="chip-info-stat-label">${t('brain.slotStatSockets')}</span>
+          <span class="chip-info-stat-val">${info.currentCapacity} → ${info.nextCapacity}${extraAndOr}</span>
+        </div>
+      `;
+    }
+
+    if (info && info.currentBaseChance !== undefined && info.nextBaseChance !== undefined) {
+      bodyStats += `
+        <div class="chip-info-stat-row">
+          <span class="chip-info-stat-label">${t('brain.slotStatChance')}</span>
+          <span class="chip-info-stat-val">${Math.round(info.currentBaseChance * 100)}% → ${Math.round(info.nextBaseChance * 100)}%</span>
+        </div>
+      `;
+    }
+
+    if (info && info.currentCooldownMult !== undefined && info.nextCooldownMult !== undefined) {
+      bodyStats += `
+        <div class="chip-info-stat-row">
+          <span class="chip-info-stat-label">${t('brain.slotStatCooldown')}</span>
+          <span class="chip-info-stat-val">×${info.currentCooldownMult.toFixed(2)} → ×${info.nextCooldownMult.toFixed(2)}</span>
+        </div>
+      `;
+    }
+
+    const canAfford = info !== null && this.player.credits >= info.price;
+    const upgradeActionBtn = info
+      ? `<button type="button" class="chip-info-upgrade-btn" id="btn-modal-slot-upgrade" ${canAfford ? '' : 'disabled'}>
+           ${t('brain.slotUpgradeBtn')} (${info.price} ${t('credits.short')})
+         </button>`
+      : '';
+
+    this.infoModalEl.innerHTML = `
+      <div class="chip-info-header">
+        <span class="drawer-title">${t('brain.slotUpgradeTitle')}</span>
+        <button type="button" class="drawer-close-btn" id="btn-info-x" aria-label="${t('info.close')}">×</button>
+      </div>
+      <div class="chip-info-body">
+        <div class="chip-info-name">${cellTitle}</div>
+        <div class="chip-info-stats">${bodyStats}</div>
+      </div>
+      <div class="chip-info-footer">
+        ${upgradeActionBtn}
+        <button type="button" class="chip-info-close-btn" id="btn-info-close">${t('info.close')}</button>
+      </div>
+    `;
+
+    this.infoModalEl.querySelector('#btn-info-x')?.addEventListener('click', () => {
+      this.closeChipInfo();
+    });
+    this.infoModalEl.querySelector('#btn-info-close')?.addEventListener('click', () => {
+      this.closeChipInfo();
+    });
+    this.infoModalEl
+      .querySelector('#btn-modal-slot-upgrade')
+      ?.addEventListener('click', () => {
+        const res = upgradeBrainSlot(this.player, target);
+        if (res.ok) {
+          this.callbacks.onUpgradeSfx?.();
+          this.commitStateChange();
+          this.openSlotUpgradeModal(target);
+        }
+      });
+
+    this.infoBackdropEl.hidden = false;
+  }
+
+  openChipInfo(chipId: string, source?: ChipSource): void {
     const def = getChipById(chipId);
     const meta = getChipUiMeta(chipId);
     if (!def || !meta) return;
 
-    this.openInfoChipId = chipId;
-    const unlocked = this.player.unlockedChipIds.includes(chipId);
+    this.openInfoState = { kind: 'chip', chipId, source };
+    const unlocked = this.player.unlockedChipIds.includes(def.baseChipId ?? chipId);
     const ownedTotal = this.player.inventory[chipId] ?? 0;
     const equippedCount = countEquippedChips(this.player.brain)[chipId] ?? 0;
     const cdText =
@@ -1354,7 +1778,9 @@ export class BrainUi {
         ? def.kind === 'action'
           ? `${def.cooldownCost.toFixed(2)}s`
           : `+${def.cooldownCost.toFixed(2)}s`
-        : '0.00s';
+        : def.cooldownCost < 0
+          ? `${def.cooldownCost.toFixed(2)}s`
+          : '0.00s';
 
     const chanceRow =
       def.chanceMultiplier !== undefined && Math.abs(def.chanceMultiplier - 1) > 1e-4
@@ -1364,10 +1790,47 @@ export class BrainUi {
            </div>`
         : '';
 
+    const sellPrice = getChipSellPrice(chipId);
     const unlockBlock =
       !unlocked && meta.unlockHintKey
         ? `<div class="chip-info-unlock"><strong>${t('info.unlock')}:</strong> ${t(meta.unlockHintKey)}</div>`
         : '';
+
+    const upgradeInfo = getChipUpgradeInfo(chipId);
+    const diffs = upgradeInfo ? getChipUpgradeStatDiffs(chipId) : [];
+    const upgradePreviewBlock =
+      upgradeInfo && diffs.length > 0
+        ? `<div class="chip-info-upgrade-box">
+             <div class="chip-info-upgrade-head">
+               <span>${t('info.nextGradeTitle')}: <strong style="color:${getGradeColorVar(upgradeInfo.nextGrade)}">G${upgradeInfo.nextGrade}</strong></span>
+               <span class="chip-info-upgrade-price">${upgradeInfo.price} ${t('credits.short')}</span>
+             </div>
+             ${diffs
+               .map(
+                 (d) => `<div class="chip-info-stat-row">
+                   <span class="chip-info-stat-label">${t(d.labelKey)}</span>
+                   <span class="chip-info-stat-val">${d.currentText} → <span class="stat-next-val">${d.nextText}</span></span>
+                 </div>`,
+               )
+               .join('')}
+           </div>`
+        : '';
+
+    let modalUpgradeBtnMarkup = '';
+    if (upgradeInfo && source && source.origin !== 'shop') {
+      const fromSlot = source.origin === 'brain' ? source.slot : undefined;
+      const slotCfg = fromSlot ? getLeafSlotConfig(this.player.brain, fromSlot) : null;
+      const slotTooLow = slotCfg !== null && slotCfg.grade < upgradeInfo.nextGrade;
+      const canAfford = this.player.credits >= upgradeInfo.price;
+      const hasCopy = fromSlot
+        ? slotCfg?.chipIds[fromSlot.socketIndex ?? 0] === chipId
+        : getFreeChipCount(this.player, chipId) > 0;
+      const enabled = hasCopy && !slotTooLow && canAfford;
+      const label = slotTooLow
+        ? `${t('brain.slotUpgradeNeed')} G${upgradeInfo.nextGrade}`
+        : `${t('info.upgradeBtn')} → G${upgradeInfo.nextGrade} (${upgradeInfo.price} ${t('credits.short')})`;
+      modalUpgradeBtnMarkup = `<button type="button" class="chip-info-upgrade-btn" id="btn-modal-chip-upgrade" ${enabled ? '' : 'disabled'}>${label}</button>`;
+    }
 
     this.infoModalEl.innerHTML = `
       <div class="chip-info-header">
@@ -1404,11 +1867,17 @@ export class BrainUi {
             <span class="chip-info-stat-label">${t('info.equipped')}</span>
             <span class="chip-info-stat-val">${equippedCount}</span>
           </div>
+          <div class="chip-info-stat-row">
+            <span class="chip-info-stat-label">${t('info.sellValue')}</span>
+            <span class="chip-info-stat-val">+${sellPrice} ${t('credits.short')}</span>
+          </div>
         </div>
         <div class="chip-info-desc">${t(meta.detailDescKey)}</div>
+        ${upgradePreviewBlock}
         ${unlockBlock}
       </div>
       <div class="chip-info-footer">
+        ${modalUpgradeBtnMarkup}
         <button type="button" class="chip-info-close-btn" id="btn-info-close">${t('info.close')}</button>
       </div>
     `;
@@ -1419,12 +1888,29 @@ export class BrainUi {
     this.infoModalEl.querySelector('#btn-info-close')?.addEventListener('click', () => {
       this.closeChipInfo();
     });
+    this.infoModalEl
+      .querySelector('#btn-modal-chip-upgrade')
+      ?.addEventListener('click', () => {
+        if (!source || source.origin === 'shop') return;
+        const fromSlot = source.origin === 'brain' ? source.slot : undefined;
+        const res = upgradeChip(this.player, chipId, fromSlot);
+        if (res.ok && res.nextChipId) {
+          this.clearSelection();
+          this.callbacks.onUpgradeSfx?.();
+          this.commitStateChange();
+          const nextSource: ChipSource =
+            source.origin === 'brain'
+              ? { origin: 'brain', chipId: res.nextChipId, slot: source.slot }
+              : { origin: 'inventory', chipId: res.nextChipId };
+          this.openChipInfo(res.nextChipId, nextSource);
+        }
+      });
 
     this.infoBackdropEl.hidden = false;
   }
 
   closeChipInfo(): void {
-    this.openInfoChipId = null;
+    this.openInfoState = null;
     this.infoBackdropEl.hidden = true;
   }
 

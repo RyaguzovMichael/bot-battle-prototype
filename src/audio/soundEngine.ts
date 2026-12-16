@@ -2,6 +2,7 @@ import type { SimEvent } from '../types';
 import { AmbientAudio } from './ambient';
 import {
   playBlock,
+  playCreditsGain,
   playDash,
   playDropImpact,
   playElectrocute,
@@ -11,10 +12,13 @@ import {
   playGodBlast,
   playGodSwing,
   playHit,
+  playPurchase,
   playRimPowerDown,
   playRimPowerUp,
   playRingOut,
   playScrapDump,
+  playSell,
+  playUpgrade,
 } from './sfx';
 
 /**
@@ -304,6 +308,26 @@ export class SoundEngine {
       roundOver,
       this.muted,
     );
+  }
+
+  playCreditsGain(): void {
+    const bus = this.ensureBus();
+    if (bus) playCreditsGain(bus);
+  }
+
+  playPurchase(): void {
+    const bus = this.ensureBus();
+    if (bus) playPurchase(bus);
+  }
+
+  playUpgrade(): void {
+    const bus = this.ensureBus();
+    if (bus) playUpgrade(bus);
+  }
+
+  playSell(): void {
+    const bus = this.ensureBus();
+    if (bus) playSell(bus);
   }
 
   ingestEvents(events: SimEvent[]): void {

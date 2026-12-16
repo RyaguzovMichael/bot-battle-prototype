@@ -1,4 +1,4 @@
-import { MAX_ENERGY } from './config';
+import { ECONOMY_CONFIG, MAX_ENERGY } from './config';
 import { createDefaultPlayerState, sanitizePlayerState } from './sim/brain/loadout';
 import type { PlayerState } from './sim/brain/types';
 
@@ -6,7 +6,7 @@ export type { PlayerState };
 export type GameSaveData = PlayerState;
 
 export const GAME_DATA_STORAGE_KEY = 'game_data';
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 
 export interface StoredGameData {
   ver: number;
@@ -46,6 +46,14 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
       completedAchievements: defaults.completedAchievements,
     };
   },
+  // v2 -> v3: initialize credits balance for economy while keeping existing loadout and progress
+  2: (data) => ({
+    ...data,
+    credits:
+      typeof data.credits === 'number' && Number.isFinite(data.credits)
+        ? Math.max(0, Math.floor(data.credits))
+        : ECONOMY_CONFIG.startingCredits,
+  }),
 };
 
 export function createDefaultGameData(): PlayerState {

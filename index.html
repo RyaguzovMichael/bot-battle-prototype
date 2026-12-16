@@ -223,6 +223,20 @@
 
       <!-- Brain / Inventory / Shop Navigation Rail (Left Edge) -->
       <nav id="brain-nav-rail" class="brain-nav-rail" aria-label="Brain & Chip panels">
+        <div
+          id="hud-credits"
+          class="hud-credits-pill"
+          title="Кредиты"
+          data-i18n-title="credits.label"
+        >
+          <svg class="credits-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
+            <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+          </svg>
+          <span id="hud-credits-value" class="hud-credits-value">0</span>
+          <span id="hud-credits-delta" class="hud-credits-delta" aria-hidden="true"></span>
+        </div>
+
         <button
           id="nav-btn-brain"
           class="nav-rail-btn"
@@ -271,17 +285,29 @@
       <aside id="brain-drawer" class="side-drawer brain-drawer" hidden>
         <div class="drawer-header">
           <span class="drawer-title" data-i18n="brain.title">МОЗГ // UNIT-01</span>
-          <button
-            id="btn-close-brain"
-            class="drawer-close-btn"
-            type="button"
-            aria-label="Закрыть"
-            data-i18n-aria-label="brain.close"
-          >×</button>
+          <div class="drawer-header-right">
+            <span class="drawer-credits-badge" title="Кредиты" data-i18n-title="credits.label">
+              <svg class="credits-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
+                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+              </svg>
+              <span id="brain-credits-value">0</span>
+            </span>
+            <button
+              id="btn-close-brain"
+              class="drawer-close-btn"
+              type="button"
+              aria-label="Закрыть"
+              data-i18n-aria-label="brain.close"
+            >×</button>
+          </div>
         </div>
 
         <div class="brain-movement-row">
-          <span class="brain-section-label" data-i18n="brain.movement">ДВИЖЕНИЕ</span>
+          <div class="brain-movement-meta">
+            <span class="brain-section-label" data-i18n="brain.movement">ДВИЖЕНИЕ</span>
+            <div id="brain-movement-upgrade" class="brain-movement-upgrade"></div>
+          </div>
           <div id="brain-movement-slot" class="brain-movement-slot-wrap"></div>
         </div>
 
@@ -334,6 +360,17 @@
         </div>
 
         <div id="shop-panel" class="drawer-tab-panel shop-panel" hidden>
+          <div class="shop-balance-bar">
+            <span class="shop-balance-label" data-i18n="credits.label">КРЕДИТЫ</span>
+            <span class="drawer-credits-badge is-large">
+              <svg class="credits-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
+                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+              </svg>
+              <span id="shop-credits-value">0</span>
+              <span class="credits-unit" data-i18n="credits.short">CR</span>
+            </span>
+          </div>
           <div id="shop-catalog" class="shop-catalog"></div>
         </div>
       </aside>
@@ -397,6 +434,7 @@
             <button id="btn-slowmo" type="button" data-i18n="debug.slowmo">Слоу-мо 0.25x</button>
             <button id="btn-fill-energy" type="button" data-i18n="debug.fillEnergy">Зарядить 100%</button>
             <button id="btn-unlock-all-chips" type="button" data-i18n="debug.unlockAllChips">Открыть все чипы</button>
+            <button id="btn-add-credits" type="button" data-i18n="debug.addCredits">+500 CR</button>
           </div>
         </div>
       </aside>

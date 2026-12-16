@@ -58,6 +58,10 @@ export class Renderer {
     this.audioCallbacks = callbacks;
   }
 
+  spawnCreditPopup(x: number, y: number, amount: number): void {
+    this.vfx.spawnCreditPopup(x, y, amount);
+  }
+
   get hitstopTimer(): number {
     return this.camera.hitstopTimer;
   }

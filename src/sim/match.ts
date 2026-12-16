@@ -77,6 +77,7 @@ function createFighter(
       block: 0,
       dash: 0,
     },
+    activeActionChipId: null,
     activeActionModifierIds: [],
     blockSucceeded: false,
   };
@@ -168,6 +169,7 @@ export function createInitialSimState(): SimState {
     energy: MAX_ENERGY,
     godMode: false,
     godActivationTimer: 0,
+    godBlastKbMult: 1,
   };
 }
 
@@ -195,11 +197,13 @@ export function resetRound(state: SimState, resetScores = false): void {
     state.energy = MAX_ENERGY;
     state.godMode = false;
     state.godActivationTimer = 0;
+    state.godBlastKbMult = 1;
   } else {
     if (state.roundOver) {
       state.roundNumber += 1;
     }
     state.godActivationTimer = 0;
+    state.godBlastKbMult = 1;
   }
 
   const spawn = seamless && state.nextSpawn ? state.nextSpawn : computeSpawnPair();
@@ -258,6 +262,20 @@ function makeKoEvent(loser: FighterState): SimEvent {
     vx: loser.vx,
     vy: loser.vy,
     lookAngle: loser.lookAngle,
+  };
+}
+
+function makeEnemyDestroyedEvent(
+  red: FighterState,
+  cause: 'ko' | 'ring_out',
+  inGodMode: boolean,
+): SimEvent {
+  return {
+    type: 'enemy_destroyed',
+    cause,
+    x: red.x,
+    y: red.y,
+    inGodMode,
   };
 }
 
@@ -321,6 +339,7 @@ function resolveRoundEndChecks(state: SimState, events: SimEvent[]): void {
       events.push(
         makeRingOutEvent(state.blue, 'red'),
         makeRingOutEvent(state.red, 'blue'),
+        makeEnemyDestroyedEvent(state.red, 'ring_out', state.godMode),
       );
       finishRound(state, 'draw', 'ring_out', events);
       return;
@@ -330,6 +349,9 @@ function resolveRoundEndChecks(state: SimState, events: SimEvent[]): void {
     const winnerId: FighterId = loser.id === 'blue' ? 'red' : 'blue';
     loser.ringOut = true;
     events.push(makeRingOutEvent(loser, winnerId));
+    if (loser.id === 'red') {
+      events.push(makeEnemyDestroyedEvent(state.red, 'ring_out', state.godMode));
+    }
     finishRound(state, winnerId, 'ring_out', events);
     return;
   }
@@ -342,7 +364,10 @@ function resolveRoundEndChecks(state: SimState, events: SimEvent[]): void {
   }
 
   if (redOut) {
-    events.push(makeRingOutEvent(state.red, 'blue'));
+    events.push(
+      makeRingOutEvent(state.red, 'blue'),
+      makeEnemyDestroyedEvent(state.red, 'ring_out', state.godMode),
+    );
     if (state.godMode) {
       state.scores.blue += 1;
       respawnRedDuringGodMode(state, events);
@@ -355,7 +380,11 @@ function resolveRoundEndChecks(state: SimState, events: SimEvent[]): void {
 
   // Check KO
   if (state.blue.hp <= 0 && state.red.hp <= 0) {
-    events.push(makeKoEvent(state.blue), makeKoEvent(state.red));
+    events.push(
+      makeKoEvent(state.blue),
+      makeKoEvent(state.red),
+      makeEnemyDestroyedEvent(state.red, 'ko', state.godMode),
+    );
     finishRound(state, 'draw', 'ko', events);
     return;
   }
@@ -365,7 +394,10 @@ function resolveRoundEndChecks(state: SimState, events: SimEvent[]): void {
     return;
   }
   if (state.red.hp <= 0) {
-    events.push(makeKoEvent(state.red));
+    events.push(
+      makeKoEvent(state.red),
+      makeEnemyDestroyedEvent(state.red, 'ko', state.godMode),
+    );
     if (state.godMode) {
       state.scores.blue += 1;
       respawnRedDuringGodMode(state, events);
@@ -405,6 +437,10 @@ function tryActivateGodMode(
   state.blue.godMode = true;
   state.blue.hp = MAX_HP;
   state.godActivationTimer = GOD_ACTIVATION_DURATION;
+  state.godBlastKbMult =
+    typeof blueCmd.godBlastKbMult === 'number' && blueCmd.godBlastKbMult > 0
+      ? blueCmd.godBlastKbMult
+      : 1;
 
   state.blue.vx = 0;
   state.blue.vy = 0;
@@ -444,6 +480,7 @@ function stepGodActivationFreeze(
     redStep.prevElapsed,
     redStep.currElapsed,
     redStep.activeActionModifierIds,
+    redStep.activeActionChipId,
   );
   if (redAttack.triggered) {
     state.red.hitApplied = true;
@@ -468,8 +505,8 @@ function stepGodActivationFreeze(
       const dirY = dist < 0.0001 ? Math.sin(state.blue.lookAngle) : dy / dist;
       const atten = clamp(1.15 - dist / (ARENA_RADIUS * 2.4), 0.65, 1.0);
 
-      state.red.vx += dirX * GOD_BLAST_KNOCKBACK * atten;
-      state.red.vy += dirY * GOD_BLAST_KNOCKBACK * atten;
+      state.red.vx += dirX * GOD_BLAST_KNOCKBACK * state.godBlastKbMult * atten;
+      state.red.vy += dirY * GOD_BLAST_KNOCKBACK * state.godBlastKbMult * atten;
       state.red.hitstun = Math.max(state.red.hitstun, GOD_BLAST_HITSTUN);
       if (state.red.action && state.red.actionPhase === 'windup') {
         clearFighterAction(state.red);
@@ -544,6 +581,7 @@ export function stepSim(
     blueStep.prevElapsed,
     blueStep.currElapsed,
     blueStep.activeActionModifierIds,
+    blueStep.activeActionChipId,
   );
   const redAttack = evaluateAttackHit(
     state.red,
@@ -552,6 +590,7 @@ export function stepSim(
     redStep.prevElapsed,
     redStep.currElapsed,
     redStep.activeActionModifierIds,
+    redStep.activeActionChipId,
   );
 
   applyAttackOutcome(state.blue, state.red, blueAttack, events);

@@ -10,6 +10,7 @@ import {
 import { InputController } from './input/inputController';
 import { Renderer } from './render/renderer';
 import { BrainEngine } from './sim/brain/engine';
+import { grantKillCredits } from './sim/brain/economy';
 import {
   createDefaultBrainLoadout,
   grantAchievementChip,
@@ -156,6 +157,12 @@ const hud = new Hud(
         unlockedChipIds: [...savedGameData.unlockedChipIds],
       });
     },
+    onAddCredits: () => {
+      savedGameData.credits = Math.max(0, Math.floor(savedGameData.credits) + 500);
+      saveGameData(savedGameData);
+      brainUi.notifyCreditsEarned(500);
+      sound.playCreditsGain();
+    },
   },
   IS_DEBUG_MODE,
 );
@@ -170,6 +177,9 @@ const brainUi = new BrainUi(savedGameData, {
   onLayoutInsetsChanged: (insets) => {
     renderer.setViewportInsets(insets);
   },
+  onPurchaseSfx: () => sound.playPurchase(),
+  onUpgradeSfx: () => sound.playUpgrade(),
+  onSellSfx: () => sound.playSell(),
 });
 
 initWindowControls({
@@ -224,6 +234,14 @@ function processSimEvents(events: SimEvent[]): void {
           `[BRAIN][UNLOCK] Первый чип-модификатор получен: ${ChipId.ModEnergySiphon}`,
           { inventory: { ...savedGameData.inventory } },
         );
+      }
+    } else if (ev.type === 'enemy_destroyed') {
+      const earned = grantKillCredits(savedGameData, ev.cause, ev.inGodMode);
+      saveGameData(savedGameData);
+      if (earned > 0) {
+        renderer.spawnCreditPopup(ev.x, ev.y, earned);
+        brainUi.notifyCreditsEarned(earned);
+        sound.playCreditsGain();
       }
     } else if (ev.type === 'brain_cell_triggered' && ev.fighter === 'blue') {
       brainUi.flashTriggeredCell(ev);

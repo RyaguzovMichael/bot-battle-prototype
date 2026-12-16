@@ -44,6 +44,7 @@ export interface FighterState {
   ringOut: boolean;
   dropTimer: number;
   cooldowns: Record<AbilityType, number>;
+  activeActionChipId: string | null;
   activeActionModifierIds: string[];
   blockSucceeded: boolean;
 }
@@ -54,7 +55,10 @@ export interface ControlCommand {
   lookAngle: number;
   ability: AbilityType | null;
   activateGodMode?: boolean;
+  actionChipId?: string | null;
   actionModifierIds?: string[];
+  moveSpeedMult?: number;
+  godBlastKbMult?: number;
 }
 
 export type SimEvent =
@@ -115,6 +119,13 @@ export type SimEvent =
   | { type: 'drop_land'; fighter: FighterId; x: number; y: number }
   | { type: 'god_enemy_respawn'; x: number; y: number }
   | {
+      type: 'enemy_destroyed';
+      cause: 'ko' | 'ring_out';
+      x: number;
+      y: number;
+      inGodMode: boolean;
+    }
+  | {
       type: 'brain_cell_triggered';
       fighter: FighterId;
       cellId: string;
@@ -153,6 +164,7 @@ export interface SimState {
   energy: number;
   godMode: boolean;
   godActivationTimer: number;
+  godBlastKbMult: number;
 }
 
 export interface DebugSettings {

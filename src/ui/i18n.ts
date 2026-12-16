@@ -53,6 +53,46 @@ export interface TranslationStrings {
   'debug.slowmo': string;
   'debug.fillEnergy': string;
   'debug.unlockAllChips': string;
+  'debug.addCredits': string;
+  // Economy & Credits
+  'credits.label': string;
+  'credits.short': string;
+  'credits.notEnough': string;
+  'credits.max': string;
+  'brain.buyCell': string;
+  'brain.cellsMax': string;
+  'brain.slotUpgradeTitle': string;
+  'brain.slotUpgradeBtn': string;
+  'brain.slotUpgradeNeed': string;
+  'brain.slotStatGrade': string;
+  'brain.slotStatMaxChip': string;
+  'brain.slotStatSockets': string;
+  'brain.slotStatChance': string;
+  'brain.slotStatCooldown': string;
+  'brain.slotSocketsAndOr': string;
+  'shop.cat.cells': string;
+  'shop.newCellDesc': string;
+  'ctx.upgradeSlot': string;
+  'info.nextGradeTitle': string;
+  'info.upgradeBtn': string;
+  'info.sellValue': string;
+  'stat.cooldown': string;
+  'stat.damage': string;
+  'stat.reach': string;
+  'stat.knockback': string;
+  'stat.blockedKb': string;
+  'stat.shieldDur': string;
+  'stat.dashSpeed': string;
+  'stat.moveSpeed': string;
+  'stat.edgeSense': string;
+  'stat.range': string;
+  'stat.reroll': string;
+  'stat.chance': string;
+  'stat.energyGain': string;
+  'stat.blastKb': string;
+  'stat.minStun': string;
+  'stat.parryWindow': string;
+  'stat.cellCdBonus': string;
   // Brain / Inventory / Shop UI
   'nav.brain': string;
   'nav.inventory': string;
@@ -174,7 +214,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.resetProgress': 'Сбросить прогресс',
       'confirm.resetProgressTitle': 'СБРОС ПРОГРЕССА',
       'confirm.resetProgressBody':
-        'Сбросить весь прогресс, мозг, инвентарь, достижения и энергию до состояния нового игрока?',
+        'Сбросить весь прогресс, кредиты, мозг, инвентарь, достижения и энергию до состояния нового игрока?',
       'confirm.cancel': 'Отмена',
       'confirm.reset': 'Сбросить',
       'lang.switchAria': 'Выбор языка',
@@ -212,6 +252,45 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'debug.slowmo': 'Слоу-мо 0.25x',
       'debug.fillEnergy': 'Зарядить 100%',
       'debug.unlockAllChips': 'Открыть все чипы',
+      'debug.addCredits': '+500 CR',
+      'credits.label': 'КРЕДИТЫ',
+      'credits.short': 'CR',
+      'credits.notEnough': 'Мало CR',
+      'credits.max': 'MAX',
+      'brain.buyCell': 'Новая ячейка',
+      'brain.cellsMax': 'Макс. ячеек',
+      'brain.slotUpgradeTitle': 'АПГРЕЙД СЛОТА',
+      'brain.slotUpgradeBtn': 'Улучшить слот',
+      'brain.slotUpgradeNeed': 'Нужен слот',
+      'brain.slotStatGrade': 'Грейд слота',
+      'brain.slotStatMaxChip': 'Макс. грейд чипов',
+      'brain.slotStatSockets': 'Сокеты чипов',
+      'brain.slotStatChance': 'Базовый шанс ячейки',
+      'brain.slotStatCooldown': 'Множитель КД ячейки',
+      'brain.slotSocketsAndOr': '+ логика AND / OR',
+      'shop.cat.cells': 'ЯЧЕЙКИ МОЗГА',
+      'shop.newCellDesc': 'Добавляет пустую ячейку G0 в мозг.',
+      'ctx.upgradeSlot': 'Апгрейд слота',
+      'info.nextGradeTitle': 'СЛЕДУЮЩИЙ ГРЕЙД',
+      'info.upgradeBtn': 'Апгрейд',
+      'info.sellValue': 'Цена продажи',
+      'stat.cooldown': 'Откат',
+      'stat.damage': 'Урон',
+      'stat.reach': 'Дальность',
+      'stat.knockback': 'Отбрасывание',
+      'stat.blockedKb': 'Толчок в блок',
+      'stat.shieldDur': 'Длительность щита',
+      'stat.dashSpeed': 'Скорость рывка',
+      'stat.moveSpeed': 'Скорость движения',
+      'stat.edgeSense': 'Реакция на край',
+      'stat.range': 'Дистанция',
+      'stat.reroll': 'Реролл',
+      'stat.chance': 'Шанс',
+      'stat.energyGain': 'Заряд энергии',
+      'stat.blastKb': 'Импульс взрыва',
+      'stat.minStun': 'Мин. стан врага',
+      'stat.parryWindow': 'Окно парирования',
+      'stat.cellCdBonus': 'Бонус КД ячейки',
       'nav.brain': 'МОЗГ',
       'nav.inventory': 'ИНВЕНТАРЬ',
       'nav.inventoryShort': 'ИНВ',
@@ -341,7 +420,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.resetProgress': 'Reset Progress',
       'confirm.resetProgressTitle': 'RESET PROGRESS',
       'confirm.resetProgressBody':
-        'Reset all progress, brain loadout, inventory, achievements, and energy to a new player state?',
+        'Reset all progress, credits, brain loadout, inventory, achievements, and energy to a new player state?',
       'confirm.cancel': 'Cancel',
       'confirm.reset': 'Reset',
       'lang.switchAria': 'Select language',
@@ -379,6 +458,45 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'debug.slowmo': 'Slow-mo 0.25x',
       'debug.fillEnergy': 'Charge 100%',
       'debug.unlockAllChips': 'Unlock all chips',
+      'debug.addCredits': '+500 CR',
+      'credits.label': 'CREDITS',
+      'credits.short': 'CR',
+      'credits.notEnough': 'Low CR',
+      'credits.max': 'MAX',
+      'brain.buyCell': 'New Brain Cell',
+      'brain.cellsMax': 'Max Cells',
+      'brain.slotUpgradeTitle': 'UPGRADE SLOT',
+      'brain.slotUpgradeBtn': 'Upgrade Slot',
+      'brain.slotUpgradeNeed': 'Needs Slot',
+      'brain.slotStatGrade': 'Slot Grade',
+      'brain.slotStatMaxChip': 'Max Chip Grade',
+      'brain.slotStatSockets': 'Chip Sockets',
+      'brain.slotStatChance': 'Cell Base Chance',
+      'brain.slotStatCooldown': 'Cell Cooldown Mult',
+      'brain.slotSocketsAndOr': '+ AND / OR logic',
+      'shop.cat.cells': 'BRAIN CELLS',
+      'shop.newCellDesc': 'Adds an empty G0 brain cell to your loadout.',
+      'ctx.upgradeSlot': 'Upgrade Slot',
+      'info.nextGradeTitle': 'NEXT GRADE',
+      'info.upgradeBtn': 'Upgrade',
+      'info.sellValue': 'Sell Value',
+      'stat.cooldown': 'Cooldown',
+      'stat.damage': 'Damage',
+      'stat.reach': 'Reach',
+      'stat.knockback': 'Knockback',
+      'stat.blockedKb': 'Blocked KB',
+      'stat.shieldDur': 'Shield Duration',
+      'stat.dashSpeed': 'Dash Speed',
+      'stat.moveSpeed': 'Move Speed',
+      'stat.edgeSense': 'Edge Sense',
+      'stat.range': 'Range',
+      'stat.reroll': 'Reroll CD',
+      'stat.chance': 'Chance',
+      'stat.energyGain': 'Energy Gain',
+      'stat.blastKb': 'Blast Knockback',
+      'stat.minStun': 'Min Enemy Stun',
+      'stat.parryWindow': 'Parry Window',
+      'stat.cellCdBonus': 'Cell CD Bonus',
       'nav.brain': 'BRAIN',
       'nav.inventory': 'INVENTORY',
       'nav.inventoryShort': 'INV',

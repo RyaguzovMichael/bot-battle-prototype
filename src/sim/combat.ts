@@ -15,7 +15,7 @@ import {
   SimState,
   getEffectiveAbilitySpec,
 } from '../types';
-import { CHIP_REGISTRY, getModifierChip } from './brain/chips';
+import { CHIP_REGISTRY, getActionChip, getModifierChip } from './brain/chips';
 import type { ActionOutcome, ChipDefinition } from './brain/types';
 
 const ABILITIES: readonly AbilityType[] = ['jab', 'push', 'block', 'dash'];
@@ -39,9 +39,17 @@ export function resolveAbilitySpecWithModifiers(
   godMode: boolean,
   modifierIds: readonly string[],
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+  actionChipId: string | null = null,
 ): AbilitySpec {
   let spec = getEffectiveAbilitySpec(ability, godMode);
-  if (godMode || modifierIds.length === 0) return spec;
+  if (godMode) return spec;
+
+  if (actionChipId) {
+    const actionChip = getActionChip(actionChipId, registry);
+    if (actionChip?.modifyAbilitySpec) {
+      spec = actionChip.modifyAbilitySpec({ ...spec }, ability);
+    }
+  }
 
   for (const modId of modifierIds) {
     const mod = getModifierChip(modId, registry);
@@ -92,6 +100,7 @@ export function clearFighterAction(f: FighterState): void {
   f.action = null;
   f.actionPhase = 'none';
   f.actionElapsed = 0;
+  f.activeActionChipId = null;
   f.activeActionModifierIds = [];
   f.blockSucceeded = false;
 }
@@ -111,17 +120,26 @@ export function tryStartAbility(
   moveY: number,
   events: SimEvent[],
   actionModifierIds: readonly string[] = [],
+  actionChipId: string | null = null,
 ): boolean {
   if (!ability || f.action !== null || f.hitstun > 0 || f.cooldowns[ability] > 0) {
     return false;
   }
 
+  const effectiveActionChipId = f.godMode ? null : actionChipId;
   const effectiveModifiers = f.godMode ? [] : [...actionModifierIds];
-  const spec = resolveAbilitySpecWithModifiers(ability, f.godMode, effectiveModifiers);
+  const spec = resolveAbilitySpecWithModifiers(
+    ability,
+    f.godMode,
+    effectiveModifiers,
+    CHIP_REGISTRY,
+    effectiveActionChipId,
+  );
   f.action = ability;
   f.actionElapsed = 0;
   f.actionPhase = computeSpecActionPhase(spec, 0);
   f.hitApplied = false;
+  f.activeActionChipId = effectiveActionChipId;
   f.activeActionModifierIds = effectiveModifiers;
   f.blockSucceeded = false;
   f.cooldowns[ability] = spec.cooldown;
@@ -159,6 +177,7 @@ export function evaluateAttackHit(
   prevElapsed: number,
   currElapsed: number,
   attackerModifierIds: readonly string[] = attacker.activeActionModifierIds,
+  attackerActionChipId: string | null = attacker.activeActionChipId,
 ): PendingAttackOutcome {
   const empty: PendingAttackOutcome = {
     triggered: false,
@@ -182,6 +201,8 @@ export function evaluateAttackHit(
     activeAction,
     attacker.godMode,
     attackerModifierIds,
+    CHIP_REGISTRY,
+    attackerActionChipId,
   );
   const activeStart = spec.windup;
   const activeEnd = spec.windup + spec.active;

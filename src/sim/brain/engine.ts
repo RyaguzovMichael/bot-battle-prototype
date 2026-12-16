@@ -219,6 +219,7 @@ export class BrainEngine implements BotController {
     };
 
     const baseMove = this.movementRunner.computeMove(scene, this.movementCtx);
+    const moveSpeedMult = this.movementRunner.getSpeedMultiplier();
     let moveX = baseMove.moveX;
     let moveY = baseMove.moveY;
 
@@ -230,7 +231,7 @@ export class BrainEngine implements BotController {
     }
 
     if (!scene.allowAbilities) {
-      return { moveX, moveY, lookAngle, ability: null };
+      return { moveX, moveY, lookAngle, ability: null, moveSpeedMult };
     }
 
     // Evaluate cells strictly top-to-bottom by priority
@@ -310,10 +311,13 @@ export class BrainEngine implements BotController {
         lookAngle,
         ability: executed.result.ability,
         activateGodMode: executed.result.activateGodMode,
+        actionChipId: executed.actionChipId,
         actionModifierIds: executed.modifierChipIds,
+        moveSpeedMult,
+        godBlastKbMult: executed.result.godBlastKbMult,
       };
     }
 
-    return { moveX, moveY, lookAngle, ability: null };
+    return { moveX, moveY, lookAngle, ability: null, moveSpeedMult };
   }
 }

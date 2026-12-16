@@ -89,6 +89,15 @@ interface CrowdChant {
   life: number;
 }
 
+interface CreditPopup {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  age: number;
+  life: number;
+}
+
 export interface RadialSparkOptions {
   x: number;
   y: number;
@@ -118,6 +127,7 @@ export class VfxSystem implements CrowdVfxEmitter {
   private shockwaves: ShockwaveArc[] = [];
   private weldSparks: WeldingSpark[] = [];
   private chants: CrowdChant[] = [];
+  private creditPopups: CreditPopup[] = [];
 
   constructor() {
     this.initDust();
@@ -147,6 +157,7 @@ export class VfxSystem implements CrowdVfxEmitter {
     this.shockwaves = [];
     this.weldSparks = [];
     this.chants = [];
+    this.creditPopups = [];
   }
 
   addParticle(p: Particle): void {
@@ -273,6 +284,18 @@ export class VfxSystem implements CrowdVfxEmitter {
     this.chants.push({ x, y, vy: -13, text, color, age: 0, life: 1.55 });
   }
 
+  spawnCreditPopup(x: number, y: number, amount: number): void {
+    if (amount <= 0) return;
+    this.creditPopups.push({
+      x,
+      y: y - 22,
+      vy: -34,
+      text: `+${amount} CR`,
+      age: 0,
+      life: 1.25,
+    });
+  }
+
   update(dt: number): void {
     for (const m of this.dust) {
       m.x += m.vx * dt;
@@ -342,6 +365,14 @@ export class VfxSystem implements CrowdVfxEmitter {
       c.age += dt;
       c.y += c.vy * dt;
       if (c.age >= c.life) this.chants.splice(i, 1);
+    }
+
+    for (let i = this.creditPopups.length - 1; i >= 0; i--) {
+      const cp = this.creditPopups[i];
+      cp.age += dt;
+      cp.y += cp.vy * dt;
+      cp.vy *= Math.exp(-2.2 * dt);
+      if (cp.age >= cp.life) this.creditPopups.splice(i, 1);
     }
   }
 
@@ -505,6 +536,29 @@ export class VfxSystem implements CrowdVfxEmitter {
       ctx.fillStyle = p.color;
       const sz = p.size * (0.4 + 0.6 * lifeRatio);
       ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
+      ctx.restore();
+    }
+
+    // Floating golden credit reward popups
+    for (const cp of this.creditPopups) {
+      const p = clamp(cp.age / cp.life, 0, 1);
+      const fadeIn = clamp(p / 0.14, 0, 1);
+      const fadeOut = p > 0.65 ? clamp((1 - p) / 0.35, 0, 1) : 1;
+      const scale = 0.85 + 0.25 * Math.sin(Math.min(1, p / 0.22) * Math.PI * 0.5);
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = fadeIn * fadeOut;
+      ctx.font = '800 13px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = 'rgba(5, 8, 15, 0.92)';
+      ctx.strokeText(cp.text, 0, 0);
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#FDE047';
+      ctx.fillText(cp.text, 0, 0);
       ctx.restore();
     }
   }

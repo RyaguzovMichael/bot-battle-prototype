@@ -1,5 +1,6 @@
 import arenaRaw from '../config/arena.yml';
 import combatRaw from '../config/combat.yml';
+import economyRaw from '../config/economy.yml';
 import godModeRaw from '../config/god-mode.yml';
 import visualsRaw from '../config/visuals.yml';
 import type { AbilitySpec, AbilityType } from './types';
@@ -126,8 +127,69 @@ interface RawVisualsYaml {
   };
 }
 
+export interface EconomyChipGradeScaling {
+  readonly moveSpeedMult: readonly number[];
+  readonly moveEdgeDist: readonly number[];
+  readonly condChanceMult: readonly number[];
+  readonly condRerollMult: readonly number[];
+  readonly condNearEdgeDist: readonly number[];
+  readonly condWindupDist: readonly number[];
+  readonly condWindupWindowMult: readonly number[];
+  readonly condStunnedMinSec: readonly number[];
+  readonly condStunnedDist: readonly number[];
+  readonly condInRangeDist: readonly number[];
+  readonly condCascadeCdDelta: readonly number[];
+  readonly jabCooldownMult: readonly number[];
+  readonly jabReachBonus: readonly number[];
+  readonly jabKnockbackMult: readonly number[];
+  readonly jabDamageByGrade: readonly number[];
+  readonly pushCooldownMult: readonly number[];
+  readonly pushKnockbackMult: readonly number[];
+  readonly pushBlockedKbMult: readonly number[];
+  readonly blockCooldownMult: readonly number[];
+  readonly blockActiveMult: readonly number[];
+  readonly blockChanceMult: readonly number[];
+  readonly dashCooldownMult: readonly number[];
+  readonly dashSpeedMult: readonly number[];
+  readonly godModeCooldownByGrade: readonly number[];
+  readonly godBlastKbMult: readonly number[];
+  readonly energySiphonGainMult: readonly number[];
+  readonly energySiphonCdCost: readonly number[];
+}
+
+export interface EconomyConfig {
+  readonly startingCredits: number;
+  readonly maxGrade: number;
+  readonly sellRefundRate: number;
+  readonly rewards: {
+    readonly killBase: number;
+    readonly koBonus: number;
+    readonly ringOutBonus: number;
+    readonly godModeKillMult: number;
+  };
+  readonly brainCells: {
+    readonly maxCells: number;
+    readonly buyPrices: readonly number[];
+    readonly maxLeafSockets: number;
+  };
+  readonly slots: {
+    readonly conditionUpgradePrices: readonly number[];
+    readonly actionUpgradePrices: readonly number[];
+    readonly modifierUpgradePrices: readonly number[];
+    readonly movementUpgradePrices: readonly number[];
+    readonly conditionBaseChanceByGrade: readonly number[];
+    readonly actionCooldownMultByGrade: readonly number[];
+  };
+  readonly chips: {
+    readonly upgradePriceMultipliers: readonly number[];
+    readonly buyPrices: Readonly<Record<string, number>>;
+    readonly gradeScaling: EconomyChipGradeScaling;
+  };
+}
+
 const arenaCfg = arenaRaw as unknown as ArenaYaml;
 const combatCfg = combatRaw as unknown as CombatYaml;
+const economyCfg = economyRaw as unknown as EconomyConfig;
 const godCfg = godModeRaw as unknown as GodModeYaml;
 const visualsCfg = visualsRaw as unknown as RawVisualsYaml;
 
@@ -218,6 +280,9 @@ export const GOD_BLAST_HITSTUN = godCfg.godMode.blastHitstun;
 export const GOD_RESPAWN_MIN_DIST = godCfg.godMode.respawnMinDist;
 export const GOD_RESPAWN_MAX_DIST = godCfg.godMode.respawnMaxDist;
 export const GOD_RESPAWN_EDGE_MARGIN = godCfg.godMode.respawnEdgeMargin;
+
+// Economy & upgrades
+export const ECONOMY_CONFIG: EconomyConfig = economyCfg;
 
 // Visuals & camera
 export const PALETTE = visualsCfg.palette;

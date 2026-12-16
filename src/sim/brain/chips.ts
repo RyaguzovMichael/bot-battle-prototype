@@ -1,5 +1,6 @@
 import {
   ABILITY_SPECS,
+  ECONOMY_CONFIG,
   ENERGY_GAIN_BLOCK,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
@@ -8,7 +9,7 @@ import {
   SIM_DT,
 } from '../../config';
 import { clamp, getEffectiveAbilitySpec } from '../../types';
-import type { AbilityType } from '../../types';
+import type { AbilitySpec, AbilityType } from '../../types';
 import {
   ChipId,
   type ActionChip,
@@ -22,16 +23,51 @@ import {
   type MovementChip,
 } from './types';
 
+const MAX_CHIP_GRADE = ECONOMY_CONFIG.maxGrade;
+const SCALING = ECONOMY_CONFIG.chips.gradeScaling;
+
+function scaleAt(arr: readonly number[], grade: number): number {
+  const idx = clamp(Math.floor(grade), 0, arr.length - 1);
+  return arr[idx];
+}
+
+function roundTo2(val: number): number {
+  return Math.round(val * 100) / 100;
+}
+
+export function getGradedChipId(baseChipId: string, grade: number): string {
+  const safeGrade = Math.max(0, Math.floor(grade));
+  return safeGrade <= 0 ? baseChipId : `${baseChipId}_g${safeGrade}`;
+}
+
+export function getBaseChipId(
+  chipId: string,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): string {
+  const def = Object.prototype.hasOwnProperty.call(registry, chipId)
+    ? registry[chipId]
+    : null;
+  if (def?.baseChipId) return def.baseChipId;
+  return chipId.replace(/_g[1-9]\d*$/, '');
+}
+
+function hasFamilyChip(
+  chipIds: readonly string[],
+  targetBaseId: string,
+): boolean {
+  return chipIds.some((id) => getBaseChipId(id) === targetBaseId);
+}
+
 function canEquipStandard(
   slotCtx: BrainSlotContext,
   expectedKind: LeafSlotKind,
   grade: number,
-  chipId: string,
+  baseChipId: string,
 ): boolean {
   return (
     slotCtx.slotKind === expectedKind &&
     grade <= slotCtx.slotGrade &&
-    !slotCtx.currentChipIds.includes(chipId)
+    !hasFamilyChip(slotCtx.currentChipIds, baseChipId)
   );
 }
 
@@ -68,368 +104,588 @@ function ensureDefaultMoveState(chipCtx: ChipRuntimeContext): void {
   }
 }
 
-const moveDefaultChip: MovementChip = {
-  id: ChipId.MoveDefault,
-  kind: 'movement',
-  grade: 0,
-  cooldownCost: 0,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'movement', 0, ChipId.MoveDefault),
-  reset: (chipCtx) => {
-    chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
-    chipCtx.localState.strafeTimer = randomRange(0.45, 1.05);
-    chipCtx.localState.preferredRange = randomRange(64, 74);
-    chipCtx.localState.retreatTimer = 0;
-    chipCtx.localState.wasAttacking = 0;
-  },
-  computeMove: (scene, chipCtx) => {
-    ensureDefaultMoveState(chipCtx);
+function makeMoveDefaultChip(grade: number): MovementChip {
+  const baseChipId = ChipId.MoveDefault;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const speedMultiplier = scaleAt(SCALING.moveSpeedMult, grade);
+  const edgeDist = scaleAt(SCALING.moveEdgeDist, grade);
 
-    chipCtx.localState.strafeTimer -= SIM_DT;
-    if (chipCtx.localState.strafeTimer <= 0) {
-      chipCtx.localState.strafeDir *= -1;
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'movement',
+    grade,
+    cooldownCost: 0,
+    speedMultiplier,
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'movement', grade, baseChipId),
+    reset: (chipCtx) => {
+      chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
       chipCtx.localState.strafeTimer = randomRange(0.45, 1.05);
-    }
+      chipCtx.localState.preferredRange = randomRange(64, 74);
+      chipCtx.localState.retreatTimer = 0;
+      chipCtx.localState.wasAttacking = 0;
+    },
+    computeMove: (scene, chipCtx) => {
+      ensureDefaultMoveState(chipCtx);
 
-    if (chipCtx.localState.retreatTimer > 0) {
-      chipCtx.localState.retreatTimer = Math.max(0, chipCtx.localState.retreatTimer - SIM_DT);
-    }
-
-    const isAttacking = scene.self.action === 'jab' || scene.self.action === 'push';
-    if (chipCtx.localState.wasAttacking === 1 && !isAttacking) {
-      // Brief footsies disengage beat after completing an attack to avoid nose-to-nose sticking
-      chipCtx.localState.retreatTimer = randomRange(0.22, 0.38);
-      if (Math.random() < 0.5) {
+      chipCtx.localState.strafeTimer -= SIM_DT;
+      if (chipCtx.localState.strafeTimer <= 0) {
         chipCtx.localState.strafeDir *= -1;
+        chipCtx.localState.strafeTimer = randomRange(0.45, 1.05);
       }
-    }
-    chipCtx.localState.wasAttacking = isAttacking ? 1 : 0;
 
-    if (scene.self.dropTimer > 0) {
-      return { moveX: 0, moveY: 0 };
-    }
+      if (chipCtx.localState.retreatTimer > 0) {
+        chipCtx.localState.retreatTimer = Math.max(0, chipCtx.localState.retreatTimer - SIM_DT);
+      }
 
-    const strafeDir = chipCtx.localState.strafeDir;
+      const isAttacking = scene.self.action === 'jab' || scene.self.action === 'push';
+      if (chipCtx.localState.wasAttacking === 1 && !isAttacking) {
+        // Brief footsies disengage beat after completing an attack to avoid nose-to-nose sticking
+        chipCtx.localState.retreatTimer = randomRange(0.22, 0.38);
+        if (Math.random() < 0.5) {
+          chipCtx.localState.strafeDir *= -1;
+        }
+      }
+      chipCtx.localState.wasAttacking = isAttacking ? 1 : 0;
 
-    // Edge instinct: prioritize returning toward the arena center
-    if (scene.distToEdge < 45 && scene.myCenterDist > 0.001) {
-      const toCenterX = -scene.self.x / scene.myCenterDist;
-      const toCenterY = -scene.self.y / scene.myCenterDist;
-      const tangentX = -toCenterY * strafeDir;
-      const tangentY = toCenterX * strafeDir;
-      const enemyBlocksCenter =
-        scene.enemyDist < 72 &&
-        scene.dirToEnemyX * toCenterX + scene.dirToEnemyY * toCenterY > 0.4;
+      if (scene.self.dropTimer > 0) {
+        return { moveX: 0, moveY: 0 };
+      }
 
-      if (enemyBlocksCenter) {
+      const strafeDir = chipCtx.localState.strafeDir;
+
+      // Edge instinct: prioritize returning toward the arena center
+      if (scene.distToEdge < edgeDist && scene.myCenterDist > 0.001) {
+        const toCenterX = -scene.self.x / scene.myCenterDist;
+        const toCenterY = -scene.self.y / scene.myCenterDist;
+        const tangentX = -toCenterY * strafeDir;
+        const tangentY = toCenterX * strafeDir;
+        const enemyBlocksCenter =
+          scene.enemyDist < 72 &&
+          scene.dirToEnemyX * toCenterX + scene.dirToEnemyY * toCenterY > 0.4;
+
+        if (enemyBlocksCenter) {
+          return {
+            moveX: toCenterX * 0.72 + tangentX * 0.69,
+            moveY: toCenterY * 0.72 + tangentY * 0.69,
+          };
+        }
         return {
-          moveX: toCenterX * 0.72 + tangentX * 0.69,
-          moveY: toCenterY * 0.72 + tangentY * 0.69,
+          moveX: toCenterX * 0.88 + tangentX * 0.28,
+          moveY: toCenterY * 0.88 + tangentY * 0.28,
         };
       }
+
+      const perpX = -scene.dirToEnemyY * strafeDir;
+      const perpY = scene.dirToEnemyX * strafeDir;
+      const enemyStunned = scene.enemy.hitstun > 0.25;
+      const minComfortDist = FIGHTER_RADIUS * 2 + (enemyStunned ? 2 : 6);
+
+      // Stay committed during own windup/active swing; step back to footsies range during disengage/cooldown
+      const disengaging =
+        !enemyStunned &&
+        !isAttacking &&
+        (chipCtx.localState.retreatTimer > 0 || scene.self.cooldowns.jab > 0);
+
+      const targetDist = enemyStunned
+        ? 52
+        : isAttacking
+          ? 56
+          : disengaging
+            ? chipCtx.localState.preferredRange
+            : 58;
+
+      // Hard personal-space separation above physical collision radius (48px) so bots never stick together
+      if (scene.enemyDist < minComfortDist) {
+        return {
+          moveX: -scene.dirToEnemyX * 0.85 + perpX * 0.52,
+          moveY: -scene.dirToEnemyY * 0.85 + perpY * 0.52,
+        };
+      }
+
+      if (scene.enemyDist > targetDist + 8) {
+        return {
+          moveX:
+            scene.dirToEnemyX * (enemyStunned ? 0.96 : 0.86) +
+            perpX * (enemyStunned ? 0.18 : 0.4),
+          moveY:
+            scene.dirToEnemyY * (enemyStunned ? 0.96 : 0.86) +
+            perpY * (enemyStunned ? 0.18 : 0.4),
+        };
+      }
+
+      if (scene.enemyDist < targetDist - 6) {
+        return {
+          moveX: -scene.dirToEnemyX * 0.68 + perpX * 0.72,
+          moveY: -scene.dirToEnemyY * 0.68 + perpY * 0.72,
+        };
+      }
+
+      // Smooth radial spacing correction inside working band (never pulls inward when closer than targetDist)
+      const radialCorrection = clamp((scene.enemyDist - targetDist) / 10, -0.45, 0.45);
       return {
-        moveX: toCenterX * 0.88 + tangentX * 0.28,
-        moveY: toCenterY * 0.88 + tangentY * 0.28,
+        moveX: perpX * 0.82 + scene.dirToEnemyX * radialCorrection,
+        moveY: perpY * 0.82 + scene.dirToEnemyY * radialCorrection,
       };
-    }
+    },
+  };
+}
 
-    const perpX = -scene.dirToEnemyY * strafeDir;
-    const perpY = scene.dirToEnemyX * strafeDir;
-    const enemyStunned = scene.enemy.hitstun > 0.25;
-    const minComfortDist = FIGHTER_RADIUS * 2 + (enemyStunned ? 2 : 6);
+function makeCondNearEdgeChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondNearEdge;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const distLimit = scaleAt(SCALING.condNearEdgeDist, grade);
+  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
-    // Stay committed during own windup/active swing; step back to footsies range during disengage/cooldown
-    const disengaging =
-      !enemyStunned &&
-      !isAttacking &&
-      (chipCtx.localState.retreatTimer > 0 || scene.self.cooldowns.jab > 0);
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    rerollCooldown: roundTo2(0.2 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => scene.distToEdge < distLimit && scene.myCenterDist > 0.001,
+  };
+}
 
-    const targetDist = enemyStunned
-      ? 52
-      : isAttacking
-        ? 56
-        : disengaging
-          ? chipCtx.localState.preferredRange
-          : 58;
+function makeCondEnemyWindupChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyWindup;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const distLimit = scaleAt(SCALING.condWindupDist, grade);
+  const windowMult = scaleAt(SCALING.condWindupWindowMult, grade);
+  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
-    // Hard personal-space separation above physical collision radius (48px) so bots never stick together
-    if (scene.enemyDist < minComfortDist) {
-      return {
-        moveX: -scene.dirToEnemyX * 0.85 + perpX * 0.52,
-        moveY: -scene.dirToEnemyY * 0.85 + perpY * 0.52,
-      };
-    }
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    rerollCooldown: roundTo2(0.35 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => {
+      const enemy = scene.enemy;
+      if (
+        (enemy.action !== 'jab' && enemy.action !== 'push') ||
+        enemy.actionPhase !== 'windup'
+      ) {
+        return false;
+      }
+      if (scene.enemyDist >= distLimit) return false;
 
-    if (scene.enemyDist > targetDist + 8) {
-      return {
-        moveX: scene.dirToEnemyX * (enemyStunned ? 0.96 : 0.86) + perpX * (enemyStunned ? 0.18 : 0.4),
-        moveY: scene.dirToEnemyY * (enemyStunned ? 0.96 : 0.86) + perpY * (enemyStunned ? 0.18 : 0.4),
-      };
-    }
+      const enemySpec = getEffectiveAbilitySpec(enemy.action, enemy.godMode);
+      const windupLeft = enemySpec.windup - enemy.actionElapsed;
+      const blockWindow = ABILITY_SPECS.block.active * windowMult;
+      return windupLeft <= blockWindow;
+    },
+  };
+}
 
-    if (scene.enemyDist < targetDist - 6) {
-      return {
-        moveX: -scene.dirToEnemyX * 0.68 + perpX * 0.72,
-        moveY: -scene.dirToEnemyY * 0.68 + perpY * 0.72,
-      };
-    }
+function makeCondEnemyStunnedChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyStunned;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const minStun = scaleAt(SCALING.condStunnedMinSec, grade);
+  const distLimit = scaleAt(SCALING.condStunnedDist, grade);
+  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
-    // Smooth radial spacing correction inside working band (never pulls inward when closer than targetDist)
-    const radialCorrection = clamp((scene.enemyDist - targetDist) / 10, -0.45, 0.45);
-    return {
-      moveX: perpX * 0.82 + scene.dirToEnemyX * radialCorrection,
-      moveY: perpY * 0.82 + scene.dirToEnemyY * radialCorrection,
-    };
-  },
-};
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) =>
+      scene.enemy.hitstun > minStun && scene.enemyDist < distLimit,
+  };
+}
 
-const condNearEdgeChip: ConditionChip = {
-  id: ChipId.CondNearEdge,
-  kind: 'condition',
-  grade: 0,
-  cooldownCost: 0,
-  rerollCooldown: 0.2,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondNearEdge),
-  evaluate: (scene) => scene.distToEdge < 26 && scene.myCenterDist > 0.001,
-};
+function makeCondEnemyInRangeChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyInRange;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const distLimit = scaleAt(SCALING.condInRangeDist, grade);
+  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
-const condEnemyWindupChip: ConditionChip = {
-  id: ChipId.CondEnemyWindup,
-  kind: 'condition',
-  grade: 0,
-  cooldownCost: 0,
-  rerollCooldown: 0.35,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondEnemyWindup),
-  evaluate: (scene) => {
-    const enemy = scene.enemy;
-    if (
-      (enemy.action !== 'jab' && enemy.action !== 'push') ||
-      enemy.actionPhase !== 'windup'
-    ) {
-      return false;
-    }
-    if (scene.enemyDist >= 72) return false;
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => {
+      const enemyBlocking =
+        scene.enemy.action === 'block' && scene.enemy.actionPhase === 'active';
+      return !enemyBlocking && scene.enemyDist < distLimit;
+    },
+  };
+}
 
-    const enemySpec = getEffectiveAbilitySpec(enemy.action, enemy.godMode);
-    const windupLeft = enemySpec.windup - enemy.actionElapsed;
-    const blockWindow = ABILITY_SPECS.block.active * 0.65;
-    return windupLeft <= blockWindow;
-  },
-};
+function makeCondPrevCellOnCooldownChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondPrevCellOnCooldown;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cdDelta = scaleAt(SCALING.condCascadeCdDelta, grade);
+  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
-const condEnemyStunnedChip: ConditionChip = {
-  id: ChipId.CondEnemyStunned,
-  kind: 'condition',
-  grade: 0,
-  cooldownCost: 0,
-  rerollCooldown: 0.25,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondEnemyStunned),
-  evaluate: (scene) =>
-    scene.enemy.hitstun > 0.25 && scene.enemyDist < 68,
-};
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: cdDelta,
+    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    rerollCooldown: roundTo2(0.2 * rerollMult),
+    canEquip: (slotCtx) =>
+      canEquipStandard(slotCtx, 'condition', grade, baseChipId) &&
+      slotCtx.cellIndex !== null &&
+      slotCtx.cellIndex > 0,
+    evaluate: (scene, chipCtx) => {
+      if (chipCtx.cellIndex <= 0) return false;
+      const prevCell = scene.cellsRuntime[chipCtx.cellIndex - 1];
+      return prevCell !== undefined && prevCell.cooldownRemaining > 0;
+    },
+  };
+}
 
-const condEnemyInRangeChip: ConditionChip = {
-  id: ChipId.CondEnemyInRange,
-  kind: 'condition',
-  grade: 0,
-  cooldownCost: 0,
-  rerollCooldown: 0.25,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondEnemyInRange),
-  evaluate: (scene) => {
-    const enemyBlocking =
-      scene.enemy.action === 'block' && scene.enemy.actionPhase === 'active';
-    return !enemyBlocking && scene.enemyDist < 64;
-  },
-};
+function makeCondGodReadyChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondGodReady;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
-const condPrevCellOnCooldownChip: ConditionChip = {
-  id: ChipId.CondPrevCellOnCooldown,
-  kind: 'condition',
-  grade: 0,
-  cooldownCost: 0,
-  rerollCooldown: 0.2,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondPrevCellOnCooldown) &&
-    slotCtx.cellIndex !== null &&
-    slotCtx.cellIndex > 0,
-  evaluate: (scene, chipCtx) => {
-    if (chipCtx.cellIndex <= 0) return false;
-    const prevCell = scene.cellsRuntime[chipCtx.cellIndex - 1];
-    return prevCell !== undefined && prevCell.cooldownRemaining > 0;
-  },
-};
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => !scene.godMode && scene.energy >= MAX_ENERGY,
+  };
+}
 
-const condGodReadyChip: ConditionChip = {
-  id: ChipId.CondGodReady,
-  kind: 'condition',
-  grade: 0,
-  cooldownCost: 0,
-  rerollCooldown: 0.25,
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondGodReady),
-  evaluate: (scene) => !scene.godMode && scene.energy >= MAX_ENERGY,
-};
+function makeActDashChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActDash;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cdMult = scaleAt(SCALING.dashCooldownMult, grade);
+  const speedMult = scaleAt(SCALING.dashSpeedMult, grade);
+  const cooldownCost = roundTo2(ABILITY_SPECS.dash.cooldown * cdMult);
 
-const actDashChip: ActionChip = {
-  id: ChipId.ActDash,
-  kind: 'action',
-  grade: 0,
-  cooldownCost: ABILITY_SPECS.dash.cooldown,
-  ability: 'dash',
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'action', 0, ChipId.ActDash),
-  canExecute: (scene) => canFighterExecuteAbility(scene, 'dash'),
-  execute: (scene) => {
-    // Default dash direction (modifiable by future directional ModifierChips):
-    // near edge -> back toward center; enemy winding up -> lateral sidestep; otherwise base move vector.
-    if (scene.distToEdge < 45 && scene.myCenterDist > 0.001) {
-      const toCenterX = -scene.self.x / scene.myCenterDist;
-      const toCenterY = -scene.self.y / scene.myCenterDist;
-      return {
-        ability: 'dash',
-        moveOverride: { x: toCenterX, y: toCenterY },
-      };
-    }
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    ability: 'dash',
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
+    canExecute: (scene) => canFighterExecuteAbility(scene, 'dash'),
+    modifyAbilitySpec:
+      grade > 0
+        ? (spec: AbilitySpec): AbilitySpec => ({
+            ...spec,
+            cooldown: roundTo2(spec.cooldown * cdMult),
+            speed: spec.speed !== undefined ? Math.round(spec.speed * speedMult) : undefined,
+          })
+        : undefined,
+    execute: (scene) => {
+      if (scene.distToEdge < 45 && scene.myCenterDist > 0.001) {
+        const toCenterX = -scene.self.x / scene.myCenterDist;
+        const toCenterY = -scene.self.y / scene.myCenterDist;
+        return {
+          ability: 'dash',
+          moveOverride: { x: toCenterX, y: toCenterY },
+        };
+      }
 
-    const enemyWindingUp =
-      (scene.enemy.action === 'jab' || scene.enemy.action === 'push') &&
-      scene.enemy.actionPhase === 'windup';
-    if (enemyWindingUp) {
-      return {
-        ability: 'dash',
-        moveOverride: { x: -scene.dirToEnemyY, y: scene.dirToEnemyX },
-      };
-    }
+      const enemyWindingUp =
+        (scene.enemy.action === 'jab' || scene.enemy.action === 'push') &&
+        scene.enemy.actionPhase === 'windup';
+      if (enemyWindingUp) {
+        return {
+          ability: 'dash',
+          moveOverride: { x: -scene.dirToEnemyY, y: scene.dirToEnemyX },
+        };
+      }
 
-    return { ability: 'dash' };
-  },
-};
+      return { ability: 'dash' };
+    },
+  };
+}
 
-const actBlockChip: ActionChip = {
-  id: ChipId.ActBlock,
-  kind: 'action',
-  grade: 0,
-  cooldownCost: ABILITY_SPECS.block.cooldown,
-  chanceMultiplier: 0.625, // 0.80 * 0.625 = 0.50 (50% parry trigger chance on a default cell)
-  ability: 'block',
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'action', 0, ChipId.ActBlock),
-  canExecute: (scene) => canFighterExecuteAbility(scene, 'block'),
-  execute: () => ({ ability: 'block' }),
-};
+function makeActBlockChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActBlock;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cdMult = scaleAt(SCALING.blockCooldownMult, grade);
+  const activeMult = scaleAt(SCALING.blockActiveMult, grade);
+  const chanceMult = scaleAt(SCALING.blockChanceMult, grade);
+  const cooldownCost = roundTo2(ABILITY_SPECS.block.cooldown * cdMult);
 
-const actPushChip: ActionChip = {
-  id: ChipId.ActPush,
-  kind: 'action',
-  grade: 0,
-  cooldownCost: ABILITY_SPECS.push.cooldown,
-  ability: 'push',
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'action', 0, ChipId.ActPush),
-  canExecute: (scene) => canFighterExecuteAbility(scene, 'push'),
-  execute: () => ({ ability: 'push' }),
-};
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    chanceMultiplier: chanceMult,
+    ability: 'block',
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
+    canExecute: (scene) => canFighterExecuteAbility(scene, 'block'),
+    modifyAbilitySpec:
+      grade > 0
+        ? (spec: AbilitySpec): AbilitySpec => ({
+            ...spec,
+            cooldown: roundTo2(spec.cooldown * cdMult),
+            active: roundTo2(spec.active * activeMult),
+          })
+        : undefined,
+    execute: () => ({ ability: 'block' }),
+  };
+}
 
-const actJabChip: ActionChip = {
-  id: ChipId.ActJab,
-  kind: 'action',
-  grade: 0,
-  cooldownCost: ABILITY_SPECS.jab.cooldown,
-  ability: 'jab',
-  canEquip: (slotCtx) =>
-    canEquipStandard(slotCtx, 'action', 0, ChipId.ActJab),
-  canExecute: (scene) => canFighterExecuteAbility(scene, 'jab'),
-  execute: () => ({ ability: 'jab' }),
-};
+function makeActPushChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActPush;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cdMult = scaleAt(SCALING.pushCooldownMult, grade);
+  const kbMult = scaleAt(SCALING.pushKnockbackMult, grade);
+  const blockedKbMult = scaleAt(SCALING.pushBlockedKbMult, grade);
+  const cooldownCost = roundTo2(ABILITY_SPECS.push.cooldown * cdMult);
 
-const actGodModeChip: ActionChip = {
-  id: ChipId.ActGodMode,
-  kind: 'action',
-  grade: 0,
-  cooldownCost: 0.6,
-  ability: null,
-  canEquip: (slotCtx) => {
-    if (!canEquipStandard(slotCtx, 'action', 0, ChipId.ActGodMode)) {
-      return false;
-    }
-    const conditionIds = slotCtx.linkedChipIds.condition ?? [];
-    return conditionIds.includes(ChipId.CondGodReady);
-  },
-  canExecute: (scene) =>
-    scene.allowAbilities &&
-    !scene.godMode &&
-    scene.energy >= MAX_ENERGY &&
-    scene.self.dropTimer <= 0 &&
-    scene.enemy.dropTimer <= 0,
-  execute: () => ({ ability: null, activateGodMode: true }),
-};
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    ability: 'push',
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
+    canExecute: (scene) => canFighterExecuteAbility(scene, 'push'),
+    modifyAbilitySpec:
+      grade > 0
+        ? (spec: AbilitySpec): AbilitySpec => ({
+            ...spec,
+            cooldown: roundTo2(spec.cooldown * cdMult),
+            knockback: Math.round(spec.knockback * kbMult),
+            blockedKnockback: Math.round(spec.blockedKnockback * blockedKbMult),
+          })
+        : undefined,
+    execute: () => ({ ability: 'push' }),
+  };
+}
 
-const ENERGY_SIPHON_ALLOWED_ACTIONS: ReadonlySet<string> = new Set([
+function makeActJabChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActJab;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cdMult = scaleAt(SCALING.jabCooldownMult, grade);
+  const reachBonus = scaleAt(SCALING.jabReachBonus, grade);
+  const kbMult = scaleAt(SCALING.jabKnockbackMult, grade);
+  const damage = scaleAt(SCALING.jabDamageByGrade, grade);
+  const cooldownCost = roundTo2(ABILITY_SPECS.jab.cooldown * cdMult);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    ability: 'jab',
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
+    canExecute: (scene) => canFighterExecuteAbility(scene, 'jab'),
+    modifyAbilitySpec:
+      grade > 0
+        ? (spec: AbilitySpec): AbilitySpec => ({
+            ...spec,
+            cooldown: roundTo2(spec.cooldown * cdMult),
+            reach: spec.reach + reachBonus,
+            knockback: Math.round(spec.knockback * kbMult),
+            damage,
+          })
+        : undefined,
+    execute: () => ({ ability: 'jab' }),
+  };
+}
+
+function makeActGodModeChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActGodMode;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cooldownCost = scaleAt(SCALING.godModeCooldownByGrade, grade);
+  const godBlastKbMult = scaleAt(SCALING.godBlastKbMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    ability: null,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'action', grade, baseChipId)) {
+        return false;
+      }
+      const conditionIds = slotCtx.linkedChipIds.condition ?? [];
+      return hasFamilyChip(conditionIds, ChipId.CondGodReady);
+    },
+    canExecute: (scene) =>
+      scene.allowAbilities &&
+      !scene.godMode &&
+      scene.energy >= MAX_ENERGY &&
+      scene.self.dropTimer <= 0 &&
+      scene.enemy.dropTimer <= 0,
+    execute: () => ({
+      ability: null,
+      activateGodMode: true,
+      godBlastKbMult: grade > 0 ? godBlastKbMult : undefined,
+    }),
+  };
+}
+
+const ENERGY_SIPHON_ALLOWED_BASE_ACTIONS: ReadonlySet<string> = new Set([
   ChipId.ActJab,
   ChipId.ActPush,
   ChipId.ActBlock,
 ]);
 
-const modEnergySiphonChip: ModifierChip = {
-  id: ChipId.ModEnergySiphon,
-  kind: 'modifier',
-  grade: 0,
-  cooldownCost: 0.1, // +100 ms to the whole brain cell cooldown
-  canEquip: (slotCtx) => {
-    if (!canEquipStandard(slotCtx, 'modifier', 0, ChipId.ModEnergySiphon)) {
-      return false;
-    }
-    const actionIds = slotCtx.linkedChipIds.action ?? [];
-    return actionIds.some((id) => ENERGY_SIPHON_ALLOWED_ACTIONS.has(id));
-  },
-  onActionOutcome: (ctx) => {
-    if (ctx.outcome !== 'success' || ctx.actor.id !== 'blue' || ctx.state.godMode) {
-      return;
-    }
+function makeModEnergySiphonChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModEnergySiphon;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const gainMult = scaleAt(SCALING.energySiphonGainMult, grade);
+  const cooldownCost = scaleAt(SCALING.energySiphonCdCost, grade);
 
-    let gain = 0;
-    let source: 'jab' | 'push' | 'block' | null = null;
-    if (ctx.ability === 'jab') {
-      gain = ENERGY_GAIN_JAB;
-      source = 'jab';
-    } else if (ctx.ability === 'push') {
-      gain = ENERGY_GAIN_PUSH;
-      source = 'push';
-    } else if (ctx.ability === 'block') {
-      gain = ENERGY_GAIN_BLOCK;
-      source = 'block';
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'modifier', grade, baseChipId)) {
+        return false;
+      }
+      const actionIds = slotCtx.linkedChipIds.action ?? [];
+      return actionIds.some((actId) =>
+        ENERGY_SIPHON_ALLOWED_BASE_ACTIONS.has(getBaseChipId(actId)),
+      );
+    },
+    onActionOutcome: (ctx) => {
+      if (ctx.outcome !== 'success' || ctx.actor.id !== 'blue' || ctx.state.godMode) {
+        return;
+      }
+
+      let baseGain = 0;
+      let source: 'jab' | 'push' | 'block' | null = null;
+      if (ctx.ability === 'jab') {
+        baseGain = ENERGY_GAIN_JAB;
+        source = 'jab';
+      } else if (ctx.ability === 'push') {
+        baseGain = ENERGY_GAIN_PUSH;
+        source = 'push';
+      } else if (ctx.ability === 'block') {
+        baseGain = ENERGY_GAIN_BLOCK;
+        source = 'block';
+      }
+
+      const gain = roundTo2(baseGain * gainMult);
+      if (!source || gain <= 0) return;
+
+      const prevEnergy = ctx.state.energy;
+      ctx.state.energy = Math.min(MAX_ENERGY, ctx.state.energy + gain);
+      ctx.events.push({ type: 'energy_gain', amount: gain, source });
+      if (prevEnergy < MAX_ENERGY && ctx.state.energy >= MAX_ENERGY) {
+        ctx.events.push({ type: 'energy_full' });
+      }
+    },
+  };
+}
+
+function buildChipRegistry(): Record<string, ChipDefinition> {
+  const factories: Array<(grade: number) => ChipDefinition> = [
+    makeMoveDefaultChip,
+    makeCondNearEdgeChip,
+    makeCondEnemyWindupChip,
+    makeCondEnemyStunnedChip,
+    makeCondEnemyInRangeChip,
+    makeCondPrevCellOnCooldownChip,
+    makeCondGodReadyChip,
+    makeActDashChip,
+    makeActBlockChip,
+    makeActPushChip,
+    makeActJabChip,
+    makeActGodModeChip,
+    makeModEnergySiphonChip,
+  ];
+
+  const registry: Record<string, ChipDefinition> = {};
+  for (let grade = 0; grade <= MAX_CHIP_GRADE; grade++) {
+    for (const makeChip of factories) {
+      const chip = makeChip(grade);
+      registry[chip.id] = chip;
     }
+  }
+  return registry;
+}
 
-    if (!source || gain <= 0) return;
+export const CHIP_REGISTRY: Record<string, ChipDefinition> = buildChipRegistry();
 
-    const prevEnergy = ctx.state.energy;
-    ctx.state.energy = Math.min(MAX_ENERGY, ctx.state.energy + gain);
-    ctx.events.push({ type: 'energy_gain', amount: gain, source });
-    if (prevEnergy < MAX_ENERGY && ctx.state.energy >= MAX_ENERGY) {
-      ctx.events.push({ type: 'energy_full' });
-    }
-  },
-};
-
-export const CHIP_REGISTRY: Record<string, ChipDefinition> = {
-  [ChipId.MoveDefault]: moveDefaultChip,
-  [ChipId.CondNearEdge]: condNearEdgeChip,
-  [ChipId.CondEnemyWindup]: condEnemyWindupChip,
-  [ChipId.CondEnemyStunned]: condEnemyStunnedChip,
-  [ChipId.CondEnemyInRange]: condEnemyInRangeChip,
-  [ChipId.CondPrevCellOnCooldown]: condPrevCellOnCooldownChip,
-  [ChipId.CondGodReady]: condGodReadyChip,
-  [ChipId.ActDash]: actDashChip,
-  [ChipId.ActBlock]: actBlockChip,
-  [ChipId.ActPush]: actPushChip,
-  [ChipId.ActJab]: actJabChip,
-  [ChipId.ActGodMode]: actGodModeChip,
-  [ChipId.ModEnergySiphon]: modEnergySiphonChip,
-};
+export function getBaseChipIds(
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): string[] {
+  return Object.values(registry)
+    .filter((chip) => chip.grade === 0)
+    .map((chip) => chip.id);
+}
 
 export function getChipById(
   chipId: string,

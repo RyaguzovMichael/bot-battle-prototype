@@ -1,3 +1,5 @@
+import { ECONOMY_CONFIG } from '../../config';
+import { clamp } from '../../types';
 import {
   CHIP_REGISTRY,
   getActionChip,
@@ -26,16 +28,29 @@ import type {
 export const DEFAULT_REROLL_COOLDOWN = 0.25;
 
 /**
- * Capacity of a leaf slot for a given grade (0-based, unbounded):
- * - condition & modifier slots grow linearly: grade 0 -> 1, grade 1 -> 2, grade 2 -> 3, ...
- * - action & movement slots hold 1 chip by default (grade unlocks higher-grade chips).
+ * Capacity of a leaf slot for a given grade (0-based):
+ * - condition & modifier slots grow linearly up to maxLeafSockets (default 3):
+ *   grade 0 -> 1, grade 1 -> 2, grade 2 -> 3, grade 3 -> 3.
+ * - action & movement slots hold 1 chip (grade unlocks higher-grade chips & slot bonuses).
  */
 export function getSlotCapacity(kind: LeafSlotKind, grade: number): number {
   const safeGrade = Math.max(0, Math.floor(grade));
   if (kind === 'condition' || kind === 'modifier') {
-    return safeGrade + 1;
+    return Math.min(ECONOMY_CONFIG.brainCells.maxLeafSockets, safeGrade + 1);
   }
   return 1;
+}
+
+export function getConditionSlotBaseChance(grade: number): number {
+  const arr = ECONOMY_CONFIG.slots.conditionBaseChanceByGrade;
+  const idx = clamp(Math.floor(grade), 0, arr.length - 1);
+  return arr[idx];
+}
+
+export function getActionSlotCooldownMult(grade: number): number {
+  const arr = ECONOMY_CONFIG.slots.actionCooldownMultByGrade;
+  const idx = clamp(Math.floor(grade), 0, arr.length - 1);
+  return arr[idx];
 }
 
 function nonNullChipIds(chipIds: readonly (string | null)[], excludeIndex?: number): string[] {
@@ -148,6 +163,11 @@ export class MovementSlotRunner {
       return { moveX: 0, moveY: 0 };
     }
     return this.chips[0].computeMove(scene, chipCtx);
+  }
+
+  getSpeedMultiplier(): number {
+    if (this.chips.length === 0) return 1;
+    return this.chips[0].speedMultiplier ?? 1;
   }
 
   getTotalCooldownCost(): number {
@@ -406,12 +426,12 @@ export class BrainCellRunner {
   }
 
   computeTotalCooldown(): number {
-    return Math.max(
-      0,
+    const raw =
       this.conditionRunner.getTotalCooldownCost() +
-        this.actionRunner.getTotalCooldownCost() +
-        this.modifierRunner.getTotalCooldownCost(),
-    );
+      this.actionRunner.getTotalCooldownCost() +
+      this.modifierRunner.getTotalCooldownCost();
+    const mult = getActionSlotCooldownMult(this.config.actionSlot.grade);
+    return Math.max(0, Math.round(raw * mult * 1000) / 1000);
   }
 
   computeChanceMultiplier(): number {

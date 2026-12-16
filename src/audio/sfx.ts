@@ -473,3 +473,76 @@ export function playScrapDump(bus: AudioBus): void {
   const now = bus.ctx.currentTime;
   bus.scheduleScrapClank(now, 0.045, 340 + Math.random() * 260);
 }
+
+export function playCreditsGain(bus: AudioBus): void {
+  const { ctx, output } = bus;
+  const now = ctx.currentTime;
+  const notes = [880, 1318.5];
+  notes.forEach((freq, i) => {
+    const start = now + i * 0.055;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.08, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+    osc.connect(gain);
+    gain.connect(output);
+    osc.start(start);
+    osc.stop(start + 0.15);
+  });
+}
+
+export function playPurchase(bus: AudioBus): void {
+  const { ctx, output } = bus;
+  const now = ctx.currentTime;
+  bus.scheduleScrapClank(now, 0.04, 520);
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(660, now + 0.02);
+  osc.frequency.exponentialRampToValueAtTime(990, now + 0.11);
+  gain.gain.setValueAtTime(0.08, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+  osc.connect(gain);
+  gain.connect(output);
+  osc.start(now + 0.02);
+  osc.stop(now + 0.15);
+}
+
+export function playUpgrade(bus: AudioBus): void {
+  const { ctx, output } = bus;
+  const now = ctx.currentTime;
+  const notes = [523.25, 659.25, 1046.5];
+  notes.forEach((freq, i) => {
+    const start = now + i * 0.05;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.095, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+    osc.connect(gain);
+    gain.connect(output);
+    osc.start(start);
+    osc.stop(start + 0.19);
+  });
+}
+
+export function playSell(bus: AudioBus): void {
+  const { ctx, output } = bus;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(740, now);
+  osc.frequency.exponentialRampToValueAtTime(480, now + 0.11);
+  gain.gain.setValueAtTime(0.065, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+  osc.connect(gain);
+  gain.connect(output);
+  osc.start(now);
+  osc.stop(now + 0.13);
+}

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { ABILITY_SPECS, ARENA_RADIUS, MAX_ENERGY, SIM_DT } from '../src/config';
 import { InputLogic } from '../src/input/inputLogic';
-import { CHIP_REGISTRY } from '../src/sim/brain/chips';
+import { CHIP_REGISTRY, getBaseChipIds } from '../src/sim/brain/chips';
 import {
   BrainEngine,
   CELL_FATIGUE_RESET_SEC,
@@ -339,6 +339,7 @@ test('grade-1 ModifierSlot applies multiple modifiers in sequence and sums coold
   };
 
   const cell = createBrainCellConfig('cell-1', 'cond_always', ChipId.ActDash, null, 1);
+  cell.actionSlot.grade = 0;
   assert.equal(cell.modifierSlot.chipIds.length, 2);
   cell.modifierSlot.chipIds = ['mod_dir_right', 'mod_dir_flip'];
 
@@ -688,6 +689,7 @@ test('moveOrSwapBrainChip returns displaced chip to inventory if it cannot equip
 
 test('buyChip adds one copy to inventory for unlocked chips', () => {
   const player = createDefaultPlayerState();
+  player.credits = 500;
   const before = player.inventory[ChipId.ActJab] ?? 0;
 
   assert.equal(buyChip(player, ChipId.ActJab), true);
@@ -822,6 +824,7 @@ test('reorderBrainCell unequips cond_prev_cell_on_cooldown when moved to top cel
 
 test('act_god_mode can only be equipped in a cell that has cond_god_ready', () => {
   const player = createDefaultPlayerState();
+  player.credits = 500;
   unlockAllChips(player);
   buyChip(player, ChipId.CondGodReady);
   buyChip(player, ChipId.ActGodMode);
@@ -853,6 +856,7 @@ test('act_god_mode can only be equipped in a cell that has cond_god_ready', () =
 
 test('removing cond_god_ready cascades and unequips act_god_mode back to inventory', () => {
   const player = createDefaultPlayerState();
+  player.credits = 500;
   unlockAllChips(player);
   buyChip(player, ChipId.CondGodReady);
   buyChip(player, ChipId.ActGodMode);
@@ -929,19 +933,19 @@ test('cond_god_ready does not trigger when energy is below MAX_ENERGY or God Mod
 
 test('unlockAllChips unlocks every registered chip without duplicates', () => {
   const player = createDefaultPlayerState();
-  const totalChips = Object.keys(CHIP_REGISTRY).length;
-  assert.ok(player.unlockedChipIds.length < totalChips);
+  const totalBaseChips = getBaseChipIds(CHIP_REGISTRY).length;
+  assert.ok(player.unlockedChipIds.length < totalBaseChips);
 
   const firstAdded = unlockAllChips(player);
   assert.ok(firstAdded > 0);
-  assert.equal(player.unlockedChipIds.length, totalChips);
+  assert.equal(player.unlockedChipIds.length, totalBaseChips);
   assert.ok(player.unlockedChipIds.includes(ChipId.CondGodReady));
   assert.ok(player.unlockedChipIds.includes(ChipId.ActGodMode));
   assert.ok(player.unlockedChipIds.includes(ChipId.ModEnergySiphon));
 
   const secondAdded = unlockAllChips(player);
   assert.equal(secondAdded, 0);
-  assert.equal(player.unlockedChipIds.length, totalChips);
+  assert.equal(player.unlockedChipIds.length, totalBaseChips);
 });
 
 test('conditionSocketReady stays true on a matching cell even while that cell is on cooldown', () => {

@@ -100,6 +100,7 @@ export interface ActionExecutionResult {
   ability: AbilityType | null;
   activateGodMode?: boolean;
   moveOverride?: { x: number; y: number };
+  godBlastKbMult?: number;
 }
 
 export interface ActionOutcomeContext {
@@ -113,6 +114,8 @@ export interface ActionOutcomeContext {
 
 export interface BaseChipDefinition {
   readonly id: string;
+  readonly baseChipId?: string;
+  readonly upgradeTargetId?: string;
   readonly kind: LeafSlotKind;
   readonly grade: number;
   readonly cooldownCost: number;
@@ -132,6 +135,7 @@ export interface ActionChip extends BaseChipDefinition {
   readonly ability: AbilityType | null;
   canExecute: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => boolean;
   execute: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => ActionExecutionResult;
+  modifyAbilitySpec?: (spec: AbilitySpec, ability: AbilityType) => AbilitySpec;
 }
 
 export interface ModifierChip extends BaseChipDefinition {
@@ -147,6 +151,7 @@ export interface ModifierChip extends BaseChipDefinition {
 
 export interface MovementChip extends BaseChipDefinition {
   readonly kind: 'movement';
+  readonly speedMultiplier?: number;
   reset?: (chipCtx: ChipRuntimeContext) => void;
   computeMove: (
     scene: BrainSceneContext,
@@ -183,6 +188,7 @@ export interface BrainLoadout {
 
 export interface PlayerState {
   energy: number;
+  credits: number;
   brain: BrainLoadout;
   inventory: Record<string, number>;
   unlockedChipIds: string[];

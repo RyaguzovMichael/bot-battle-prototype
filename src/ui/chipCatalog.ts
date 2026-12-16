@@ -1,5 +1,8 @@
-import { CHIP_REGISTRY, getChipById } from '../sim/brain/chips';
+import { ABILITY_SPECS, ECONOMY_CONFIG } from '../config';
+import { CHIP_REGISTRY, getBaseChipId, getBaseChipIds, getChipById } from '../sim/brain/chips';
+import { getChipBuyPrice, getChipUpgradeInfo } from '../sim/brain/economy';
 import { ChipId, type ChipDefinition, type LeafSlotKind } from '../sim/brain/types';
+import { clamp } from '../types';
 import type { TranslationKey } from './i18n';
 
 export interface ChipUiMeta {
@@ -185,9 +188,16 @@ const CHIP_META_MAP: Record<string, ChipUiMeta> = {
 };
 
 export function getChipUiMeta(chipId: string): ChipUiMeta | null {
-  return Object.prototype.hasOwnProperty.call(CHIP_META_MAP, chipId)
-    ? CHIP_META_MAP[chipId]
-    : null;
+  const baseId = getBaseChipId(chipId);
+  if (!Object.prototype.hasOwnProperty.call(CHIP_META_MAP, baseId)) {
+    return null;
+  }
+  const baseMeta = CHIP_META_MAP[baseId];
+  return {
+    ...baseMeta,
+    id: chipId,
+    price: getChipBuyPrice(baseId),
+  };
 }
 
 export function getChipKindTranslationKey(kind: LeafSlotKind): TranslationKey {
@@ -225,8 +235,8 @@ export function sortChipIds(
     const gradeDiff = defA.grade - defB.grade;
     if (gradeDiff !== 0) return gradeDiff;
 
-    const orderA = ORDER_RANK[a] ?? Number.MAX_SAFE_INTEGER;
-    const orderB = ORDER_RANK[b] ?? Number.MAX_SAFE_INTEGER;
+    const orderA = ORDER_RANK[getBaseChipId(a, registry)] ?? Number.MAX_SAFE_INTEGER;
+    const orderB = ORDER_RANK[getBaseChipId(b, registry)] ?? Number.MAX_SAFE_INTEGER;
     if (orderA !== orderB) return orderA - orderB;
 
     return a.localeCompare(b);
@@ -236,14 +246,205 @@ export function sortChipIds(
 export function getAllCatalogChipIds(
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
 ): string[] {
-  return sortChipIds(Object.keys(registry), registry);
+  return sortChipIds(getBaseChipIds(registry), registry);
 }
 
-/**
- * Hook for future chip grade upgrades (currently no next-grade upgrade definitions exist).
- */
-export function canUpgradeChip(_chipId: string): boolean {
-  return false;
+export function canUpgradeChip(
+  chipId: string,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  return getChipUpgradeInfo(chipId, registry) !== null;
+}
+
+export interface ChipGradeStatDiff {
+  readonly labelKey: TranslationKey;
+  readonly currentText: string;
+  readonly nextText: string;
+}
+
+function scaleAt(arr: readonly number[], grade: number): number {
+  return arr[clamp(Math.floor(grade), 0, arr.length - 1)];
+}
+
+export function getChipUpgradeStatDiffs(
+  chipId: string,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): ChipGradeStatDiff[] {
+  const info = getChipUpgradeInfo(chipId, registry);
+  if (!info) return [];
+  const baseId = getBaseChipId(chipId, registry);
+  const g0 = info.currentGrade;
+  const g1 = info.nextGrade;
+  const s = ECONOMY_CONFIG.chips.gradeScaling;
+  const diffs: ChipGradeStatDiff[] = [];
+
+  const pushIfChanged = (
+    labelKey: TranslationKey,
+    currentText: string,
+    nextText: string,
+  ): void => {
+    if (currentText !== nextText) {
+      diffs.push({ labelKey, currentText, nextText });
+    }
+  };
+
+  if (baseId === ChipId.MoveDefault) {
+    pushIfChanged(
+      'stat.moveSpeed',
+      `${Math.round(scaleAt(s.moveSpeedMult, g0) * 100)}%`,
+      `${Math.round(scaleAt(s.moveSpeedMult, g1) * 100)}%`,
+    );
+    pushIfChanged(
+      'stat.edgeSense',
+      `${scaleAt(s.moveEdgeDist, g0)}px`,
+      `${scaleAt(s.moveEdgeDist, g1)}px`,
+    );
+  } else if (baseId === ChipId.ActJab) {
+    pushIfChanged(
+      'stat.cooldown',
+      `${(ABILITY_SPECS.jab.cooldown * scaleAt(s.jabCooldownMult, g0)).toFixed(2)}s`,
+      `${(ABILITY_SPECS.jab.cooldown * scaleAt(s.jabCooldownMult, g1)).toFixed(2)}s`,
+    );
+    pushIfChanged(
+      'stat.reach',
+      `${ABILITY_SPECS.jab.reach + scaleAt(s.jabReachBonus, g0)}px`,
+      `${ABILITY_SPECS.jab.reach + scaleAt(s.jabReachBonus, g1)}px`,
+    );
+    pushIfChanged(
+      'stat.knockback',
+      `${Math.round(ABILITY_SPECS.jab.knockback * scaleAt(s.jabKnockbackMult, g0))}`,
+      `${Math.round(ABILITY_SPECS.jab.knockback * scaleAt(s.jabKnockbackMult, g1))}`,
+    );
+    pushIfChanged(
+      'stat.damage',
+      `${scaleAt(s.jabDamageByGrade, g0)}`,
+      `${scaleAt(s.jabDamageByGrade, g1)}`,
+    );
+  } else if (baseId === ChipId.ActPush) {
+    pushIfChanged(
+      'stat.cooldown',
+      `${(ABILITY_SPECS.push.cooldown * scaleAt(s.pushCooldownMult, g0)).toFixed(2)}s`,
+      `${(ABILITY_SPECS.push.cooldown * scaleAt(s.pushCooldownMult, g1)).toFixed(2)}s`,
+    );
+    pushIfChanged(
+      'stat.knockback',
+      `${Math.round(ABILITY_SPECS.push.knockback * scaleAt(s.pushKnockbackMult, g0))}`,
+      `${Math.round(ABILITY_SPECS.push.knockback * scaleAt(s.pushKnockbackMult, g1))}`,
+    );
+    pushIfChanged(
+      'stat.blockedKb',
+      `${Math.round(ABILITY_SPECS.push.blockedKnockback * scaleAt(s.pushBlockedKbMult, g0))}`,
+      `${Math.round(ABILITY_SPECS.push.blockedKnockback * scaleAt(s.pushBlockedKbMult, g1))}`,
+    );
+  } else if (baseId === ChipId.ActBlock) {
+    pushIfChanged(
+      'stat.shieldDur',
+      `${(ABILITY_SPECS.block.active * scaleAt(s.blockActiveMult, g0)).toFixed(2)}s`,
+      `${(ABILITY_SPECS.block.active * scaleAt(s.blockActiveMult, g1)).toFixed(2)}s`,
+    );
+    pushIfChanged(
+      'stat.cooldown',
+      `${(ABILITY_SPECS.block.cooldown * scaleAt(s.blockCooldownMult, g0)).toFixed(2)}s`,
+      `${(ABILITY_SPECS.block.cooldown * scaleAt(s.blockCooldownMult, g1)).toFixed(2)}s`,
+    );
+    pushIfChanged(
+      'stat.chance',
+      `×${scaleAt(s.blockChanceMult, g0)}`,
+      `×${scaleAt(s.blockChanceMult, g1)}`,
+    );
+  } else if (baseId === ChipId.ActDash) {
+    pushIfChanged(
+      'stat.dashSpeed',
+      `${Math.round((ABILITY_SPECS.dash.speed ?? 780) * scaleAt(s.dashSpeedMult, g0))}`,
+      `${Math.round((ABILITY_SPECS.dash.speed ?? 780) * scaleAt(s.dashSpeedMult, g1))}`,
+    );
+    pushIfChanged(
+      'stat.cooldown',
+      `${(ABILITY_SPECS.dash.cooldown * scaleAt(s.dashCooldownMult, g0)).toFixed(2)}s`,
+      `${(ABILITY_SPECS.dash.cooldown * scaleAt(s.dashCooldownMult, g1)).toFixed(2)}s`,
+    );
+  } else if (baseId === ChipId.ActGodMode) {
+    pushIfChanged(
+      'stat.cooldown',
+      `${scaleAt(s.godModeCooldownByGrade, g0).toFixed(2)}s`,
+      `${scaleAt(s.godModeCooldownByGrade, g1).toFixed(2)}s`,
+    );
+    pushIfChanged(
+      'stat.blastKb',
+      `${Math.round(scaleAt(s.godBlastKbMult, g0) * 100)}%`,
+      `${Math.round(scaleAt(s.godBlastKbMult, g1) * 100)}%`,
+    );
+  } else if (baseId === ChipId.ModEnergySiphon) {
+    pushIfChanged(
+      'stat.energyGain',
+      `×${scaleAt(s.energySiphonGainMult, g0).toFixed(2)}`,
+      `×${scaleAt(s.energySiphonGainMult, g1).toFixed(2)}`,
+    );
+    pushIfChanged(
+      'stat.cooldown',
+      `+${scaleAt(s.energySiphonCdCost, g0).toFixed(2)}s`,
+      `+${scaleAt(s.energySiphonCdCost, g1).toFixed(2)}s`,
+    );
+  } else {
+    // Condition chips
+    pushIfChanged(
+      'stat.chance',
+      `×${scaleAt(s.condChanceMult, g0).toFixed(2)}`,
+      `×${scaleAt(s.condChanceMult, g1).toFixed(2)}`,
+    );
+    const curDef = getChipById(chipId, registry);
+    const nextDef = getChipById(info.nextChipId, registry);
+    if (curDef?.kind === 'condition' && nextDef?.kind === 'condition') {
+      pushIfChanged(
+        'stat.reroll',
+        `${curDef.rerollCooldown.toFixed(2)}s`,
+        `${nextDef.rerollCooldown.toFixed(2)}s`,
+      );
+    }
+    if (baseId === ChipId.CondNearEdge) {
+      pushIfChanged(
+        'stat.edgeSense',
+        `< ${scaleAt(s.condNearEdgeDist, g0)}px`,
+        `< ${scaleAt(s.condNearEdgeDist, g1)}px`,
+      );
+    } else if (baseId === ChipId.CondEnemyWindup) {
+      pushIfChanged(
+        'stat.range',
+        `< ${scaleAt(s.condWindupDist, g0)}px`,
+        `< ${scaleAt(s.condWindupDist, g1)}px`,
+      );
+      pushIfChanged(
+        'stat.parryWindow',
+        `${Math.round(scaleAt(s.condWindupWindowMult, g0) * 100)}%`,
+        `${Math.round(scaleAt(s.condWindupWindowMult, g1) * 100)}%`,
+      );
+    } else if (baseId === ChipId.CondEnemyStunned) {
+      pushIfChanged(
+        'stat.minStun',
+        `${scaleAt(s.condStunnedMinSec, g0).toFixed(2)}s`,
+        `${scaleAt(s.condStunnedMinSec, g1).toFixed(2)}s`,
+      );
+      pushIfChanged(
+        'stat.range',
+        `< ${scaleAt(s.condStunnedDist, g0)}px`,
+        `< ${scaleAt(s.condStunnedDist, g1)}px`,
+      );
+    } else if (baseId === ChipId.CondEnemyInRange) {
+      pushIfChanged(
+        'stat.range',
+        `< ${scaleAt(s.condInRangeDist, g0)}px`,
+        `< ${scaleAt(s.condInRangeDist, g1)}px`,
+      );
+    } else if (baseId === ChipId.CondPrevCellOnCooldown) {
+      pushIfChanged(
+        'stat.cellCdBonus',
+        `${scaleAt(s.condCascadeCdDelta, g0).toFixed(2)}s`,
+        `${scaleAt(s.condCascadeCdDelta, g1).toFixed(2)}s`,
+      );
+    }
+  }
+
+  return diffs;
 }
 
 export function buildChipIconMarkup(chipId: string): string {

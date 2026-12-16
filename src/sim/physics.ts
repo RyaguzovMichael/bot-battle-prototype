@@ -32,6 +32,7 @@ export interface FighterStepResult {
   prevElapsed: number;
   currElapsed: number;
   activeAction: AbilityType | null;
+  activeActionChipId: string | null;
   activeActionModifierIds: string[];
   startedAbility: boolean;
   finishedAction: AbilityType | null;
@@ -62,6 +63,7 @@ export function updateFighterStep(
       prevElapsed: 0,
       currElapsed: 0,
       activeAction: null,
+      activeActionChipId: null,
       activeActionModifierIds: [],
       startedAbility: false,
       finishedAction: null,
@@ -88,6 +90,7 @@ export function updateFighterStep(
     moveY,
     events,
     cmd.actionModifierIds ?? [],
+    cmd.actionChipId ?? null,
   );
 
   // Rotation
@@ -100,6 +103,7 @@ export function updateFighterStep(
   let prevElapsed = f.actionElapsed;
   let currElapsed = f.actionElapsed;
   const activeAction = f.action;
+  const activeActionChipId = f.activeActionChipId;
   const activeActionModifierIds = [...f.activeActionModifierIds];
   let finishedAction: AbilityType | null = null;
   let finishedActionModifierIds: string[] = [];
@@ -114,6 +118,8 @@ export function updateFighterStep(
       f.action,
       f.godMode,
       f.activeActionModifierIds,
+      undefined,
+      f.activeActionChipId,
     );
     const totalDur = computeSpecPhaseDuration(spec);
     if (f.actionElapsed >= totalDur) {
@@ -131,11 +137,22 @@ export function updateFighterStep(
   const isDashing =
     (f.action === 'dash' && f.actionPhase === 'active') ||
     (startedAbility && activeAction === 'dash');
-  const moveSpeed = MOVEMENT_CONFIG.moveSpeed * (f.godMode ? GOD_MOVE_SPEED_MULT : 1.0);
+  const chipMoveMult =
+    !f.godMode && typeof cmd.moveSpeedMult === 'number' && cmd.moveSpeedMult > 0
+      ? cmd.moveSpeedMult
+      : 1.0;
+  const moveSpeed =
+    MOVEMENT_CONFIG.moveSpeed * (f.godMode ? GOD_MOVE_SPEED_MULT : chipMoveMult);
 
   if (isDashing) {
     const dashSpeed =
-      resolveAbilitySpecWithModifiers('dash', f.godMode, activeActionModifierIds).speed ?? 560;
+      resolveAbilitySpecWithModifiers(
+        'dash',
+        f.godMode,
+        activeActionModifierIds,
+        undefined,
+        activeActionChipId,
+      ).speed ?? 560;
     f.vx = Math.cos(f.dashAngle) * dashSpeed;
     f.vy = Math.sin(f.dashAngle) * dashSpeed;
   } else if (f.hitstun > 0) {
@@ -181,6 +198,7 @@ export function updateFighterStep(
     prevElapsed,
     currElapsed,
     activeAction,
+    activeActionChipId,
     activeActionModifierIds,
     startedAbility,
     finishedAction,
