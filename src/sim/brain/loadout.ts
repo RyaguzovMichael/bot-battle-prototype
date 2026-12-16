@@ -185,6 +185,29 @@ export function canEquipChipInSlot(
   return chip.canEquip(slotCtx);
 }
 
+function revalidateCellActions(
+  loadout: BrainLoadout,
+  cellIndex: number,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): void {
+  const cell = loadout.cells[cellIndex];
+  if (!cell) return;
+
+  for (let i = 0; i < cell.actionSlot.chipIds.length; i++) {
+    const actId = cell.actionSlot.chipIds[i];
+    if (!actId) continue;
+    const actChip = getChipById(actId, registry);
+    const slotCtx = buildSlotContext(
+      loadout,
+      { kind: 'action', cellIndex, socketIndex: i },
+      i,
+    );
+    if (!actChip || !slotCtx || !actChip.canEquip(slotCtx)) {
+      cell.actionSlot.chipIds[i] = null;
+    }
+  }
+}
+
 function revalidateCellModifiers(
   loadout: BrainLoadout,
   cellIndex: number,
@@ -205,6 +228,20 @@ function revalidateCellModifiers(
     if (!modChip || !slotCtx || !modChip.canEquip(slotCtx)) {
       cell.modifierSlot.chipIds[i] = null;
     }
+  }
+}
+
+function revalidateCellDependents(
+  loadout: BrainLoadout,
+  cellIndex: number,
+  changedKind: LeafSlotKind,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): void {
+  if (changedKind === 'condition') {
+    revalidateCellActions(loadout, cellIndex, registry);
+    revalidateCellModifiers(loadout, cellIndex, registry);
+  } else if (changedKind === 'action') {
+    revalidateCellModifiers(loadout, cellIndex, registry);
   }
 }
 
@@ -240,7 +277,7 @@ export function equipChipInSlot(
   slot.chipIds[socketIndex] = chipId;
 
   if (target.kind === 'action' || target.kind === 'condition') {
-    revalidateCellModifiers(player.brain, target.cellIndex, registry);
+    revalidateCellDependents(player.brain, target.cellIndex, target.kind, registry);
   }
 
   return true;
@@ -325,10 +362,10 @@ export function moveOrSwapBrainChip(
   }
 
   if (from.kind === 'action' || from.kind === 'condition') {
-    revalidateCellModifiers(player.brain, from.cellIndex, registry);
+    revalidateCellDependents(player.brain, from.cellIndex, from.kind, registry);
   }
   if (to.kind === 'action' || to.kind === 'condition') {
-    revalidateCellModifiers(player.brain, to.cellIndex, registry);
+    revalidateCellDependents(player.brain, to.cellIndex, to.kind, registry);
   }
 
   return true;
@@ -347,6 +384,24 @@ export function buyChip(
 
   player.inventory[chipId] = (player.inventory[chipId] ?? 0) + 1;
   return true;
+}
+
+/**
+ * Debug helper: unlocks every chip registered in `registry` so they can be bought in Shop.
+ * Returns the number of newly unlocked chip IDs.
+ */
+export function unlockAllChips(
+  player: PlayerState,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): number {
+  let added = 0;
+  for (const chipId of Object.keys(registry)) {
+    if (!player.unlockedChipIds.includes(chipId)) {
+      player.unlockedChipIds.push(chipId);
+      added += 1;
+    }
+  }
+  return added;
 }
 
 /**
@@ -370,7 +425,7 @@ export function sellChip(
     }
     slot.chipIds[idx] = null;
     if (fromSlot.kind === 'action' || fromSlot.kind === 'condition') {
-      revalidateCellModifiers(player.brain, fromSlot.cellIndex, registry);
+      revalidateCellDependents(player.brain, fromSlot.cellIndex, fromSlot.kind, registry);
     }
   } else if (getFreeChipCount(player, chipId) <= 0) {
     return false;

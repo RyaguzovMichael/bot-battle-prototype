@@ -122,7 +122,8 @@ export type SimEvent =
       conditionChipIds: string[];
       actionChipId: string;
       modifierChipIds: string[];
-      ability: AbilityType;
+      ability: AbilityType | null;
+      activateGodMode?: boolean;
       cellCooldown: number;
       effectiveChance: number;
       consecutiveTriggers: number;

@@ -263,6 +263,17 @@ const condPrevCellOnCooldownChip: ConditionChip = {
   },
 };
 
+const condGodReadyChip: ConditionChip = {
+  id: ChipId.CondGodReady,
+  kind: 'condition',
+  grade: 0,
+  cooldownCost: 0,
+  rerollCooldown: 0.25,
+  canEquip: (slotCtx) =>
+    canEquipStandard(slotCtx, 'condition', 0, ChipId.CondGodReady),
+  evaluate: (scene) => !scene.godMode && scene.energy >= MAX_ENERGY,
+};
+
 const actDashChip: ActionChip = {
   id: ChipId.ActDash,
   kind: 'action',
@@ -335,6 +346,28 @@ const actJabChip: ActionChip = {
   execute: () => ({ ability: 'jab' }),
 };
 
+const actGodModeChip: ActionChip = {
+  id: ChipId.ActGodMode,
+  kind: 'action',
+  grade: 0,
+  cooldownCost: 0.6,
+  ability: null,
+  canEquip: (slotCtx) => {
+    if (!canEquipStandard(slotCtx, 'action', 0, ChipId.ActGodMode)) {
+      return false;
+    }
+    const conditionIds = slotCtx.linkedChipIds.condition ?? [];
+    return conditionIds.includes(ChipId.CondGodReady);
+  },
+  canExecute: (scene) =>
+    scene.allowAbilities &&
+    !scene.godMode &&
+    scene.energy >= MAX_ENERGY &&
+    scene.self.dropTimer <= 0 &&
+    scene.enemy.dropTimer <= 0,
+  execute: () => ({ ability: null, activateGodMode: true }),
+};
+
 const ENERGY_SIPHON_ALLOWED_ACTIONS: ReadonlySet<string> = new Set([
   ChipId.ActJab,
   ChipId.ActPush,
@@ -389,10 +422,12 @@ export const CHIP_REGISTRY: Record<string, ChipDefinition> = {
   [ChipId.CondEnemyStunned]: condEnemyStunnedChip,
   [ChipId.CondEnemyInRange]: condEnemyInRangeChip,
   [ChipId.CondPrevCellOnCooldown]: condPrevCellOnCooldownChip,
+  [ChipId.CondGodReady]: condGodReadyChip,
   [ChipId.ActDash]: actDashChip,
   [ChipId.ActBlock]: actBlockChip,
   [ChipId.ActPush]: actPushChip,
   [ChipId.ActJab]: actJabChip,
+  [ChipId.ActGodMode]: actGodModeChip,
   [ChipId.ModEnergySiphon]: modEnergySiphonChip,
 };
 

@@ -52,6 +52,7 @@ export interface TranslationStrings {
   'debug.toggleTitle': string;
   'debug.slowmo': string;
   'debug.fillEnergy': string;
+  'debug.unlockAllChips': string;
   // Brain / Inventory / Shop UI
   'nav.brain': string;
   'nav.inventory': string;
@@ -102,6 +103,7 @@ export interface TranslationStrings {
   'info.compat.condition': string;
   'info.compat.conditionNonFirst': string;
   'info.compat.action': string;
+  'info.compat.godModeAction': string;
   'info.compat.energySiphon': string;
   // Chips
   'chip.move_default.name': string;
@@ -123,6 +125,10 @@ export interface TranslationStrings {
   'chip.cond_prev_cell_on_cooldown.short': string;
   'chip.cond_prev_cell_on_cooldown.detail': string;
   'chip.cond_prev_cell_on_cooldown.unlock': string;
+  'chip.cond_god_ready.name': string;
+  'chip.cond_god_ready.short': string;
+  'chip.cond_god_ready.detail': string;
+  'chip.cond_god_ready.unlock': string;
   'chip.act_dash.name': string;
   'chip.act_dash.short': string;
   'chip.act_dash.detail': string;
@@ -135,6 +141,10 @@ export interface TranslationStrings {
   'chip.act_jab.name': string;
   'chip.act_jab.short': string;
   'chip.act_jab.detail': string;
+  'chip.act_god_mode.name': string;
+  'chip.act_god_mode.short': string;
+  'chip.act_god_mode.detail': string;
+  'chip.act_god_mode.unlock': string;
   'chip.mod_energy_siphon.name': string;
   'chip.mod_energy_siphon.short': string;
   'chip.mod_energy_siphon.detail': string;
@@ -201,6 +211,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'debug.toggleTitle': 'Свернуть/развернуть',
       'debug.slowmo': 'Слоу-мо 0.25x',
       'debug.fillEnergy': 'Зарядить 100%',
+      'debug.unlockAllChips': 'Открыть все чипы',
       'nav.brain': 'МОЗГ',
       'nav.inventory': 'ИНВЕНТАРЬ',
       'nav.inventoryShort': 'ИНВ',
@@ -250,6 +261,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'info.compat.condition': 'Слот условия',
       'info.compat.conditionNonFirst': 'Слот условия (ячейка #2 и ниже)',
       'info.compat.action': 'Слот действия',
+      'info.compat.godModeAction': 'Только в паре с условием «Заряд Бога 100%»',
       'info.compat.energySiphon': 'Модификатор для Джеба, Толчка или Щита',
       'chip.move_default.name': 'Базовый привод',
       'chip.move_default.short': 'Держит дистанцию, стрейфит и уходит от края.',
@@ -276,6 +288,11 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_prev_cell_on_cooldown.detail':
         'Возвращает true, пока ячейка мозга непосредственно выше находится на откате. Позволяет выстраивать комбо-цепочки действий. Нельзя ставить в 1-ю ячейку.',
       'chip.cond_prev_cell_on_cooldown.unlock': 'Будет открываться за достижения в будущих обновлениях.',
+      'chip.cond_god_ready.name': 'Заряд Бога 100%',
+      'chip.cond_god_ready.short': 'Шкала режима Бога полностью заряжена.',
+      'chip.cond_god_ready.detail':
+        'Возвращает true, когда энергия достигла 100% и режим Бога ещё не активен. Необходим для установки чипа активации режима Бога.',
+      'chip.cond_god_ready.unlock': 'Будет открываться за достижения в будущих обновлениях.',
       'chip.act_dash.name': 'Рывок',
       'chip.act_dash.short': 'Быстрый рывок от края или в сторону.',
       'chip.act_dash.detail':
@@ -292,6 +309,11 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_jab.short': 'Быстрый базовый удар в ближнем бою.',
       'chip.act_jab.detail':
         'Быстрая атака ближнего боя с коротким откатом для постоянного давления на соперника.',
+      'chip.act_god_mode.name': 'Режим Бога',
+      'chip.act_god_mode.short': 'Автоматически активирует режим Бога при 100% заряде.',
+      'chip.act_god_mode.detail':
+        'Запускает God Mode без участия игрока: полностью восстанавливает HP, отбрасывает врага импульсом и включает усиленные атаки. Ставится только в ячейку с условием «Заряд Бога 100%».',
+      'chip.act_god_mode.unlock': 'Будет открываться за достижения в будущих обновлениях.',
       'chip.mod_energy_siphon.name': 'Сифон энергии',
       'chip.mod_energy_siphon.short': '+Энергия ульты при успешном действии (+0.10с КД).',
       'chip.mod_energy_siphon.detail':
@@ -356,6 +378,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'debug.toggleTitle': 'Collapse/expand',
       'debug.slowmo': 'Slow-mo 0.25x',
       'debug.fillEnergy': 'Charge 100%',
+      'debug.unlockAllChips': 'Unlock all chips',
       'nav.brain': 'BRAIN',
       'nav.inventory': 'INVENTORY',
       'nav.inventoryShort': 'INV',
@@ -405,6 +428,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'info.compat.condition': 'Condition slot',
       'info.compat.conditionNonFirst': 'Condition slot (Cell #2 and below)',
       'info.compat.action': 'Action slot',
+      'info.compat.godModeAction': 'Requires "God Charge Full" condition in same cell',
       'info.compat.energySiphon': 'Modifier for Jab, Push, or Shield',
       'chip.move_default.name': 'Standard Drive',
       'chip.move_default.short': 'Holds spacing, strafes, and avoids the edge.',
@@ -431,6 +455,11 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_prev_cell_on_cooldown.detail':
         'Returns true while the brain cell directly above is on cooldown, enabling combo chains. Cannot be installed in Cell #1.',
       'chip.cond_prev_cell_on_cooldown.unlock': 'Unlocks via achievements in a future update.',
+      'chip.cond_god_ready.name': 'God Charge Full',
+      'chip.cond_god_ready.short': 'God Mode energy bar is at 100%.',
+      'chip.cond_god_ready.detail':
+        'Returns true when Ultimate Energy is full (100%) and God Mode is not currently active. Required to equip the God Mode activation chip.',
+      'chip.cond_god_ready.unlock': 'Unlocks via achievements in a future update.',
       'chip.act_dash.name': 'Dash',
       'chip.act_dash.short': 'Quick thruster burst from edge or windup.',
       'chip.act_dash.detail':
@@ -447,6 +476,11 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_jab.short': 'Fast close-range strike with low cooldown.',
       'chip.act_jab.detail':
         'Quick melee strike with a short cooldown for steady close-quarters pressure.',
+      'chip.act_god_mode.name': 'God Mode',
+      'chip.act_god_mode.short': 'Automatically activates God Mode at full energy.',
+      'chip.act_god_mode.detail':
+        'Triggers God Mode automatically: restores full HP, blasts the opponent back, and enables empowered combat. Can only be installed alongside the "God Charge Full" condition chip.',
+      'chip.act_god_mode.unlock': 'Unlocks via achievements in a future update.',
       'chip.mod_energy_siphon.name': 'Energy Siphon',
       'chip.mod_energy_siphon.short': '+Ultimate Energy on success (+0.10s CD).',
       'chip.mod_energy_siphon.detail':

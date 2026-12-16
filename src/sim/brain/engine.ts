@@ -7,6 +7,7 @@ import type {
   BrainCellTriggerInfo,
   BrainLoadout,
   BrainSceneContext,
+  BrainSimContextInput,
   CellRuntimeSnapshot,
   ChipDefinition,
   ChipRuntimeContext,
@@ -173,6 +174,7 @@ export class BrainEngine implements BotController {
     enemy: FighterState,
     allowAbilities = true,
     outEvents?: SimEvent[],
+    simContext?: BrainSimContextInput,
   ): ControlCommand {
     this.tick += 1;
     this.simTime += SIM_DT;
@@ -202,6 +204,8 @@ export class BrainEngine implements BotController {
       myCenterDist,
       enemyCenterDist,
       distToEdge,
+      energy: simContext?.energy ?? 0,
+      godMode: simContext?.godMode ?? self.godMode,
       allowAbilities: allowAbilities && self.dropTimer <= 0 && enemy.dropTimer <= 0,
       cellsRuntime,
     };
@@ -271,6 +275,7 @@ export class BrainEngine implements BotController {
         actionChipId: executed.actionChipId,
         modifierChipIds: executed.modifierChipIds,
         ability: executed.result.ability,
+        activateGodMode: executed.result.activateGodMode,
         cellCooldown: executed.cellCooldown,
         effectiveChance,
         consecutiveTriggers: ctx.consecutiveTriggers,
@@ -289,6 +294,7 @@ export class BrainEngine implements BotController {
         moveY,
         lookAngle,
         ability: executed.result.ability,
+        activateGodMode: executed.result.activateGodMode,
         actionModifierIds: executed.modifierChipIds,
       };
     }

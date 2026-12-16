@@ -34,10 +34,12 @@ const CATALOG_ORDER: readonly string[] = [
   ChipId.CondEnemyStunned,
   ChipId.CondEnemyInRange,
   ChipId.CondPrevCellOnCooldown,
+  ChipId.CondGodReady,
   ChipId.ActDash,
   ChipId.ActBlock,
   ChipId.ActPush,
   ChipId.ActJab,
+  ChipId.ActGodMode,
   ChipId.ModEnergySiphon,
 ];
 
@@ -107,6 +109,17 @@ const CHIP_META_MAP: Record<string, ChipUiMeta> = {
     svgInner:
       '<rect x="6" y="3.5" width="12" height="5" rx="1.5"/><path d="M12 8.5v7m0 0-3-3m3 3 3-3"/><rect x="6" y="16.5" width="12" height="4" rx="1.5" opacity="0.65"/>',
   },
+  [ChipId.CondGodReady]: {
+    id: ChipId.CondGodReady,
+    nameKey: 'chip.cond_god_ready.name',
+    shortDescKey: 'chip.cond_god_ready.short',
+    detailDescKey: 'chip.cond_god_ready.detail',
+    compatKey: 'info.compat.condition',
+    unlockHintKey: 'chip.cond_god_ready.unlock',
+    price: 0,
+    svgInner:
+      '<rect x="6.5" y="5" width="11" height="15" rx="2"/><path d="M9.5 3h5"/><path d="M12.6 8.5 9.6 13h2.6l-.8 3.5 3-4.5h-2.6l.8-3.5Z"/>',
+  },
   [ChipId.ActDash]: {
     id: ChipId.ActDash,
     nameKey: 'chip.act_dash.name',
@@ -146,6 +159,17 @@ const CHIP_META_MAP: Record<string, ChipUiMeta> = {
     price: 0,
     svgInner:
       '<path d="M4 15.5 13 9l-1.5-3.5L20 6l-2.5 8.2L15 11.5 6.5 18.5 4 15.5Z"/>',
+  },
+  [ChipId.ActGodMode]: {
+    id: ChipId.ActGodMode,
+    nameKey: 'chip.act_god_mode.name',
+    shortDescKey: 'chip.act_god_mode.short',
+    detailDescKey: 'chip.act_god_mode.detail',
+    compatKey: 'info.compat.godModeAction',
+    unlockHintKey: 'chip.act_god_mode.unlock',
+    price: 0,
+    svgInner:
+      '<circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/><path d="M12.5 9 10 12.4h2.2l-.7 2.6 2.5-3.4h-2.2l.7-2.6Z"/>',
   },
   [ChipId.ModEnergySiphon]: {
     id: ChipId.ModEnergySiphon,

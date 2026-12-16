@@ -226,6 +226,8 @@ export class InputLogic {
   ): ControlCommand {
     const lookAngle = Math.atan2(state.red.y - state.blue.y, state.red.x - state.blue.x);
 
+    const simContext = { energy: state.energy, godMode: state.godMode };
+
     if (!state.godMode) {
       this.godManualReturnTimer = 0;
       this.bufferedAbility = null;
@@ -234,11 +236,11 @@ export class InputLogic {
         this.unlockRequested = false;
         this.unlockBufferTimer = 0;
         return {
-          ...botBlue.decide(state.blue, state.red, !state.roundOver, outEvents),
+          ...botBlue.decide(state.blue, state.red, !state.roundOver, outEvents, simContext),
           activateGodMode: true,
         };
       }
-      return botBlue.decide(state.blue, state.red, !state.roundOver, outEvents);
+      return botBlue.decide(state.blue, state.red, !state.roundOver, outEvents, simContext);
     }
 
     this.unlockRequested = false;
@@ -264,7 +266,7 @@ export class InputLogic {
     }
 
     if (!hasMove && !hasAbilityInput && this.godManualReturnTimer <= 0) {
-      return botBlue.decide(state.blue, state.red, !state.roundOver, outEvents);
+      return botBlue.decide(state.blue, state.red, !state.roundOver, outEvents, simContext);
     }
 
     const move = hasMove ? this.getMoveVector() : { x: 0, y: 0 };

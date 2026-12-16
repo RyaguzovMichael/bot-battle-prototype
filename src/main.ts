@@ -10,7 +10,11 @@ import {
 import { InputController } from './input/inputController';
 import { Renderer } from './render/renderer';
 import { BrainEngine } from './sim/brain/engine';
-import { createDefaultBrainLoadout, grantAchievementChip } from './sim/brain/loadout';
+import {
+  createDefaultBrainLoadout,
+  grantAchievementChip,
+  unlockAllChips,
+} from './sim/brain/loadout';
 import {
   AchievementId,
   ChipId,
@@ -48,8 +52,9 @@ function logBlueBrainTrigger(info: BrainCellTriggerInfo): void {
   const conds = info.conditionChipIds.join(' + ');
   const mods =
     info.modifierChipIds.length > 0 ? ` [${info.modifierChipIds.join(', ')}]` : '';
+  const actionLabel = info.activateGodMode ? 'god_mode' : (info.ability ?? 'none');
   console.log(
-    `[BRAIN][UNIT-01] ${info.cellId} (#${info.cellIndex}): (${conds}) -> ${info.actionChipId}${mods} | ability=${info.ability} | cd=${info.cellCooldown.toFixed(2)}s | chance=${Math.round(info.effectiveChance * 100)}% | streak=${info.consecutiveTriggers}`,
+    `[BRAIN][UNIT-01] ${info.cellId} (#${info.cellIndex}): (${conds}) -> ${info.actionChipId}${mods} | ability=${actionLabel} | cd=${info.cellCooldown.toFixed(2)}s | chance=${Math.round(info.effectiveChance * 100)}% | streak=${info.consecutiveTriggers}`,
   );
 }
 
@@ -142,6 +147,14 @@ const hud = new Hud(
     onFillEnergy: () => {
       currState.energy = MAX_ENERGY;
       persistEnergy(true);
+    },
+    onUnlockAllChips: () => {
+      const unlockedCount = unlockAllChips(savedGameData);
+      saveGameData(savedGameData);
+      brainUi.notifyInventoryUpdated(false);
+      console.log(`[BRAIN][DEBUG] Все чипы разблокированы (+${unlockedCount})`, {
+        unlockedChipIds: [...savedGameData.unlockedChipIds],
+      });
     },
   },
   IS_DEBUG_MODE,

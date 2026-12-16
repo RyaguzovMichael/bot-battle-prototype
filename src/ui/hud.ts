@@ -81,6 +81,7 @@ export interface HudCallbacks {
   onToggleSlowMo: () => void;
   onSetGameSpeed: (speed: number) => void;
   onFillEnergy?: () => void;
+  onUnlockAllChips?: () => void;
 }
 
 export class Hud {
@@ -107,6 +108,7 @@ export class Hud {
   private debugPanel: HTMLElement | null;
   private btnSlowMo: HTMLButtonElement | null = null;
   private btnFillEnergy: HTMLButtonElement | null = null;
+  private btnUnlockAllChips: HTMLButtonElement | null = null;
   private debugBody: HTMLElement | null = null;
   private debugToggleBtn: HTMLButtonElement | null = null;
 
@@ -167,11 +169,13 @@ export class Hud {
 
     this.btnSlowMo = this.q('#btn-slowmo') as HTMLButtonElement;
     this.btnFillEnergy = document.querySelector<HTMLButtonElement>('#btn-fill-energy');
+    this.btnUnlockAllChips = document.querySelector<HTMLButtonElement>('#btn-unlock-all-chips');
     this.debugBody = this.q('#debug-body');
     this.debugToggleBtn = this.q('#debug-toggle') as HTMLButtonElement;
 
     this.btnSlowMo.addEventListener('click', () => callbacks.onToggleSlowMo());
     this.btnFillEnergy?.addEventListener('click', () => callbacks.onFillEnergy?.());
+    this.btnUnlockAllChips?.addEventListener('click', () => callbacks.onUnlockAllChips?.());
 
     this.debugToggleBtn.addEventListener('click', () => {
       if (!this.debugBody || !this.debugToggleBtn) return;

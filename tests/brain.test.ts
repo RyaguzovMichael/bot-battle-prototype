@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ABILITY_SPECS, ARENA_RADIUS, SIM_DT } from '../src/config';
+import { ABILITY_SPECS, ARENA_RADIUS, MAX_ENERGY, SIM_DT } from '../src/config';
+import { InputLogic } from '../src/input/inputLogic';
 import { CHIP_REGISTRY } from '../src/sim/brain/chips';
 import {
   BrainEngine,
@@ -21,6 +22,7 @@ import {
   reorderBrainCell,
   sellChip,
   toggleCellConditionOperator,
+  unlockAllChips,
 } from '../src/sim/brain/loadout';
 import { sortChipIds } from '../src/ui/chipCatalog';
 import {
@@ -34,7 +36,7 @@ import {
   type MovementChip,
 } from '../src/sim/brain/types';
 import { resolveAbilitySpecWithModifiers } from '../src/sim/combat';
-import { createInitialSimState } from '../src/sim/match';
+import { createInitialSimState, stepSim } from '../src/sim/match';
 import type { SimEvent } from '../src/types';
 import { groundFighters, positionCloseForDuel } from './helpers';
 
@@ -816,4 +818,128 @@ test('reorderBrainCell unequips cond_prev_cell_on_cooldown when moved to top cel
   assert.equal(reorderBrainCell(player, 1, 0), true);
   assert.equal(player.brain.cells[0].conditionSlot.chipIds[0], null);
   assert.equal(getFreeChipCount(player, ChipId.CondPrevCellOnCooldown), 1);
+});
+
+test('act_god_mode can only be equipped in a cell that has cond_god_ready', () => {
+  const player = createDefaultPlayerState();
+  unlockAllChips(player);
+  buyChip(player, ChipId.CondGodReady);
+  buyChip(player, ChipId.ActGodMode);
+
+  // Rejected when cell 0 still has cond_near_edge
+  assert.equal(
+    canEquipChipInSlot(player.brain, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
+    false,
+  );
+  assert.equal(
+    equipChipInSlot(player, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
+    false,
+  );
+
+  // Allowed once cond_god_ready is installed in cell 0
+  assert.equal(
+    equipChipInSlot(player, { kind: 'condition', cellIndex: 0 }, ChipId.CondGodReady),
+    true,
+  );
+  assert.equal(
+    canEquipChipInSlot(player.brain, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
+    true,
+  );
+  assert.equal(
+    equipChipInSlot(player, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
+    true,
+  );
+});
+
+test('removing cond_god_ready cascades and unequips act_god_mode back to inventory', () => {
+  const player = createDefaultPlayerState();
+  unlockAllChips(player);
+  buyChip(player, ChipId.CondGodReady);
+  buyChip(player, ChipId.ActGodMode);
+
+  assert.equal(
+    equipChipInSlot(player, { kind: 'condition', cellIndex: 0 }, ChipId.CondGodReady),
+    true,
+  );
+  assert.equal(
+    equipChipInSlot(player, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
+    true,
+  );
+
+  assert.equal(equipChipInSlot(player, { kind: 'condition', cellIndex: 0 }, null), true);
+  assert.equal(player.brain.cells[0].actionSlot.chipIds[0], null);
+  assert.equal(getFreeChipCount(player, ChipId.ActGodMode), 1);
+});
+
+test('cond_god_ready and act_god_mode automatically activate God Mode at full energy', () => {
+  const loadout: BrainLoadout = {
+    movementSlot: createDefaultBrainLoadout().movementSlot,
+    cells: [
+      createBrainCellConfig('cell-god', ChipId.CondGodReady, ChipId.ActGodMode),
+    ],
+  };
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.energy = MAX_ENERGY;
+
+  const input = new InputLogic();
+  const botBlue = new BrainEngine(loadout, { rng: () => 0 });
+  const events: SimEvent[] = [];
+  const blueCmd = input.buildBlueCommand(state, botBlue, events);
+
+  assert.equal(blueCmd.activateGodMode, true);
+  assert.equal(blueCmd.ability, null);
+  assert.ok(events.some((ev) => ev.type === 'brain_cell_triggered' && ev.activateGodMode === true));
+
+  const simEvents: SimEvent[] = [];
+  stepSim(
+    state,
+    blueCmd,
+    { moveX: 0, moveY: 0, lookAngle: Math.PI, ability: null },
+    simEvents,
+  );
+  assert.equal(state.godMode, true);
+  assert.ok(simEvents.some((ev) => ev.type === 'god_activate_start'));
+});
+
+test('cond_god_ready does not trigger when energy is below MAX_ENERGY or God Mode is already active', () => {
+  const loadout: BrainLoadout = {
+    movementSlot: createDefaultBrainLoadout().movementSlot,
+    cells: [
+      createBrainCellConfig('cell-god', ChipId.CondGodReady, ChipId.ActGodMode),
+    ],
+  };
+  const state = createInitialSimState();
+  groundFighters(state);
+
+  const bot = new BrainEngine(loadout, { rng: () => 0 });
+
+  const lowEnergyCmd = bot.decide(state.blue, state.red, true, undefined, {
+    energy: MAX_ENERGY - 1,
+    godMode: false,
+  });
+  assert.notEqual(lowEnergyCmd.activateGodMode, true);
+
+  const alreadyGodCmd = bot.decide(state.blue, state.red, true, undefined, {
+    energy: MAX_ENERGY,
+    godMode: true,
+  });
+  assert.notEqual(alreadyGodCmd.activateGodMode, true);
+});
+
+test('unlockAllChips unlocks every registered chip without duplicates', () => {
+  const player = createDefaultPlayerState();
+  const totalChips = Object.keys(CHIP_REGISTRY).length;
+  assert.ok(player.unlockedChipIds.length < totalChips);
+
+  const firstAdded = unlockAllChips(player);
+  assert.ok(firstAdded > 0);
+  assert.equal(player.unlockedChipIds.length, totalChips);
+  assert.ok(player.unlockedChipIds.includes(ChipId.CondGodReady));
+  assert.ok(player.unlockedChipIds.includes(ChipId.ActGodMode));
+  assert.ok(player.unlockedChipIds.includes(ChipId.ModEnergySiphon));
+
+  const secondAdded = unlockAllChips(player);
+  assert.equal(secondAdded, 0);
+  assert.equal(player.unlockedChipIds.length, totalChips);
 });

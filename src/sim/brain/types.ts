@@ -20,10 +20,12 @@ export const ChipId = {
   CondEnemyStunned: 'cond_enemy_stunned',
   CondEnemyInRange: 'cond_enemy_in_range',
   CondPrevCellOnCooldown: 'cond_prev_cell_on_cooldown',
+  CondGodReady: 'cond_god_ready',
   ActDash: 'act_dash',
   ActBlock: 'act_block',
   ActPush: 'act_push',
   ActJab: 'act_jab',
+  ActGodMode: 'act_god_mode',
   ModEnergySiphon: 'mod_energy_siphon',
 } as const;
 
@@ -58,6 +60,8 @@ export interface BrainSceneContext {
   readonly myCenterDist: number;
   readonly enemyCenterDist: number;
   readonly distToEdge: number;
+  readonly energy: number;
+  readonly godMode: boolean;
   readonly allowAbilities: boolean;
   readonly cellsRuntime: readonly CellRuntimeSnapshot[];
 }
@@ -91,7 +95,8 @@ export interface BrainSlotContext {
 }
 
 export interface ActionExecutionResult {
-  ability: AbilityType;
+  ability: AbilityType | null;
+  activateGodMode?: boolean;
   moveOverride?: { x: number; y: number };
 }
 
@@ -122,7 +127,7 @@ export interface ConditionChip extends BaseChipDefinition {
 
 export interface ActionChip extends BaseChipDefinition {
   readonly kind: 'action';
-  readonly ability: AbilityType;
+  readonly ability: AbilityType | null;
   canExecute: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => boolean;
   execute: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => ActionExecutionResult;
 }
@@ -198,10 +203,16 @@ export interface BrainCellTriggerInfo {
   conditionChipIds: string[];
   actionChipId: string;
   modifierChipIds: string[];
-  ability: AbilityType;
+  ability: AbilityType | null;
+  activateGodMode?: boolean;
   cellCooldown: number;
   effectiveChance: number;
   consecutiveTriggers: number;
+}
+
+export interface BrainSimContextInput {
+  energy?: number;
+  godMode?: boolean;
 }
 
 export interface BotController {
@@ -210,6 +221,7 @@ export interface BotController {
     enemy: FighterState,
     allowAbilities?: boolean,
     outEvents?: SimEvent[],
+    simContext?: BrainSimContextInput,
   ): ControlCommand;
   reset(): void;
 }
