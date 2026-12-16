@@ -1632,7 +1632,10 @@ html:not(.is-mobile) .bottom-dock {
 html.is-mobile .brain-nav-rail {
   left: max(8px, env(safe-area-inset-left));
   top: auto;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--right-drawer-mobile-h, 0px) + 74px);
+  bottom: max(
+    calc(max(12px, env(safe-area-inset-bottom)) + 124px),
+    calc(var(--right-drawer-mobile-h, 0px) + 10px)
+  );
   gap: 6px;
 }
 
@@ -1675,10 +1678,20 @@ html.is-mobile .nav-label-short {
 html.is-mobile .brain-drawer {
   left: max(10px, env(safe-area-inset-left));
   right: max(10px, env(safe-area-inset-right));
-  top: calc(max(5vh, env(safe-area-inset-top)) + 54px);
+  top: max(8px, env(safe-area-inset-top));
   bottom: auto;
   width: auto;
-  max-height: 24dvh;
+  height: 25dvh;
+  max-height: 25dvh;
+  z-index: 26;
+}
+
+html.is-mobile .brain-drawer .drawer-header {
+  display: none;
+}
+
+html.is-mobile .shop-balance-bar {
+  display: none;
 }
 
 html.is-mobile .brain-movement-row {
@@ -1723,6 +1736,7 @@ html.is-mobile .right-drawer {
   width: auto;
   height: 29dvh;
   max-height: 260px;
+  z-index: 24;
 }
 
 html.is-mobile .inventory-grid,
@@ -1739,8 +1753,4 @@ html.is-mobile .shop-item-card .chip-slot {
 
 html.is-mobile .shop-item-card {
   width: 48px;
-}
-
-html.is-mobile.has-right-drawer .bottom-dock {
-  margin-bottom: calc(var(--right-drawer-mobile-h, 0px) + 6px);
 }
