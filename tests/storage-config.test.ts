@@ -23,23 +23,80 @@ import { createDefaultPlayerState } from '../src/sim/brain/loadout';
 import { ChipId } from '../src/sim/brain/types';
 import { getEffectiveAbilitySpec } from '../src/types';
 import {
+  AUTO_SAVE_INTERVAL_MS,
+  AsyncSaveScheduler,
   CURRENT_SAVE_VERSION,
   GAME_DATA_STORAGE_KEY,
+  GameDataSaver,
   StorageLike,
   loadGameData,
   resetGameData,
   saveGameData,
 } from '../src/storage';
 
-function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
+function createMemoryStorage(): StorageLike & { store: Map<string, string>; setCount: number } {
   const store = new Map<string, string>();
-  return {
+  const mem = {
     store,
+    setCount: 0,
     getItem(key: string): string | null {
       return store.get(key) ?? null;
     },
     setItem(key: string, value: string): void {
+      mem.setCount += 1;
       store.set(key, value);
+    },
+  };
+  return mem;
+}
+
+function createFakeScheduler(): {
+  scheduler: AsyncSaveScheduler;
+  delayed: Map<number, { cb: () => void; delayMs: number }>;
+  asyncQueue: Map<number, () => void>;
+  runDelayed(): void;
+  runAsync(): void;
+} {
+  let nextId = 1;
+  const delayed = new Map<number, { cb: () => void; delayMs: number }>();
+  const asyncQueue = new Map<number, () => void>();
+
+  const scheduler: AsyncSaveScheduler = {
+    scheduleDelayed(cb, delayMs) {
+      const id = nextId++;
+      delayed.set(id, { cb, delayMs });
+      return id;
+    },
+    cancelDelayed(handle) {
+      delayed.delete(handle as number);
+    },
+    scheduleAsync(cb) {
+      const id = nextId++;
+      asyncQueue.set(id, cb);
+      return id;
+    },
+    cancelAsync(handle) {
+      asyncQueue.delete(handle as number);
+    },
+  };
+
+  return {
+    scheduler,
+    delayed,
+    asyncQueue,
+    runDelayed() {
+      const entries = [...delayed.entries()];
+      delayed.clear();
+      for (const [, entry] of entries) {
+        entry.cb();
+      }
+    },
+    runAsync() {
+      const entries = [...asyncQueue.entries()];
+      asyncQueue.clear();
+      for (const [, cb] of entries) {
+        cb();
+      }
     },
   };
 }
@@ -290,4 +347,108 @@ test('getEffectiveAbilitySpec replaces base ability with its god-* spec in God M
   assert.strictEqual(getEffectiveAbilitySpec('push', true), GOD_ABILITY_SPECS.push);
   assert.strictEqual(getEffectiveAbilitySpec('block', true), GOD_ABILITY_SPECS.block);
   assert.strictEqual(getEffectiveAbilitySpec('dash', true), GOD_ABILITY_SPECS.dash);
+});
+
+test('GameDataSaver markDirty throttles writes to one async save after the 5s interval', () => {
+  const storage = createMemoryStorage();
+  const fake = createFakeScheduler();
+  const state = createDefaultPlayerState();
+  const saver = new GameDataSaver(() => state, { storage, scheduler: fake.scheduler });
+
+  state.energy = 60;
+  saver.markDirty();
+  state.energy = 75;
+  saver.markDirty();
+
+  assert.equal(storage.setCount, 0);
+  assert.equal(fake.delayed.size, 1);
+  const [onlyTimer] = fake.delayed.values();
+  assert.equal(onlyTimer.delayMs, AUTO_SAVE_INTERVAL_MS);
+
+  fake.runDelayed();
+  assert.equal(storage.setCount, 0);
+  assert.equal(fake.asyncQueue.size, 1);
+
+  fake.runAsync();
+  assert.equal(storage.setCount, 1);
+  assert.equal(saver.isDirty(), false);
+  assert.equal(loadGameData(storage).energy, 75);
+});
+
+test('GameDataSaver scheduleImmediate cancels pending 5s timer and writes asynchronously', () => {
+  const storage = createMemoryStorage();
+  const fake = createFakeScheduler();
+  const state = createDefaultPlayerState();
+  const saver = new GameDataSaver(() => state, { storage, scheduler: fake.scheduler });
+
+  state.credits = 120;
+  saver.markDirty();
+  assert.equal(fake.delayed.size, 1);
+
+  state.credits = 90;
+  saver.scheduleImmediate();
+  assert.equal(fake.delayed.size, 0);
+  assert.equal(storage.setCount, 0);
+  assert.equal(fake.asyncQueue.size, 1);
+
+  fake.runAsync();
+  assert.equal(storage.setCount, 1);
+  assert.equal(loadGameData(storage).credits, 90);
+});
+
+test('GameDataSaver coalesces multiple immediate save requests into a single async write', () => {
+  const storage = createMemoryStorage();
+  const fake = createFakeScheduler();
+  const state = createDefaultPlayerState();
+  const saver = new GameDataSaver(() => state, { storage, scheduler: fake.scheduler });
+
+  state.credits = 100;
+  saver.scheduleImmediate();
+  state.credits = 250;
+  saver.scheduleImmediate();
+
+  assert.equal(fake.asyncQueue.size, 1);
+  fake.runAsync();
+
+  assert.equal(storage.setCount, 1);
+  assert.equal(loadGameData(storage).credits, 250);
+});
+
+test('GameDataSaver flushSync writes synchronously when dirty and skips when clean', () => {
+  const storage = createMemoryStorage();
+  const fake = createFakeScheduler();
+  const state = createDefaultPlayerState();
+  const saver = new GameDataSaver(() => state, { storage, scheduler: fake.scheduler });
+
+  saver.flushSync();
+  assert.equal(storage.setCount, 0);
+
+  state.energy = 33.5;
+  saver.markDirty();
+  saver.flushSync();
+
+  assert.equal(storage.setCount, 1);
+  assert.equal(fake.delayed.size, 0);
+  assert.equal(fake.asyncQueue.size, 0);
+  assert.equal(saver.isDirty(), false);
+  assert.equal(loadGameData(storage).energy, 33.5);
+});
+
+test('GameDataSaver resetDirty cancels pending delayed and async writes', () => {
+  const storage = createMemoryStorage();
+  const fake = createFakeScheduler();
+  const state = createDefaultPlayerState();
+  const saver = new GameDataSaver(() => state, { storage, scheduler: fake.scheduler });
+
+  state.credits = 500;
+  saver.scheduleImmediate();
+  assert.equal(fake.asyncQueue.size, 1);
+
+  saver.resetDirty();
+  assert.equal(fake.delayed.size, 0);
+  assert.equal(fake.asyncQueue.size, 0);
+  assert.equal(saver.isDirty(), false);
+
+  fake.runAsync();
+  assert.equal(storage.setCount, 0);
 });

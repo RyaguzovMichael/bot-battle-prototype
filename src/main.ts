@@ -27,7 +27,7 @@ import {
   resetRound,
   stepSim,
 } from './sim/match';
-import { loadGameData, resetGameData, saveGameData } from './storage';
+import { GameDataSaver, loadGameData, resetGameData } from './storage';
 import type { DebugSettings, SimEvent } from './types';
 import { Hud } from './ui/hud';
 import { BrainUi } from './ui/brainUi';
@@ -60,6 +60,7 @@ function logBlueBrainTrigger(info: BrainCellTriggerInfo): void {
 }
 
 const savedGameData = loadGameData();
+const gameSaver = new GameDataSaver(() => savedGameData);
 const botBlue = new BrainEngine(savedGameData.brain, {
   fighterId: 'blue',
   onTrigger: logBlueBrainTrigger,
@@ -72,18 +73,21 @@ const currState = createInitialSimState();
 currState.energy = savedGameData.energy;
 let prevState = cloneSimState(currState);
 
-let lastSavedEnergyCents = Math.round(currState.energy * 100);
-let energySaveCooldown = 0;
+let lastSyncedEnergyCents = Math.round(currState.energy * 100);
 
-function persistEnergy(force = false): void {
+function syncEnergyToSaveData(immediate = false): void {
   const cents = Math.round(currState.energy * 100);
-  if (cents === lastSavedEnergyCents) return;
-  if (!force && energySaveCooldown > 0) return;
-
-  lastSavedEnergyCents = cents;
-  energySaveCooldown = 0.25;
-  savedGameData.energy = cents / 100;
-  saveGameData(savedGameData);
+  if (cents !== lastSyncedEnergyCents) {
+    lastSyncedEnergyCents = cents;
+    savedGameData.energy = cents / 100;
+    if (immediate) {
+      gameSaver.scheduleImmediate();
+    } else {
+      gameSaver.markDirty();
+    }
+  } else if (immediate) {
+    gameSaver.scheduleImmediate();
+  }
 }
 
 const debug: DebugSettings = {
@@ -110,11 +114,12 @@ function handleRestartRound(resetScores = false): void {
   resetRound(currState, resetScores);
   resetRoundControllers();
   if (resetScores) {
-    persistEnergy(true);
+    syncEnergyToSaveData(false);
   }
 }
 
 function handleResetProgress(): void {
+  gameSaver.resetDirty();
   const fresh = resetGameData();
   for (const key of Object.keys(savedGameData)) {
     delete savedGameData[key];
@@ -122,8 +127,7 @@ function handleResetProgress(): void {
   Object.assign(savedGameData, fresh);
 
   currState.energy = savedGameData.energy;
-  lastSavedEnergyCents = Math.round(currState.energy * 100);
-  energySaveCooldown = 0;
+  lastSyncedEnergyCents = Math.round(currState.energy * 100);
 
   botBlue.setLoadout(savedGameData.brain);
   resetRound(currState, true);
@@ -147,11 +151,11 @@ const hud = new Hud(
     },
     onFillEnergy: () => {
       currState.energy = MAX_ENERGY;
-      persistEnergy(true);
+      syncEnergyToSaveData(true);
     },
     onUnlockAllChips: () => {
       const unlockedCount = unlockAllChips(savedGameData);
-      saveGameData(savedGameData);
+      syncEnergyToSaveData(true);
       brainUi.notifyInventoryUpdated(false);
       console.log(`[BRAIN][DEBUG] Все чипы разблокированы (+${unlockedCount})`, {
         unlockedChipIds: [...savedGameData.unlockedChipIds],
@@ -159,7 +163,7 @@ const hud = new Hud(
     },
     onAddCredits: () => {
       savedGameData.credits = Math.max(0, Math.floor(savedGameData.credits) + 500);
-      saveGameData(savedGameData);
+      syncEnergyToSaveData(true);
       brainUi.notifyCreditsEarned(500);
       sound.playCreditsGain();
     },
@@ -172,7 +176,7 @@ initI18n();
 const brainUi = new BrainUi(savedGameData, {
   onStateChanged: () => {
     botBlue.setLoadout(savedGameData.brain, { preserveCooldowns: true });
-    saveGameData(savedGameData);
+    syncEnergyToSaveData(true);
   },
   onLayoutInsetsChanged: (insets) => {
     renderer.setViewportInsets(insets);
@@ -204,7 +208,10 @@ initWindowControls({
     renderer.resize();
     brainUi.handleResize();
   },
-  onFlushSave: () => persistEnergy(true),
+  onFlushSave: () => {
+    syncEnergyToSaveData(false);
+    gameSaver.flushSync();
+  },
 });
 
 function processSimEvents(events: SimEvent[]): void {
@@ -213,21 +220,13 @@ function processSimEvents(events: SimEvent[]): void {
   sound.ingestEvents(events);
 
   for (const ev of events) {
-    if (
-      ev.type === 'energy_gain' ||
-      ev.type === 'energy_full' ||
-      ev.type === 'god_activate_start'
-    ) {
-      persistEnergy(true);
-    } else if (ev.type === 'god_mode_end') {
+    if (ev.type === 'god_mode_end') {
       const unlocked = grantAchievementChip(
         savedGameData,
         AchievementId.FirstGodModeUsed,
         ChipId.ModEnergySiphon,
       );
-      savedGameData.energy = Math.round(currState.energy * 100) / 100;
-      lastSavedEnergyCents = Math.round(currState.energy * 100);
-      saveGameData(savedGameData);
+      syncEnergyToSaveData(unlocked);
       if (unlocked) {
         brainUi.notifyInventoryUpdated(true);
         console.log(
@@ -237,8 +236,8 @@ function processSimEvents(events: SimEvent[]): void {
       }
     } else if (ev.type === 'enemy_destroyed') {
       const earned = grantKillCredits(savedGameData, ev.cause, ev.inGodMode);
-      saveGameData(savedGameData);
       if (earned > 0) {
+        gameSaver.markDirty();
         renderer.spawnCreditPopup(ev.x, ev.y, earned);
         brainUi.notifyCreditsEarned(earned);
         sound.playCreditsGain();
@@ -310,10 +309,7 @@ function frame(now: number): void {
 
   sound.updateAmbient(rawDt, computeEdgeIntensity(), debug.paused, currState.roundOver);
 
-  if (energySaveCooldown > 0) {
-    energySaveCooldown = Math.max(0, energySaveCooldown - rawDt);
-  }
-  persistEnergy(false);
+  syncEnergyToSaveData(false);
 
   const alpha = debug.paused ? 1 : accumulator / SIM_DT;
   renderer.updateCameraLayout(rawDt);

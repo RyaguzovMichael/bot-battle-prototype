@@ -1,12 +1,14 @@
 import { ECONOMY_CONFIG, MAX_ENERGY } from './config';
 import { createDefaultPlayerState, sanitizePlayerState } from './sim/brain/loadout';
 import type { PlayerState } from './sim/brain/types';
+import { clamp } from './types';
 
 export type { PlayerState };
 export type GameSaveData = PlayerState;
 
 export const GAME_DATA_STORAGE_KEY = 'game_data';
 export const CURRENT_SAVE_VERSION = 3;
+export const AUTO_SAVE_INTERVAL_MS = 5000;
 
 export interface StoredGameData {
   ver: number;
@@ -166,4 +168,151 @@ export function resetGameData(
   const fresh = createDefaultGameData();
   saveGameData(fresh, storage, version);
   return fresh;
+}
+
+export interface AsyncSaveScheduler {
+  scheduleDelayed(callback: () => void, delayMs: number): unknown;
+  cancelDelayed(handle: unknown): void;
+  scheduleAsync(callback: () => void): unknown;
+  cancelAsync(handle: unknown): void;
+}
+
+export interface GameDataSaverOptions {
+  storage?: StorageLike | null;
+  version?: number;
+  intervalMs?: number;
+  scheduler?: AsyncSaveScheduler;
+}
+
+type IdleGlobal = typeof globalThis & {
+  requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
+};
+
+function createDefaultSaveScheduler(): AsyncSaveScheduler {
+  const g = globalThis as IdleGlobal;
+  const hasIdle =
+    typeof g.requestIdleCallback === 'function' &&
+    typeof g.cancelIdleCallback === 'function';
+
+  return {
+    scheduleDelayed: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
+    cancelDelayed: (handle) =>
+      globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+    scheduleAsync: (callback) =>
+      hasIdle
+        ? g.requestIdleCallback!(callback, { timeout: 250 })
+        : globalThis.setTimeout(callback, 0),
+    cancelAsync: (handle) => {
+      if (hasIdle) {
+        g.cancelIdleCallback!(handle as number);
+      } else {
+        globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>);
+      }
+    },
+  };
+}
+
+/**
+ * Coordinates asynchronous, throttled persistence to localStorage:
+ * - Periodic dirty writes run asynchronously at most once every `intervalMs` (default 5s).
+ * - Immediate writes (Brain / Inventory / Shop mutations) cancel the periodic timer and
+ *   coalesce into a single asynchronous write off the current frame/event handler.
+ * - `flushSync()` writes synchronously only when dirty (for `pagehide` / `visibilitychange`).
+ */
+export class GameDataSaver {
+  private readonly getData: () => PlayerState;
+  private readonly storage: StorageLike | null;
+  private readonly version: number;
+  private readonly intervalMs: number;
+  private readonly scheduler: AsyncSaveScheduler;
+
+  private dirty = false;
+  private delayHandle: unknown = null;
+  private asyncHandle: unknown = null;
+
+  constructor(getData: () => PlayerState, options: GameDataSaverOptions = {}) {
+    this.getData = getData;
+    this.storage = options.storage !== undefined ? options.storage : getDefaultStorage();
+    this.version = options.version ?? CURRENT_SAVE_VERSION;
+    this.intervalMs = options.intervalMs ?? AUTO_SAVE_INTERVAL_MS;
+    this.scheduler = options.scheduler ?? createDefaultSaveScheduler();
+  }
+
+  isDirty(): boolean {
+    return this.dirty;
+  }
+
+  markDirty(): void {
+    this.dirty = true;
+    if (this.asyncHandle !== null || this.delayHandle !== null) {
+      return;
+    }
+    this.delayHandle = this.scheduler.scheduleDelayed(() => {
+      this.delayHandle = null;
+      if (this.dirty) {
+        this.enqueueAsyncWrite();
+      }
+    }, this.intervalMs);
+  }
+
+  scheduleImmediate(): void {
+    this.dirty = true;
+    if (this.delayHandle !== null) {
+      this.scheduler.cancelDelayed(this.delayHandle);
+      this.delayHandle = null;
+    }
+    this.enqueueAsyncWrite();
+  }
+
+  flushSync(): void {
+    if (!this.dirty) return;
+    this.cancelPending();
+    this.dirty = false;
+    this.writeNow();
+  }
+
+  cancelPending(): void {
+    if (this.delayHandle !== null) {
+      this.scheduler.cancelDelayed(this.delayHandle);
+      this.delayHandle = null;
+    }
+    if (this.asyncHandle !== null) {
+      this.scheduler.cancelAsync(this.asyncHandle);
+      this.asyncHandle = null;
+    }
+  }
+
+  resetDirty(): void {
+    this.cancelPending();
+    this.dirty = false;
+  }
+
+  private enqueueAsyncWrite(): void {
+    if (this.asyncHandle !== null) return;
+    this.asyncHandle = this.scheduler.scheduleAsync(() => {
+      this.asyncHandle = null;
+      if (!this.dirty) return;
+      this.dirty = false;
+      this.writeNow();
+    });
+  }
+
+  private writeNow(): void {
+    if (!this.storage) return;
+    try {
+      const data = this.getData();
+      const payload: StoredGameData = {
+        ver: this.version,
+        data: {
+          ...data,
+          energy: clamp(data.energy, 0, MAX_ENERGY),
+          credits: Math.max(0, Math.floor(data.credits)),
+        },
+      };
+      this.storage.setItem(GAME_DATA_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota or access errors
+    }
+  }
 }
