@@ -25,6 +25,7 @@ export interface WindowControlsDeps {
   isMuted: () => boolean;
   onToggleMute: () => void;
   onResetMatch: () => void;
+  onResetProgress: () => void;
   onRestartRound: () => void;
   onTogglePause: () => void;
   onDeviceModeChange: (isMobile: boolean) => void;
@@ -59,6 +60,11 @@ export function initWindowControls(deps: WindowControlsDeps): void {
   const toggleMuteBtn = document.querySelector<HTMLButtonElement>('#btn-toggle-mute');
   const muteBtnText = document.querySelector<HTMLElement>('#mute-btn-text');
   const resetMatchBtn = document.querySelector<HTMLButtonElement>('#btn-reset-match');
+  const resetProgressBtn = document.querySelector<HTMLButtonElement>('#btn-reset-progress');
+  const resetConfirmBackdrop = document.querySelector<HTMLElement>('#reset-confirm-backdrop');
+  const resetConfirmXBtn = document.querySelector<HTMLButtonElement>('#btn-reset-confirm-x');
+  const resetCancelBtn = document.querySelector<HTMLButtonElement>('#btn-reset-cancel');
+  const resetConfirmBtn = document.querySelector<HTMLButtonElement>('#btn-reset-confirm');
 
   const updateFullscreenButton = (isMobile: boolean): void => {
     if (!fullscreenBtn) return;
@@ -146,6 +152,45 @@ export function initWindowControls(deps: WindowControlsDeps): void {
     e.stopPropagation();
     deps.onResetMatch();
     setMobileMenuOpen(false);
+  });
+
+  const setResetConfirmOpen = (open: boolean): void => {
+    if (!resetConfirmBackdrop) return;
+    resetConfirmBackdrop.hidden = !open;
+  };
+
+  resetProgressBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMobileMenuOpen(false);
+    setResetConfirmOpen(true);
+  });
+
+  resetConfirmXBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setResetConfirmOpen(false);
+  });
+
+  resetCancelBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setResetConfirmOpen(false);
+  });
+
+  resetConfirmBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setResetConfirmOpen(false);
+    deps.onResetProgress();
+  });
+
+  resetConfirmBackdrop?.addEventListener('click', (e) => {
+    if (e.target === resetConfirmBackdrop) {
+      setResetConfirmOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && resetConfirmBackdrop && !resetConfirmBackdrop.hidden) {
+      setResetConfirmOpen(false);
+    }
   });
 
   window.addEventListener('pointerdown', (e) => {

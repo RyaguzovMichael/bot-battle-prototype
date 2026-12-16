@@ -10,6 +10,13 @@ export interface ViewportTransform {
   scale: number;
 }
 
+export interface ViewportInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export type CameraTarget =
   | { mode: 'duel' }
   | { mode: 'fighter'; id: FighterId }
@@ -24,6 +31,7 @@ export class CameraController {
 
   private canvas: HTMLCanvasElement;
   private isMobile = false;
+  private insets: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private viewport: ViewportTransform = {
     width: 1280,
     height: 720,
@@ -32,6 +40,10 @@ export class CameraController {
     centerY: 360,
     scale: 1,
   };
+  private targetCenterX = 640;
+  private targetCenterY = 360;
+  private targetScale = 1;
+  private hasInitializedViewport = false;
 
   private camX = 0;
   private camY = 0;
@@ -66,6 +78,34 @@ export class CameraController {
     }
   }
 
+  setViewportInsets(insets: Partial<ViewportInsets>): void {
+    const next: ViewportInsets = {
+      top: Math.max(0, Math.round(insets.top ?? 0)),
+      right: Math.max(0, Math.round(insets.right ?? 0)),
+      bottom: Math.max(0, Math.round(insets.bottom ?? 0)),
+      left: Math.max(0, Math.round(insets.left ?? 0)),
+    };
+    if (
+      next.top === this.insets.top &&
+      next.right === this.insets.right &&
+      next.bottom === this.insets.bottom &&
+      next.left === this.insets.left
+    ) {
+      return;
+    }
+    this.insets = next;
+    this.recomputeViewportTargets(false);
+  }
+
+  private hasActiveInsets(): boolean {
+    return (
+      this.insets.top > 0 ||
+      this.insets.right > 0 ||
+      this.insets.bottom > 0 ||
+      this.insets.left > 0
+    );
+  }
+
   setTarget(target: CameraTarget): void {
     this.target = target;
   }
@@ -95,38 +135,92 @@ export class CameraController {
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
 
+    this.viewport.width = width;
+    this.viewport.height = height;
+    this.viewport.dpr = dpr;
+    this.recomputeViewportTargets(true);
+  }
+
+  private recomputeViewportTargets(snap: boolean): void {
+    const { width, height } = this.viewport;
+    const hasInsets = this.hasActiveInsets();
+
     let scale: number;
+    let centerX: number;
     let centerY: number;
 
     if (this.isMobile) {
       const isPortrait = height >= width;
       const sideReserve = isPortrait ? 82 : 90;
-      const topReserve = (isPortrait ? 84 : 68) + Math.round(height * 0.05);
-      const bottomReserve = isPortrait ? 198 + Math.round(height * 0.06) : 34;
-      const availW = Math.max(200, width - sideReserve);
-      const availH = Math.max(200, height - topReserve - bottomReserve);
-      scale = clamp(Math.min(availW / 510, availH / 510), 0.42, 1.25);
+      const baseTopReserve = (isPortrait ? 84 : 68) + Math.round(height * 0.05);
+      const baseBottomReserve = isPortrait ? 198 + Math.round(height * 0.06) : 34;
+
+      const leftReserve = Math.max(sideReserve * 0.5, this.insets.left);
+      const rightReserve = Math.max(sideReserve * 0.5, this.insets.right);
+      const topReserve = hasInsets
+        ? Math.max(baseTopReserve, this.insets.top + 8)
+        : baseTopReserve;
+      const bottomReserve = hasInsets
+        ? Math.max(this.insets.bottom + 46, isPortrait ? 110 : 34)
+        : baseBottomReserve;
+
+      const availW = Math.max(180, width - leftReserve - rightReserve);
+      const availH = Math.max(180, height - topReserve - bottomReserve);
+      if (hasInsets) {
+        const fitEffScale = Math.min(availW / 475, availH / 475);
+        scale = clamp(fitEffScale * CAMERA_CONFIG.maxDist, 0.28, 1.15);
+      } else {
+        scale = clamp(Math.min(availW / 510, availH / 510), 0.42, 1.25);
+      }
+      centerX = leftReserve + availW * 0.5;
+      centerY = topReserve + availH * 0.5;
+    } else if (hasInsets) {
+      const topReserve = Math.max(78, this.insets.top);
+      const bottomReserve = Math.max(108, this.insets.bottom);
+      const leftReserve = this.insets.left;
+      const rightReserve = this.insets.right;
+
+      const availW = Math.max(220, width - leftReserve - rightReserve);
+      const availH = Math.max(220, height - topReserve - bottomReserve);
+      const baseScale = clamp(Math.min(width, height) / 680, 0.52, 1.32);
+      const fitEffScale = Math.min((availW - 24) / 485, (availH - 16) / 485);
+      const fitScale = clamp(fitEffScale * CAMERA_CONFIG.maxDist, 0.34, baseScale);
+
+      scale = Math.min(baseScale, fitScale);
+      centerX = leftReserve + availW * 0.5;
       centerY = topReserve + availH * 0.5;
     } else {
       const minDim = Math.min(width, height);
       scale = clamp(minDim / 680, 0.52, 1.32);
+      centerX = width * 0.5;
       centerY = height * 0.5 + 4;
     }
 
-    this.viewport = {
-      width,
-      height,
-      dpr,
-      centerX: width * 0.5,
-      centerY,
-      scale,
-    };
+    this.targetCenterX = centerX;
+    this.targetCenterY = centerY;
+    this.targetScale = scale;
 
+    if (snap || !this.hasInitializedViewport) {
+      this.viewport.centerX = centerX;
+      this.viewport.centerY = centerY;
+      this.viewport.scale = scale;
+      this.hasInitializedViewport = true;
+    }
+
+    const effScaleEstimate = hasInsets ? scale / CAMERA_CONFIG.maxDist : scale;
+    document.documentElement.style.setProperty('--arena-center-x', `${Math.round(centerX)}px`);
     document.documentElement.style.setProperty('--arena-center-y', `${Math.round(centerY)}px`);
     document.documentElement.style.setProperty(
       '--arena-radius-px',
-      `${Math.round(ARENA_RADIUS * scale)}px`,
+      `${Math.round(ARENA_RADIUS * effScaleEstimate)}px`,
     );
+  }
+
+  updateLayout(dt: number): void {
+    const viewAlpha = 1 - Math.exp(-10.0 * dt);
+    this.viewport.centerX += (this.targetCenterX - this.viewport.centerX) * viewAlpha;
+    this.viewport.centerY += (this.targetCenterY - this.viewport.centerY) * viewAlpha;
+    this.viewport.scale += (this.targetScale - this.viewport.scale) * viewAlpha;
   }
 
   update(dt: number, sim: SimState): void {
@@ -134,6 +228,7 @@ export class CameraController {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
+    const hasInsets = this.hasActiveInsets();
     let targetX = 0;
     let targetY = 0;
     let targetDist = CAMERA_CONFIG.maxDist;
@@ -148,7 +243,7 @@ export class CameraController {
       const rawMidX = (bx + rx) * 0.5;
       const rawMidY = (by + ry) * 0.5;
       const midLen = Math.hypot(rawMidX, rawMidY);
-      const maxPan = ARENA_RADIUS * 0.65;
+      const maxPan = ARENA_RADIUS * (hasInsets ? 0.1 : 0.65);
       if (midLen > maxPan) {
         const k = maxPan / midLen;
         targetX = rawMidX * k;
@@ -158,19 +253,23 @@ export class CameraController {
         targetY = rawMidY;
       }
 
-      const distBetweenBots = Math.hypot(bx - rx, by - ry);
-      const distPlayerToCam = Math.hypot(bx - this.camX, by - this.camY);
-      const refDist = Math.max(distBetweenBots, distPlayerToCam);
-      const ratio = clamp(refDist / ARENA_RADIUS, 0, 1);
-      targetDist =
-        CAMERA_CONFIG.minDist + (CAMERA_CONFIG.maxDist - CAMERA_CONFIG.minDist) * ratio;
-      if (sim.godMode) {
-        targetDist *= CAMERA_CONFIG.godModeZoomMult;
+      if (hasInsets) {
+        targetDist = CAMERA_CONFIG.maxDist;
+      } else {
+        const distBetweenBots = Math.hypot(bx - rx, by - ry);
+        const distPlayerToCam = Math.hypot(bx - this.camX, by - this.camY);
+        const refDist = Math.max(distBetweenBots, distPlayerToCam);
+        const ratio = clamp(refDist / ARENA_RADIUS, 0, 1);
+        targetDist =
+          CAMERA_CONFIG.minDist + (CAMERA_CONFIG.maxDist - CAMERA_CONFIG.minDist) * ratio;
+        if (sim.godMode) {
+          targetDist *= CAMERA_CONFIG.godModeZoomMult;
+        }
       }
     } else if (this.target.mode === 'fighter') {
       const f = sim[this.target.id];
       const fLen = Math.hypot(f.x, f.y);
-      const maxPan = ARENA_RADIUS * 0.85;
+      const maxPan = ARENA_RADIUS * (hasInsets ? 0.18 : 0.85);
       if (fLen > maxPan) {
         const k = maxPan / fLen;
         targetX = f.x * k;
@@ -179,12 +278,14 @@ export class CameraController {
         targetX = f.x;
         targetY = f.y;
       }
-      targetDist = CAMERA_CONFIG.victoryDist;
+      targetDist = hasInsets ? CAMERA_CONFIG.maxDist * 0.92 : CAMERA_CONFIG.victoryDist;
       posLerpRate = 3.6;
     } else {
       targetX = this.target.x;
       targetY = this.target.y;
-      targetDist = this.target.dist ?? CAMERA_CONFIG.maxDist;
+      targetDist = hasInsets
+        ? Math.max(CAMERA_CONFIG.maxDist, this.target.dist ?? CAMERA_CONFIG.maxDist)
+        : (this.target.dist ?? CAMERA_CONFIG.maxDist);
       posLerpRate = 3.0;
     }
 

@@ -8,7 +8,7 @@ import {
 } from '../config';
 import { getRoundRepositionStart } from '../sim/physics';
 import type { FighterState, SimEvent, SimState } from '../types';
-import { CameraController } from './camera';
+import { CameraController, type ViewportInsets } from './camera';
 import { ArenaCleanupController } from './cleanup';
 import { DecalLayer } from './decals';
 import { ElectricitySystem } from './electricity';
@@ -68,6 +68,14 @@ export class Renderer {
 
   setMobileMode(enabled: boolean): void {
     this.camera.setMobileMode(enabled);
+  }
+
+  setViewportInsets(insets: Partial<ViewportInsets>): void {
+    this.camera.setViewportInsets(insets);
+  }
+
+  updateCameraLayout(dt: number): void {
+    this.camera.updateLayout(dt);
   }
 
   resize(): void {

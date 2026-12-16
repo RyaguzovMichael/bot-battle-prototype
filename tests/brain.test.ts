@@ -9,6 +9,7 @@ import {
   computeEffectiveCellChance,
 } from '../src/sim/brain/engine';
 import {
+  buyChip,
   canEquipChipInSlot,
   createBrainCellConfig,
   createDefaultBrainLoadout,
@@ -16,7 +17,12 @@ import {
   equipChipInSlot,
   getFreeChipCount,
   grantAchievementChip,
+  moveOrSwapBrainChip,
+  reorderBrainCell,
+  sellChip,
+  toggleCellConditionOperator,
 } from '../src/sim/brain/loadout';
+import { sortChipIds } from '../src/ui/chipCatalog';
 import {
   AchievementId,
   ChipId,
@@ -603,4 +609,211 @@ test('act_block applies 50% trigger chance on a default 0.80 cell so bots miss h
   const missEngine = new BrainEngine(createDefaultBrainLoadout(), { rng: () => 0.51 });
   const missCmd = missEngine.decide(state.blue, state.red, true);
   assert.notEqual(missCmd.ability, 'block');
+});
+
+test('moveOrSwapBrainChip moves a single-copy chip into an empty compatible slot', () => {
+  const player = createDefaultPlayerState();
+  // Unequip cell 0 action so it becomes empty while player only owns 1 copy of act_jab (equipped in cell 3)
+  assert.equal(equipChipInSlot(player, { kind: 'action', cellIndex: 0 }, null), true);
+  assert.equal(getFreeChipCount(player, ChipId.ActJab), 0);
+
+  const ok = moveOrSwapBrainChip(
+    player,
+    { kind: 'action', cellIndex: 3 },
+    { kind: 'action', cellIndex: 0 },
+  );
+
+  assert.equal(ok, true);
+  assert.equal(player.brain.cells[0].actionSlot.chipIds[0], ChipId.ActJab);
+  assert.equal(player.brain.cells[3].actionSlot.chipIds[0], null);
+});
+
+test('moveOrSwapBrainChip swaps two equipped chips between compatible slots', () => {
+  const player = createDefaultPlayerState();
+
+  const ok = moveOrSwapBrainChip(
+    player,
+    { kind: 'action', cellIndex: 0 },
+    { kind: 'action', cellIndex: 3 },
+  );
+
+  assert.equal(ok, true);
+  assert.equal(player.brain.cells[0].actionSlot.chipIds[0], ChipId.ActJab);
+  assert.equal(player.brain.cells[3].actionSlot.chipIds[0], ChipId.ActDash);
+});
+
+test('moveOrSwapBrainChip unlinks incompatible modifier when swapping dash onto a siphon cell', () => {
+  const player = createDefaultPlayerState();
+  grantAchievementChip(player, AchievementId.FirstGodModeUsed, ChipId.ModEnergySiphon);
+  assert.equal(
+    equipChipInSlot(player, { kind: 'modifier', cellIndex: 3 }, ChipId.ModEnergySiphon),
+    true,
+  );
+
+  const ok = moveOrSwapBrainChip(
+    player,
+    { kind: 'action', cellIndex: 0 },
+    { kind: 'action', cellIndex: 3 },
+  );
+
+  assert.equal(ok, true);
+  assert.equal(player.brain.cells[3].actionSlot.chipIds[0], ChipId.ActDash);
+  assert.equal(player.brain.cells[3].modifierSlot.chipIds[0], null);
+  assert.equal(getFreeChipCount(player, ChipId.ModEnergySiphon), 1);
+});
+
+test('moveOrSwapBrainChip returns displaced chip to inventory if it cannot equip in the source slot', () => {
+  const player = createDefaultPlayerState();
+  player.unlockedChipIds.push(ChipId.CondPrevCellOnCooldown);
+  player.inventory[ChipId.CondPrevCellOnCooldown] = 1;
+  assert.equal(
+    equipChipInSlot(player, { kind: 'condition', cellIndex: 1 }, ChipId.CondPrevCellOnCooldown),
+    true,
+  );
+
+  // Move cond_near_edge from cell 0 onto cell 1 (cond_prev_cell_on_cooldown cannot sit in cell 0)
+  const ok = moveOrSwapBrainChip(
+    player,
+    { kind: 'condition', cellIndex: 0 },
+    { kind: 'condition', cellIndex: 1 },
+  );
+
+  assert.equal(ok, true);
+  assert.equal(player.brain.cells[1].conditionSlot.chipIds[0], ChipId.CondNearEdge);
+  assert.equal(player.brain.cells[0].conditionSlot.chipIds[0], null);
+  assert.equal(getFreeChipCount(player, ChipId.CondPrevCellOnCooldown), 1);
+});
+
+test('buyChip adds one copy to inventory for unlocked chips', () => {
+  const player = createDefaultPlayerState();
+  const before = player.inventory[ChipId.ActJab] ?? 0;
+
+  assert.equal(buyChip(player, ChipId.ActJab), true);
+  assert.equal(player.inventory[ChipId.ActJab], before + 1);
+});
+
+test('buyChip rejects locked chips that are not unlocked yet', () => {
+  const player = createDefaultPlayerState();
+
+  assert.equal(buyChip(player, ChipId.ModEnergySiphon), false);
+  assert.equal(player.inventory[ChipId.ModEnergySiphon], undefined);
+});
+
+test('sellChip removes one free copy from inventory and deletes key at zero', () => {
+  const player = createDefaultPlayerState();
+  grantAchievementChip(player, AchievementId.FirstGodModeUsed, ChipId.ModEnergySiphon);
+
+  assert.equal(sellChip(player, ChipId.ModEnergySiphon), true);
+  assert.equal(player.inventory[ChipId.ModEnergySiphon], undefined);
+});
+
+test('sellChip refuses to sell when all copies are equipped and no slot is specified', () => {
+  const player = createDefaultPlayerState();
+
+  assert.equal(sellChip(player, ChipId.ActJab), false);
+  assert.equal(player.inventory[ChipId.ActJab], 1);
+});
+
+test('sellChip unequips from specified brain slot and cascades modifier removal', () => {
+  const player = createDefaultPlayerState();
+  grantAchievementChip(player, AchievementId.FirstGodModeUsed, ChipId.ModEnergySiphon);
+  assert.equal(
+    equipChipInSlot(player, { kind: 'modifier', cellIndex: 3 }, ChipId.ModEnergySiphon),
+    true,
+  );
+
+  assert.equal(sellChip(player, ChipId.ActJab, { kind: 'action', cellIndex: 3 }), true);
+  assert.equal(player.brain.cells[3].actionSlot.chipIds[0], null);
+  assert.equal(player.brain.cells[3].modifierSlot.chipIds[0], null);
+  assert.equal(player.inventory[ChipId.ActJab], undefined);
+  assert.equal(getFreeChipCount(player, ChipId.ModEnergySiphon), 1);
+});
+
+test('toggleCellConditionOperator switches AND and OR on multi-socket cells only', () => {
+  const player = createDefaultPlayerState();
+  assert.equal(toggleCellConditionOperator(player, 0), null);
+
+  player.brain.cells[0] = createBrainCellConfig(
+    'cell-1',
+    ChipId.CondNearEdge,
+    ChipId.ActDash,
+    null,
+    1,
+  );
+  assert.equal(toggleCellConditionOperator(player, 0), 'OR');
+  assert.equal(player.brain.cells[0].conditionSlot.operator, 'OR');
+  assert.equal(toggleCellConditionOperator(player, 0), 'AND');
+});
+
+test('BrainEngine tracks cooldownTotal and preserves active cooldowns on live setLoadout', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  positionCloseForDuel(state, 55);
+
+  const loadout = createDefaultBrainLoadout();
+  const engine = new BrainEngine(loadout, { rng: () => 0 });
+  const cmd = engine.decide(state.blue, state.red, true);
+  assert.equal(cmd.ability, 'jab');
+
+  const rtBefore = engine.getCellRuntimes()[3];
+  assert.ok(rtBefore.cooldownRemaining > 0);
+  assert.equal(rtBefore.cooldownTotal, ABILITY_SPECS.jab.cooldown);
+
+  engine.setLoadout(loadout, { preserveCooldowns: true });
+  const rtAfter = engine.getCellRuntimes()[3];
+  assert.equal(rtAfter.cooldownRemaining, rtBefore.cooldownRemaining);
+  assert.equal(rtAfter.cooldownTotal, rtBefore.cooldownTotal);
+});
+
+test('sortChipIds sorts by chip type then grade ascending', () => {
+  const customRegistry: Record<string, ChipDefinition> = {
+    ...CHIP_REGISTRY,
+    cond_g2: makeAlwaysTrueCond('cond_g2', 2),
+    cond_g1: makeAlwaysTrueCond('cond_g1', 1),
+  };
+
+  const sorted = sortChipIds(
+    [
+      ChipId.ModEnergySiphon,
+      'cond_g2',
+      ChipId.ActJab,
+      ChipId.MoveDefault,
+      'cond_g1',
+      ChipId.CondNearEdge,
+    ],
+    customRegistry,
+  );
+
+  assert.deepEqual(sorted, [
+    ChipId.MoveDefault,
+    ChipId.CondNearEdge,
+    'cond_g1',
+    'cond_g2',
+    ChipId.ActJab,
+    ChipId.ModEnergySiphon,
+  ]);
+});
+
+test('reorderBrainCell moves cell to target priority index', () => {
+  const player = createDefaultPlayerState();
+  const originalFirstId = player.brain.cells[0].id;
+  const originalLastId = player.brain.cells[3].id;
+
+  assert.equal(reorderBrainCell(player, 3, 0), true);
+  assert.equal(player.brain.cells[0].id, originalLastId);
+  assert.equal(player.brain.cells[1].id, originalFirstId);
+});
+
+test('reorderBrainCell unequips cond_prev_cell_on_cooldown when moved to top cell 0', () => {
+  const player = createDefaultPlayerState();
+  player.unlockedChipIds.push(ChipId.CondPrevCellOnCooldown);
+  player.inventory[ChipId.CondPrevCellOnCooldown] = 1;
+  assert.equal(
+    equipChipInSlot(player, { kind: 'condition', cellIndex: 1 }, ChipId.CondPrevCellOnCooldown),
+    true,
+  );
+
+  assert.equal(reorderBrainCell(player, 1, 0), true);
+  assert.equal(player.brain.cells[0].conditionSlot.chipIds[0], null);
+  assert.equal(getFreeChipCount(player, ChipId.CondPrevCellOnCooldown), 1);
 });

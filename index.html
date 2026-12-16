@@ -100,6 +100,14 @@
           >
             Рестарт боя (0 : 0)
           </button>
+          <button
+            id="btn-reset-progress"
+            class="mobile-menu-item is-danger-strong"
+            type="button"
+            data-i18n="menu.resetProgress"
+          >
+            Сбросить прогресс
+          </button>
         </div>
       </div>
 
@@ -212,6 +220,166 @@
           </div>
         </div>
       </header>
+
+      <!-- Brain / Inventory / Shop Navigation Rail (Left Edge) -->
+      <nav id="brain-nav-rail" class="brain-nav-rail" aria-label="Brain & Chip panels">
+        <button
+          id="nav-btn-brain"
+          class="nav-rail-btn"
+          type="button"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="7" y="7" width="10" height="10" rx="2" />
+            <path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3" />
+            <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="nav-rail-label" data-i18n="nav.brain">МОЗГ</span>
+        </button>
+
+        <button
+          id="nav-btn-inventory"
+          class="nav-rail-btn"
+          type="button"
+          aria-pressed="false"
+        >
+          <span id="nav-inventory-badge" class="nav-badge-dot" hidden></span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 8.5 12 4 3 8.5v7L12 20l9-4.5v-7Z" />
+            <path d="M3 8.5 12 13l9-4.5M12 13v7" />
+          </svg>
+          <span class="nav-rail-label nav-label-full" data-i18n="nav.inventory">ИНВЕНТАРЬ</span>
+          <span class="nav-rail-label nav-label-short" data-i18n="nav.inventoryShort">ИНВ</span>
+        </button>
+
+        <button
+          id="nav-btn-shop"
+          class="nav-rail-btn"
+          type="button"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="19.5" r="1.5" />
+            <circle cx="17.5" cy="19.5" r="1.5" />
+            <path d="M3 4.5h2.5l2 10.5h11l2-7.5H6.2" />
+          </svg>
+          <span class="nav-rail-label" data-i18n="nav.shop">МАГАЗИН</span>
+        </button>
+      </nav>
+
+      <!-- Left Drawer: Brain Loadout -->
+      <aside id="brain-drawer" class="side-drawer brain-drawer" hidden>
+        <div class="drawer-header">
+          <span class="drawer-title" data-i18n="brain.title">МОЗГ // UNIT-01</span>
+          <button
+            id="btn-close-brain"
+            class="drawer-close-btn"
+            type="button"
+            aria-label="Закрыть"
+            data-i18n-aria-label="brain.close"
+          >×</button>
+        </div>
+
+        <div class="brain-movement-row">
+          <span class="brain-section-label" data-i18n="brain.movement">ДВИЖЕНИЕ</span>
+          <div id="brain-movement-slot" class="brain-movement-slot-wrap"></div>
+        </div>
+
+        <div class="brain-col-headers" aria-hidden="true">
+          <span data-i18n="brain.colCond">УСЛ</span>
+          <span data-i18n="brain.colAct">ДЕЙСТ</span>
+          <span data-i18n="brain.colMod">МОД</span>
+        </div>
+
+        <div id="brain-cells-list" class="brain-cells-list"></div>
+      </aside>
+
+      <!-- Right Tabbed Drawer: Inventory & Shop -->
+      <aside id="right-drawer" class="side-drawer right-drawer" hidden>
+        <div class="drawer-tabs-header">
+          <div class="drawer-tabs" role="tablist">
+            <button
+              id="tab-btn-inventory"
+              class="drawer-tab-btn is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-right-tab="inventory"
+              data-i18n="inventory.tab"
+            >ИНВЕНТАРЬ</button>
+            <button
+              id="tab-btn-shop"
+              class="drawer-tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-right-tab="shop"
+              data-i18n="shop.tab"
+            >МАГАЗИН</button>
+          </div>
+          <button
+            id="btn-close-right"
+            class="drawer-close-btn"
+            type="button"
+            aria-label="Закрыть"
+            data-i18n-aria-label="brain.close"
+          >×</button>
+        </div>
+
+        <div id="inventory-panel" class="drawer-tab-panel inventory-panel">
+          <div id="inventory-unequip-hint" class="inventory-unequip-hint" hidden data-i18n="inventory.dropToUnequip">
+            Сюда — снять чип
+          </div>
+          <div id="inventory-grid" class="inventory-grid"></div>
+        </div>
+
+        <div id="shop-panel" class="drawer-tab-panel shop-panel" hidden>
+          <div id="shop-catalog" class="shop-catalog"></div>
+        </div>
+      </aside>
+
+      <!-- Floating Chip Tooltip, Context Menu, Drag Ghost & Info Modal -->
+      <div id="chip-tooltip" class="chip-tooltip" hidden></div>
+      <div id="chip-context-menu" class="chip-context-menu" role="menu" hidden></div>
+      <div id="chip-drag-ghost" class="chip-drag-ghost" hidden></div>
+      <div id="chip-info-backdrop" class="chip-info-backdrop" hidden>
+        <div id="chip-info-modal" class="chip-info-modal" role="dialog" aria-modal="true"></div>
+      </div>
+
+      <!-- Reset Progress Confirmation Modal -->
+      <div id="reset-confirm-backdrop" class="chip-info-backdrop" hidden>
+        <div class="chip-info-modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="reset-confirm-title">
+          <div class="chip-info-header">
+            <span id="reset-confirm-title" class="drawer-title" data-i18n="confirm.resetProgressTitle">СБРОС ПРОГРЕССА</span>
+            <button
+              type="button"
+              id="btn-reset-confirm-x"
+              class="drawer-close-btn"
+              aria-label="Закрыть"
+              data-i18n-aria-label="brain.close"
+            >×</button>
+          </div>
+          <div class="chip-info-body">
+            <p class="confirm-modal-body" data-i18n="confirm.resetProgressBody">
+              Сбросить весь прогресс, мозг, инвентарь, достижения и энергию до состояния нового игрока?
+            </p>
+          </div>
+          <div class="confirm-modal-footer">
+            <button
+              type="button"
+              id="btn-reset-cancel"
+              class="confirm-btn-cancel"
+              data-i18n="confirm.cancel"
+            >Отмена</button>
+            <button
+              type="button"
+              id="btn-reset-confirm"
+              class="confirm-btn-danger"
+              data-i18n="confirm.reset"
+            >Сбросить</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Debug Panel (Bottom-Right) -->
       <aside class="debug-panel">

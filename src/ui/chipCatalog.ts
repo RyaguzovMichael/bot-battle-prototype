@@ -1,0 +1,231 @@
+import { CHIP_REGISTRY, getChipById } from '../sim/brain/chips';
+import { ChipId, type ChipDefinition, type LeafSlotKind } from '../sim/brain/types';
+import type { TranslationKey } from './i18n';
+
+export interface ChipUiMeta {
+  readonly id: string;
+  readonly nameKey: TranslationKey;
+  readonly shortDescKey: TranslationKey;
+  readonly detailDescKey: TranslationKey;
+  readonly compatKey: TranslationKey;
+  readonly unlockHintKey?: TranslationKey;
+  readonly price: number;
+  readonly svgInner: string;
+}
+
+export const CHIP_KIND_ORDER: readonly LeafSlotKind[] = [
+  'movement',
+  'condition',
+  'action',
+  'modifier',
+];
+
+const KIND_RANK: Record<LeafSlotKind, number> = {
+  movement: 0,
+  condition: 1,
+  action: 2,
+  modifier: 3,
+};
+
+const CATALOG_ORDER: readonly string[] = [
+  ChipId.MoveDefault,
+  ChipId.CondNearEdge,
+  ChipId.CondEnemyWindup,
+  ChipId.CondEnemyStunned,
+  ChipId.CondEnemyInRange,
+  ChipId.CondPrevCellOnCooldown,
+  ChipId.ActDash,
+  ChipId.ActBlock,
+  ChipId.ActPush,
+  ChipId.ActJab,
+  ChipId.ModEnergySiphon,
+];
+
+const ORDER_RANK: Record<string, number> = Object.fromEntries(
+  CATALOG_ORDER.map((id, idx) => [id, idx]),
+);
+
+const CHIP_META_MAP: Record<string, ChipUiMeta> = {
+  [ChipId.MoveDefault]: {
+    id: ChipId.MoveDefault,
+    nameKey: 'chip.move_default.name',
+    shortDescKey: 'chip.move_default.short',
+    detailDescKey: 'chip.move_default.detail',
+    compatKey: 'info.compat.movement',
+    price: 0,
+    svgInner:
+      '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  },
+  [ChipId.CondNearEdge]: {
+    id: ChipId.CondNearEdge,
+    nameKey: 'chip.cond_near_edge.name',
+    shortDescKey: 'chip.cond_near_edge.short',
+    detailDescKey: 'chip.cond_near_edge.detail',
+    compatKey: 'info.compat.condition',
+    price: 0,
+    svgInner:
+      '<path d="M5 19a9.5 9.5 0 0 1 14 0" stroke-dasharray="2.5 2"/><path d="M12 5v8m0 0-3-3m3 3 3-3"/><circle cx="12" cy="18" r="1.6" fill="currentColor" stroke="none"/>',
+  },
+  [ChipId.CondEnemyWindup]: {
+    id: ChipId.CondEnemyWindup,
+    nameKey: 'chip.cond_enemy_windup.name',
+    shortDescKey: 'chip.cond_enemy_windup.short',
+    detailDescKey: 'chip.cond_enemy_windup.detail',
+    compatKey: 'info.compat.condition',
+    price: 0,
+    svgInner:
+      '<path d="M12 4 3.5 19h17L12 4Z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/>',
+  },
+  [ChipId.CondEnemyStunned]: {
+    id: ChipId.CondEnemyStunned,
+    nameKey: 'chip.cond_enemy_stunned.name',
+    shortDescKey: 'chip.cond_enemy_stunned.short',
+    detailDescKey: 'chip.cond_enemy_stunned.detail',
+    compatKey: 'info.compat.condition',
+    price: 0,
+    svgInner:
+      '<path d="M12 3l1.7 5.3L19 7l-3.6 4.2L20 15l-5.7.5L13 21l-2.6-5L5 17l3.2-4.6L4 8.5l5.5-.2L12 3Z"/>',
+  },
+  [ChipId.CondEnemyInRange]: {
+    id: ChipId.CondEnemyInRange,
+    nameKey: 'chip.cond_enemy_in_range.name',
+    shortDescKey: 'chip.cond_enemy_in_range.short',
+    detailDescKey: 'chip.cond_enemy_in_range.detail',
+    compatKey: 'info.compat.condition',
+    price: 0,
+    svgInner:
+      '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+  },
+  [ChipId.CondPrevCellOnCooldown]: {
+    id: ChipId.CondPrevCellOnCooldown,
+    nameKey: 'chip.cond_prev_cell_on_cooldown.name',
+    shortDescKey: 'chip.cond_prev_cell_on_cooldown.short',
+    detailDescKey: 'chip.cond_prev_cell_on_cooldown.detail',
+    compatKey: 'info.compat.conditionNonFirst',
+    unlockHintKey: 'chip.cond_prev_cell_on_cooldown.unlock',
+    price: 0,
+    svgInner:
+      '<rect x="6" y="3.5" width="12" height="5" rx="1.5"/><path d="M12 8.5v7m0 0-3-3m3 3 3-3"/><rect x="6" y="16.5" width="12" height="4" rx="1.5" opacity="0.65"/>',
+  },
+  [ChipId.ActDash]: {
+    id: ChipId.ActDash,
+    nameKey: 'chip.act_dash.name',
+    shortDescKey: 'chip.act_dash.short',
+    detailDescKey: 'chip.act_dash.detail',
+    compatKey: 'info.compat.action',
+    price: 0,
+    svgInner:
+      '<path d="M4 12h13m0 0-4.5-4.5M17 12l-4.5 4.5M4 7h6M4 17h6"/>',
+  },
+  [ChipId.ActBlock]: {
+    id: ChipId.ActBlock,
+    nameKey: 'chip.act_block.name',
+    shortDescKey: 'chip.act_block.short',
+    detailDescKey: 'chip.act_block.detail',
+    compatKey: 'info.compat.action',
+    price: 0,
+    svgInner:
+      '<path d="M12 3 5 6v5.6c0 4.6 3 8.1 7 9.4 4-1.3 7-4.8 7-9.4V6l-7-3Z"/><path d="M12 7v10" opacity="0.55"/>',
+  },
+  [ChipId.ActPush]: {
+    id: ChipId.ActPush,
+    nameKey: 'chip.act_push.name',
+    shortDescKey: 'chip.act_push.short',
+    detailDescKey: 'chip.act_push.detail',
+    compatKey: 'info.compat.action',
+    price: 0,
+    svgInner:
+      '<path d="M4 12h9m0 0-3.5-3.5M13 12l-3.5 3.5"/><path d="M16 6.5c2.2 1.8 2.2 9.2 0 11"/><path d="M19 4.5c2.8 3 2.8 12 0 15" opacity="0.7"/>',
+  },
+  [ChipId.ActJab]: {
+    id: ChipId.ActJab,
+    nameKey: 'chip.act_jab.name',
+    shortDescKey: 'chip.act_jab.short',
+    detailDescKey: 'chip.act_jab.detail',
+    compatKey: 'info.compat.action',
+    price: 0,
+    svgInner:
+      '<path d="M4 15.5 13 9l-1.5-3.5L20 6l-2.5 8.2L15 11.5 6.5 18.5 4 15.5Z"/>',
+  },
+  [ChipId.ModEnergySiphon]: {
+    id: ChipId.ModEnergySiphon,
+    nameKey: 'chip.mod_energy_siphon.name',
+    shortDescKey: 'chip.mod_energy_siphon.short',
+    detailDescKey: 'chip.mod_energy_siphon.detail',
+    compatKey: 'info.compat.energySiphon',
+    unlockHintKey: 'chip.mod_energy_siphon.unlock',
+    price: 0,
+    svgInner:
+      '<path d="M13.5 2.5 6.5 13h5l-1 8.5L17.5 11h-5l1-8.5Z"/>',
+  },
+};
+
+export function getChipUiMeta(chipId: string): ChipUiMeta | null {
+  return Object.prototype.hasOwnProperty.call(CHIP_META_MAP, chipId)
+    ? CHIP_META_MAP[chipId]
+    : null;
+}
+
+export function getChipKindTranslationKey(kind: LeafSlotKind): TranslationKey {
+  if (kind === 'movement') return 'chip.kind.movement';
+  if (kind === 'condition') return 'chip.kind.condition';
+  if (kind === 'action') return 'chip.kind.action';
+  return 'chip.kind.modifier';
+}
+
+export function getShopCategoryTranslationKey(kind: LeafSlotKind): TranslationKey {
+  if (kind === 'movement') return 'shop.cat.movement';
+  if (kind === 'condition') return 'shop.cat.condition';
+  if (kind === 'action') return 'shop.cat.action';
+  return 'shop.cat.modifier';
+}
+
+/**
+ * Automatically sorts chip IDs by Type (movement -> condition -> action -> modifier),
+ * then Grade (0 -> 1 -> 2 ...), then stable catalog order.
+ */
+export function sortChipIds(
+  chipIds: readonly string[],
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): string[] {
+  return [...chipIds].sort((a, b) => {
+    const defA = getChipById(a, registry);
+    const defB = getChipById(b, registry);
+    if (!defA && !defB) return a.localeCompare(b);
+    if (!defA) return 1;
+    if (!defB) return -1;
+
+    const kindDiff = KIND_RANK[defA.kind] - KIND_RANK[defB.kind];
+    if (kindDiff !== 0) return kindDiff;
+
+    const gradeDiff = defA.grade - defB.grade;
+    if (gradeDiff !== 0) return gradeDiff;
+
+    const orderA = ORDER_RANK[a] ?? Number.MAX_SAFE_INTEGER;
+    const orderB = ORDER_RANK[b] ?? Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+
+    return a.localeCompare(b);
+  });
+}
+
+export function getAllCatalogChipIds(
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): string[] {
+  return sortChipIds(Object.keys(registry), registry);
+}
+
+/**
+ * Hook for future chip grade upgrades (currently no next-grade upgrade definitions exist).
+ */
+export function canUpgradeChip(_chipId: string): boolean {
+  return false;
+}
+
+export function buildChipIconMarkup(chipId: string): string {
+  const meta = getChipUiMeta(chipId);
+  const inner =
+    meta?.svgInner ??
+    '<rect x="6" y="6" width="12" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>';
+  return `<svg class="chip-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}

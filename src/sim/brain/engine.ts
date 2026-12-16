@@ -48,6 +48,7 @@ function createRuntimeContext(slotId: string, cellIndex: number): ChipRuntimeCon
     slotId,
     cellIndex,
     cooldownRemaining: 0,
+    cooldownTotal: 0,
     consecutiveTriggers: 0,
     lastTriggerTime: -Infinity,
     rerollCooldown: 0,
@@ -77,7 +78,17 @@ export class BrainEngine implements BotController {
     this.setLoadout(loadout);
   }
 
-  setLoadout(loadout: BrainLoadout): void {
+  setLoadout(loadout: BrainLoadout, options?: { preserveCooldowns?: boolean }): void {
+    const preserve = options?.preserveCooldowns === true && this.cellCtxs.length > 0;
+    const prevByCellId = new Map<string, ChipRuntimeContext>();
+    const prevMoveLocalState =
+      preserve && this.movementCtx ? { ...this.movementCtx.localState } : null;
+    if (preserve) {
+      for (const ctx of this.cellCtxs) {
+        prevByCellId.set(ctx.slotId, ctx);
+      }
+    }
+
     this.movementRunner = new MovementSlotRunner(loadout.movementSlot, this.registry);
     this.movementCtx = createRuntimeContext(loadout.movementSlot.id, -1);
     this.cellRunners = loadout.cells.map(
@@ -86,6 +97,26 @@ export class BrainEngine implements BotController {
     this.cellCtxs = loadout.cells.map((cell, idx) =>
       createRuntimeContext(cell.id, idx),
     );
+
+    if (preserve) {
+      if (prevMoveLocalState) {
+        this.movementCtx.localState = prevMoveLocalState;
+      } else {
+        this.movementRunner.reset(this.movementCtx);
+      }
+      for (const ctx of this.cellCtxs) {
+        const prev = prevByCellId.get(ctx.slotId);
+        if (prev) {
+          ctx.cooldownRemaining = prev.cooldownRemaining;
+          ctx.cooldownTotal = prev.cooldownTotal;
+          ctx.consecutiveTriggers = prev.consecutiveTriggers;
+          ctx.lastTriggerTime = prev.lastTriggerTime;
+          ctx.rerollCooldown = prev.rerollCooldown;
+        }
+      }
+      return;
+    }
+
     this.reset();
   }
 
@@ -93,6 +124,7 @@ export class BrainEngine implements BotController {
     this.tick = 0;
     this.simTime = 0;
     this.movementCtx.cooldownRemaining = 0;
+    this.movementCtx.cooldownTotal = 0;
     this.movementCtx.consecutiveTriggers = 0;
     this.movementCtx.lastTriggerTime = -Infinity;
     this.movementCtx.rerollCooldown = 0;
@@ -100,6 +132,7 @@ export class BrainEngine implements BotController {
 
     for (const ctx of this.cellCtxs) {
       ctx.cooldownRemaining = 0;
+      ctx.cooldownTotal = 0;
       ctx.consecutiveTriggers = 0;
       ctx.lastTriggerTime = -Infinity;
       ctx.rerollCooldown = 0;
@@ -111,6 +144,7 @@ export class BrainEngine implements BotController {
     return this.cellCtxs.map((ctx) => ({
       cellId: ctx.slotId,
       cooldownRemaining: ctx.cooldownRemaining,
+      cooldownTotal: ctx.cooldownTotal,
       consecutiveTriggers: ctx.consecutiveTriggers,
       lastTriggerTime: ctx.lastTriggerTime,
     }));
@@ -120,7 +154,12 @@ export class BrainEngine implements BotController {
     for (const ctx of this.cellCtxs) {
       if (ctx.cooldownRemaining > 0) {
         const next = ctx.cooldownRemaining - SIM_DT;
-        ctx.cooldownRemaining = next <= 1e-6 ? 0 : next;
+        if (next <= 1e-6) {
+          ctx.cooldownRemaining = 0;
+          ctx.cooldownTotal = 0;
+        } else {
+          ctx.cooldownRemaining = next;
+        }
       }
       if (ctx.rerollCooldown > 0) {
         const next = ctx.rerollCooldown - SIM_DT;
@@ -208,6 +247,7 @@ export class BrainEngine implements BotController {
 
       // Put the whole brain cell on cooldown equal to the sum of all its chips' cooldown costs
       ctx.cooldownRemaining = executed.cellCooldown;
+      ctx.cooldownTotal = executed.cellCooldown;
       ctx.consecutiveTriggers += 1;
       ctx.lastTriggerTime = this.simTime;
 

@@ -246,6 +246,215 @@ export function equipChipInSlot(
   return true;
 }
 
+export function isSameSlotAddress(a: SlotAddress, b: SlotAddress): boolean {
+  if (a.kind !== b.kind) return false;
+  if ((a.socketIndex ?? 0) !== (b.socketIndex ?? 0)) return false;
+  if (a.kind === 'movement' || b.kind === 'movement') return true;
+  return a.cellIndex === b.cellIndex;
+}
+
+/**
+ * Checks whether the chip currently equipped in `from` can be moved (or swapped) into `to`.
+ * Accounts for freeing the source socket first so moving a 1-copy chip within the brain works.
+ */
+export function canMoveChipBetweenSlots(
+  loadout: BrainLoadout,
+  from: SlotAddress,
+  to: SlotAddress,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  if (isSameSlotAddress(from, to)) return false;
+
+  const fromSlot = getLeafSlotConfig(loadout, from);
+  const toSlot = getLeafSlotConfig(loadout, to);
+  if (!fromSlot || !toSlot) return false;
+
+  const fromIdx = from.socketIndex ?? 0;
+  const toIdx = to.socketIndex ?? 0;
+  if (
+    fromIdx < 0 ||
+    fromIdx >= fromSlot.chipIds.length ||
+    toIdx < 0 ||
+    toIdx >= toSlot.chipIds.length
+  ) {
+    return false;
+  }
+
+  const fromChipId = fromSlot.chipIds[fromIdx];
+  if (!fromChipId) return false;
+
+  const sim = cloneBrainLoadout(loadout);
+  const simFromSlot = getLeafSlotConfig(sim, from);
+  const simToSlot = getLeafSlotConfig(sim, to);
+  if (!simFromSlot || !simToSlot) return false;
+
+  simFromSlot.chipIds[fromIdx] = null;
+  return canEquipChipInSlot(sim, to, fromChipId, registry);
+}
+
+/**
+ * Atomically moves or swaps an equipped chip from `from` to `to`.
+ * If `to` holds another chip that is also compatible with `from`, they swap places;
+ * otherwise the displaced chip returns to free inventory.
+ */
+export function moveOrSwapBrainChip(
+  player: PlayerState,
+  from: SlotAddress,
+  to: SlotAddress,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  if (!canMoveChipBetweenSlots(player.brain, from, to, registry)) {
+    return false;
+  }
+
+  const fromSlot = getLeafSlotConfig(player.brain, from);
+  const toSlot = getLeafSlotConfig(player.brain, to);
+  if (!fromSlot || !toSlot) return false;
+
+  const fromIdx = from.socketIndex ?? 0;
+  const toIdx = to.socketIndex ?? 0;
+  const fromChipId = fromSlot.chipIds[fromIdx];
+  const toChipId = toSlot.chipIds[toIdx];
+  if (!fromChipId) return false;
+
+  fromSlot.chipIds[fromIdx] = null;
+  toSlot.chipIds[toIdx] = fromChipId;
+
+  if (toChipId && canEquipChipInSlot(player.brain, from, toChipId, registry)) {
+    fromSlot.chipIds[fromIdx] = toChipId;
+  }
+
+  if (from.kind === 'action' || from.kind === 'condition') {
+    revalidateCellModifiers(player.brain, from.cellIndex, registry);
+  }
+  if (to.kind === 'action' || to.kind === 'condition') {
+    revalidateCellModifiers(player.brain, to.cellIndex, registry);
+  }
+
+  return true;
+}
+
+/**
+ * Purchases 1 copy of an unlocked chip (price is currently 0 for testing) and adds it to inventory.
+ */
+export function buyChip(
+  player: PlayerState,
+  chipId: string,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  if (!getChipById(chipId, registry)) return false;
+  if (!player.unlockedChipIds.includes(chipId)) return false;
+
+  player.inventory[chipId] = (player.inventory[chipId] ?? 0) + 1;
+  return true;
+}
+
+/**
+ * Sells 1 copy of a chip. When `fromSlot` is provided, unequips that slot first
+ * (with modifier cascade revalidation) and then removes 1 copy from inventory.
+ */
+export function sellChip(
+  player: PlayerState,
+  chipId: string,
+  fromSlot?: SlotAddress,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  const owned = player.inventory[chipId] ?? 0;
+  if (owned <= 0) return false;
+
+  if (fromSlot) {
+    const slot = getLeafSlotConfig(player.brain, fromSlot);
+    const idx = fromSlot.socketIndex ?? 0;
+    if (!slot || idx < 0 || idx >= slot.chipIds.length || slot.chipIds[idx] !== chipId) {
+      return false;
+    }
+    slot.chipIds[idx] = null;
+    if (fromSlot.kind === 'action' || fromSlot.kind === 'condition') {
+      revalidateCellModifiers(player.brain, fromSlot.cellIndex, registry);
+    }
+  } else if (getFreeChipCount(player, chipId) <= 0) {
+    return false;
+  }
+
+  const nextOwned = owned - 1;
+  if (nextOwned <= 0) {
+    delete player.inventory[chipId];
+  } else {
+    player.inventory[chipId] = nextOwned;
+  }
+  return true;
+}
+
+export function toggleCellConditionOperator(
+  player: PlayerState,
+  cellIndex: number,
+): ConditionLogic | null {
+  const cell = player.brain.cells[cellIndex];
+  if (!cell || cell.conditionSlot.chipIds.length <= 1) return null;
+  const next: ConditionLogic = cell.conditionSlot.operator === 'OR' ? 'AND' : 'OR';
+  cell.conditionSlot.operator = next;
+  return next;
+}
+
+/**
+ * Reorders a brain cell from `fromIndex` to `toIndex`, then re-validates position-sensitive
+ * chips (for example `cond_prev_cell_on_cooldown` cannot remain in cell 0) and cascades
+ * modifier re-validation.
+ */
+export function reorderBrainCell(
+  player: PlayerState,
+  fromIndex: number,
+  toIndex: number,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  const cells = player.brain.cells;
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    fromIndex >= cells.length ||
+    toIndex < 0 ||
+    toIndex >= cells.length
+  ) {
+    return false;
+  }
+
+  const [moved] = cells.splice(fromIndex, 1);
+  cells.splice(toIndex, 0, moved);
+
+  for (let cellIdx = 0; cellIdx < cells.length; cellIdx++) {
+    const cell = cells[cellIdx];
+    for (let i = 0; i < cell.conditionSlot.chipIds.length; i++) {
+      const id = cell.conditionSlot.chipIds[i];
+      if (!id) continue;
+      const chip = getChipById(id, registry);
+      const ctx = buildSlotContext(
+        player.brain,
+        { kind: 'condition', cellIndex: cellIdx, socketIndex: i },
+        i,
+      );
+      if (!chip || !ctx || !chip.canEquip(ctx)) {
+        cell.conditionSlot.chipIds[i] = null;
+      }
+    }
+    for (let i = 0; i < cell.actionSlot.chipIds.length; i++) {
+      const id = cell.actionSlot.chipIds[i];
+      if (!id) continue;
+      const chip = getChipById(id, registry);
+      const ctx = buildSlotContext(
+        player.brain,
+        { kind: 'action', cellIndex: cellIdx, socketIndex: i },
+        i,
+      );
+      if (!chip || !ctx || !chip.canEquip(ctx)) {
+        cell.actionSlot.chipIds[i] = null;
+      }
+    }
+    revalidateCellModifiers(player.brain, cellIdx, registry);
+  }
+
+  return true;
+}
+
 /**
  * Grants a one-time achievement reward: unlocks the chip type and adds 1 free copy
  * to the player's inventory. Returns `true` only on the first completion.

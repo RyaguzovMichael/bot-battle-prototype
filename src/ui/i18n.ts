@@ -13,6 +13,11 @@ export interface TranslationStrings {
   'menu.soundOn': string;
   'menu.soundOff': string;
   'menu.resetMatch': string;
+  'menu.resetProgress': string;
+  'confirm.resetProgressTitle': string;
+  'confirm.resetProgressBody': string;
+  'confirm.cancel': string;
+  'confirm.reset': string;
   'lang.switchAria': string;
   'fighter.blue.full': string;
   'fighter.blue.short': string;
@@ -47,6 +52,93 @@ export interface TranslationStrings {
   'debug.toggleTitle': string;
   'debug.slowmo': string;
   'debug.fillEnergy': string;
+  // Brain / Inventory / Shop UI
+  'nav.brain': string;
+  'nav.inventory': string;
+  'nav.inventoryShort': string;
+  'nav.shop': string;
+  'brain.title': string;
+  'brain.close': string;
+  'brain.movement': string;
+  'brain.colCond': string;
+  'brain.colAct': string;
+  'brain.colMod': string;
+  'brain.cellLabel': string;
+  'brain.emptySlot': string;
+  'brain.operatorTitle': string;
+  'brain.moveCellUp': string;
+  'brain.moveCellDown': string;
+  'brain.dragCell': string;
+  'inventory.tab': string;
+  'inventory.empty': string;
+  'inventory.dropToUnequip': string;
+  'shop.tab': string;
+  'shop.freeTestPrice': string;
+  'shop.locked': string;
+  'shop.cat.movement': string;
+  'shop.cat.condition': string;
+  'shop.cat.action': string;
+  'shop.cat.modifier': string;
+  'chip.kind.movement': string;
+  'chip.kind.condition': string;
+  'chip.kind.action': string;
+  'chip.kind.modifier': string;
+  'chip.gradeLabel': string;
+  'ctx.upgrade': string;
+  'ctx.upgradeSoon': string;
+  'ctx.unequip': string;
+  'ctx.sell': string;
+  'ctx.buy': string;
+  'ctx.info': string;
+  'info.title': string;
+  'info.cooldownCost': string;
+  'info.chanceMult': string;
+  'info.compatible': string;
+  'info.owned': string;
+  'info.equipped': string;
+  'info.unlock': string;
+  'info.close': string;
+  'info.compat.movement': string;
+  'info.compat.condition': string;
+  'info.compat.conditionNonFirst': string;
+  'info.compat.action': string;
+  'info.compat.energySiphon': string;
+  // Chips
+  'chip.move_default.name': string;
+  'chip.move_default.short': string;
+  'chip.move_default.detail': string;
+  'chip.cond_near_edge.name': string;
+  'chip.cond_near_edge.short': string;
+  'chip.cond_near_edge.detail': string;
+  'chip.cond_enemy_windup.name': string;
+  'chip.cond_enemy_windup.short': string;
+  'chip.cond_enemy_windup.detail': string;
+  'chip.cond_enemy_stunned.name': string;
+  'chip.cond_enemy_stunned.short': string;
+  'chip.cond_enemy_stunned.detail': string;
+  'chip.cond_enemy_in_range.name': string;
+  'chip.cond_enemy_in_range.short': string;
+  'chip.cond_enemy_in_range.detail': string;
+  'chip.cond_prev_cell_on_cooldown.name': string;
+  'chip.cond_prev_cell_on_cooldown.short': string;
+  'chip.cond_prev_cell_on_cooldown.detail': string;
+  'chip.cond_prev_cell_on_cooldown.unlock': string;
+  'chip.act_dash.name': string;
+  'chip.act_dash.short': string;
+  'chip.act_dash.detail': string;
+  'chip.act_block.name': string;
+  'chip.act_block.short': string;
+  'chip.act_block.detail': string;
+  'chip.act_push.name': string;
+  'chip.act_push.short': string;
+  'chip.act_push.detail': string;
+  'chip.act_jab.name': string;
+  'chip.act_jab.short': string;
+  'chip.act_jab.detail': string;
+  'chip.mod_energy_siphon.name': string;
+  'chip.mod_energy_siphon.short': string;
+  'chip.mod_energy_siphon.detail': string;
+  'chip.mod_energy_siphon.unlock': string;
 }
 
 export type TranslationKey = keyof TranslationStrings;
@@ -69,6 +161,12 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.soundOn': 'ВКЛ',
       'menu.soundOff': 'ВЫКЛ',
       'menu.resetMatch': 'Рестарт боя (0 : 0)',
+      'menu.resetProgress': 'Сбросить прогресс',
+      'confirm.resetProgressTitle': 'СБРОС ПРОГРЕССА',
+      'confirm.resetProgressBody':
+        'Сбросить весь прогресс, мозг, инвентарь, достижения и энергию до состояния нового игрока?',
+      'confirm.cancel': 'Отмена',
+      'confirm.reset': 'Сбросить',
       'lang.switchAria': 'Выбор языка',
       'fighter.blue.full': 'UNIT-01 // УТИЛИЗАТОР',
       'fighter.blue.short': 'U-01',
@@ -103,6 +201,102 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'debug.toggleTitle': 'Свернуть/развернуть',
       'debug.slowmo': 'Слоу-мо 0.25x',
       'debug.fillEnergy': 'Зарядить 100%',
+      'nav.brain': 'МОЗГ',
+      'nav.inventory': 'ИНВЕНТАРЬ',
+      'nav.inventoryShort': 'ИНВ',
+      'nav.shop': 'МАГАЗИН',
+      'brain.title': 'МОЗГ // UNIT-01',
+      'brain.close': 'Закрыть',
+      'brain.movement': 'ДВИЖЕНИЕ',
+      'brain.colCond': 'УСЛ',
+      'brain.colAct': 'ДЕЙСТ',
+      'brain.colMod': 'МОД',
+      'brain.cellLabel': 'ЯЧЕЙКА',
+      'brain.emptySlot': 'Пустой слот',
+      'brain.operatorTitle': 'Переключить логику AND / OR',
+      'brain.moveCellUp': 'Поднять ячейку выше',
+      'brain.moveCellDown': 'Опустить ячейку ниже',
+      'brain.dragCell': 'Перетащить ячейку для смены приоритета',
+      'inventory.tab': 'ИНВЕНТАРЬ',
+      'inventory.empty': 'Нет свободных чипов',
+      'inventory.dropToUnequip': 'Сюда — снять чип',
+      'shop.tab': 'МАГАЗИН',
+      'shop.freeTestPrice': '0',
+      'shop.locked': 'Закрыто',
+      'shop.cat.movement': 'ДВИЖЕНИЕ',
+      'shop.cat.condition': 'УСЛОВИЯ',
+      'shop.cat.action': 'ДЕЙСТВИЯ',
+      'shop.cat.modifier': 'МОДИФИКАТОРЫ',
+      'chip.kind.movement': 'Движение',
+      'chip.kind.condition': 'Условие',
+      'chip.kind.action': 'Действие',
+      'chip.kind.modifier': 'Модификатор',
+      'chip.gradeLabel': 'ГРЕЙД',
+      'ctx.upgrade': 'Апгрейд',
+      'ctx.upgradeSoon': 'Скоро',
+      'ctx.unequip': 'Снять',
+      'ctx.sell': 'Продать',
+      'ctx.buy': 'Купить',
+      'ctx.info': 'Инфо',
+      'info.title': 'О ЧИПЕ',
+      'info.cooldownCost': 'Вклад в КД ячейки',
+      'info.chanceMult': 'Множитель шанса',
+      'info.compatible': 'Совместимость',
+      'info.owned': 'Всего в наличии',
+      'info.equipped': 'Установлено в мозг',
+      'info.unlock': 'Как открыть',
+      'info.close': 'Закрыть',
+      'info.compat.movement': 'Слот движения',
+      'info.compat.condition': 'Слот условия',
+      'info.compat.conditionNonFirst': 'Слот условия (ячейка #2 и ниже)',
+      'info.compat.action': 'Слот действия',
+      'info.compat.energySiphon': 'Модификатор для Джеба, Толчка или Щита',
+      'chip.move_default.name': 'Базовый привод',
+      'chip.move_default.short': 'Держит дистанцию, стрейфит и уходит от края.',
+      'chip.move_default.detail':
+        'Стандартный алгоритм перемещения: контролирует рабочую дистанцию до соперника, делает короткий отход после атаки, стрейфит и старается вернуться к центру при приближении к электрическому краю.',
+      'chip.cond_near_edge.name': 'У края арены',
+      'chip.cond_near_edge.short': 'Срабатывает рядом с опасным краем арены.',
+      'chip.cond_near_edge.detail':
+        'Возвращает true, когда дрон находится ближе 26 px от электрического края арены. Отлично подходит для защитного рывка к центру.',
+      'chip.cond_enemy_windup.name': 'Замах врага',
+      'chip.cond_enemy_windup.short': 'Враг готовит удар вблизи.',
+      'chip.cond_enemy_windup.detail':
+        'Возвращает true в окно перед попаданием вражеского Джеба или Толчка на дистанции < 72 px. Позволяет вовремя поднять щит или уклониться.',
+      'chip.cond_enemy_stunned.name': 'Враг в стане',
+      'chip.cond_enemy_stunned.short': 'Соперник оглушён рядом с вами.',
+      'chip.cond_enemy_stunned.detail':
+        'Возвращает true, пока у соперника осталось > 0.25 с оглушения и дистанция < 68 px. Идеально для добивающего Толчка.',
+      'chip.cond_enemy_in_range.name': 'Враг в радиусе',
+      'chip.cond_enemy_in_range.short': 'Враг рядом и не держит щит.',
+      'chip.cond_enemy_in_range.detail':
+        'Возвращает true на дистанции < 64 px, если у соперника в этот момент не активен энергощит.',
+      'chip.cond_prev_cell_on_cooldown.name': 'Каскад КД',
+      'chip.cond_prev_cell_on_cooldown.short': 'Ячейка выше находится на откате.',
+      'chip.cond_prev_cell_on_cooldown.detail':
+        'Возвращает true, пока ячейка мозга непосредственно выше находится на откате. Позволяет выстраивать комбо-цепочки действий. Нельзя ставить в 1-ю ячейку.',
+      'chip.cond_prev_cell_on_cooldown.unlock': 'Будет открываться за достижения в будущих обновлениях.',
+      'chip.act_dash.name': 'Рывок',
+      'chip.act_dash.short': 'Быстрый рывок от края или в сторону.',
+      'chip.act_dash.detail':
+        'Запускает реактивный рывок. По умолчанию уходит к центру от края арены или делает боковой уход от замаха врага.',
+      'chip.act_block.name': 'Энергощит',
+      'chip.act_block.short': 'Парирует удар и оглушает врага.',
+      'chip.act_block.detail':
+        'Активирует энергощит, блокирующий входящий урон и возвращающий контр-шок. Имеет встроенный множитель шанса ×0.625, чтобы боты не уходили в бесконечные станы.',
+      'chip.act_push.name': 'Толчок',
+      'chip.act_push.short': 'Тяжёлый удар с сильным отбрасыванием.',
+      'chip.act_push.detail':
+        'Выполняет сумо-толчок с мощным импульсом отбрасывания. Эффективен для выталкивания за электрический край.',
+      'chip.act_jab.name': 'Джеб',
+      'chip.act_jab.short': 'Быстрый базовый удар в ближнем бою.',
+      'chip.act_jab.detail':
+        'Быстрая атака ближнего боя с коротким откатом для постоянного давления на соперника.',
+      'chip.mod_energy_siphon.name': 'Сифон энергии',
+      'chip.mod_energy_siphon.short': '+Энергия ульты при успешном действии (+0.10с КД).',
+      'chip.mod_energy_siphon.detail':
+        'При успешном попадании Джебом/Толчком или успешном парировании Щитом заряжает шкалу энергии для God Mode. Увеличивает откат всей ячейки на +0.10 с.',
+      'chip.mod_energy_siphon.unlock': 'Активируйте и завершите God Mode один раз.',
     },
     crowdChants: {
       hit: ['!!', 'ХРУСТ!', '>>', 'БАХ!'],
@@ -122,6 +316,12 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.soundOn': 'ON',
       'menu.soundOff': 'OFF',
       'menu.resetMatch': 'Restart Match (0 : 0)',
+      'menu.resetProgress': 'Reset Progress',
+      'confirm.resetProgressTitle': 'RESET PROGRESS',
+      'confirm.resetProgressBody':
+        'Reset all progress, brain loadout, inventory, achievements, and energy to a new player state?',
+      'confirm.cancel': 'Cancel',
+      'confirm.reset': 'Reset',
       'lang.switchAria': 'Select language',
       'fighter.blue.full': 'UNIT-01 // SCRAPPER',
       'fighter.blue.short': 'U-01',
@@ -156,6 +356,102 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'debug.toggleTitle': 'Collapse/expand',
       'debug.slowmo': 'Slow-mo 0.25x',
       'debug.fillEnergy': 'Charge 100%',
+      'nav.brain': 'BRAIN',
+      'nav.inventory': 'INVENTORY',
+      'nav.inventoryShort': 'INV',
+      'nav.shop': 'SHOP',
+      'brain.title': 'BRAIN // UNIT-01',
+      'brain.close': 'Close',
+      'brain.movement': 'MOVEMENT',
+      'brain.colCond': 'COND',
+      'brain.colAct': 'ACT',
+      'brain.colMod': 'MOD',
+      'brain.cellLabel': 'CELL',
+      'brain.emptySlot': 'Empty slot',
+      'brain.operatorTitle': 'Toggle AND / OR logic',
+      'brain.moveCellUp': 'Move cell up',
+      'brain.moveCellDown': 'Move cell down',
+      'brain.dragCell': 'Drag cell to reorder priority',
+      'inventory.tab': 'INVENTORY',
+      'inventory.empty': 'No free chips',
+      'inventory.dropToUnequip': 'Drop here to unequip',
+      'shop.tab': 'SHOP',
+      'shop.freeTestPrice': '0',
+      'shop.locked': 'Locked',
+      'shop.cat.movement': 'MOVEMENT',
+      'shop.cat.condition': 'CONDITIONS',
+      'shop.cat.action': 'ACTIONS',
+      'shop.cat.modifier': 'MODIFIERS',
+      'chip.kind.movement': 'Movement',
+      'chip.kind.condition': 'Condition',
+      'chip.kind.action': 'Action',
+      'chip.kind.modifier': 'Modifier',
+      'chip.gradeLabel': 'GRADE',
+      'ctx.upgrade': 'Upgrade',
+      'ctx.upgradeSoon': 'Soon',
+      'ctx.unequip': 'Unequip',
+      'ctx.sell': 'Sell',
+      'ctx.buy': 'Buy',
+      'ctx.info': 'Info',
+      'info.title': 'CHIP INFO',
+      'info.cooldownCost': 'Cell Cooldown Cost',
+      'info.chanceMult': 'Chance Multiplier',
+      'info.compatible': 'Compatible With',
+      'info.owned': 'Total Owned',
+      'info.equipped': 'Equipped in Brain',
+      'info.unlock': 'Unlock Requirement',
+      'info.close': 'Close',
+      'info.compat.movement': 'Movement slot',
+      'info.compat.condition': 'Condition slot',
+      'info.compat.conditionNonFirst': 'Condition slot (Cell #2 and below)',
+      'info.compat.action': 'Action slot',
+      'info.compat.energySiphon': 'Modifier for Jab, Push, or Shield',
+      'chip.move_default.name': 'Standard Drive',
+      'chip.move_default.short': 'Holds spacing, strafes, and avoids the edge.',
+      'chip.move_default.detail':
+        'Default movement behavior: manages combat spacing, takes a brief disengage step after attacks, strafes around the opponent, and steers back to center near the electrified rim.',
+      'chip.cond_near_edge.name': 'Near Rim',
+      'chip.cond_near_edge.short': 'Triggers close to the electrified arena edge.',
+      'chip.cond_near_edge.detail':
+        'Returns true when the drone is within 26 px of the electrified rim. Ideal for triggering an emergency escape Dash toward center.',
+      'chip.cond_enemy_windup.name': 'Enemy Windup',
+      'chip.cond_enemy_windup.short': 'Enemy is winding up a nearby strike.',
+      'chip.cond_enemy_windup.detail':
+        'Returns true inside the parry window before an enemy Jab or Push lands at distance < 72 px. Great for reactive Shield or sidestep Dash.',
+      'chip.cond_enemy_stunned.name': 'Enemy Stunned',
+      'chip.cond_enemy_stunned.short': 'Opponent is stunned within close range.',
+      'chip.cond_enemy_stunned.detail':
+        'Returns true while the opponent has > 0.25s hitstun remaining and distance < 68 px. Perfect setup for a heavy Push.',
+      'chip.cond_enemy_in_range.name': 'In Strike Range',
+      'chip.cond_enemy_in_range.short': 'Opponent is close and not blocking.',
+      'chip.cond_enemy_in_range.detail':
+        'Returns true at distance < 64 px whenever the opponent does not have an active energy shield raised.',
+      'chip.cond_prev_cell_on_cooldown.name': 'Cascade CD',
+      'chip.cond_prev_cell_on_cooldown.short': 'Previous brain cell is on cooldown.',
+      'chip.cond_prev_cell_on_cooldown.detail':
+        'Returns true while the brain cell directly above is on cooldown, enabling combo chains. Cannot be installed in Cell #1.',
+      'chip.cond_prev_cell_on_cooldown.unlock': 'Unlocks via achievements in a future update.',
+      'chip.act_dash.name': 'Dash',
+      'chip.act_dash.short': 'Quick thruster burst from edge or windup.',
+      'chip.act_dash.detail':
+        'Triggers a burst dash. By default, dashes inward when near the rim or sidesteps an enemy attack windup.',
+      'chip.act_block.name': 'Shield',
+      'chip.act_block.short': 'Parries strikes and counter-stuns enemy.',
+      'chip.act_block.detail':
+        'Raises an energy shield that absorbs hits and shocks the attacker. Includes a built-in ×0.625 trigger chance multiplier to prevent endless stun loops.',
+      'chip.act_push.name': 'Push',
+      'chip.act_push.short': 'Heavy sumo shove with huge knockback.',
+      'chip.act_push.detail':
+        'Delivers a high-impact sumo shove designed to blast opponents into the electrified arena edge.',
+      'chip.act_jab.name': 'Jab',
+      'chip.act_jab.short': 'Fast close-range strike with low cooldown.',
+      'chip.act_jab.detail':
+        'Quick melee strike with a short cooldown for steady close-quarters pressure.',
+      'chip.mod_energy_siphon.name': 'Energy Siphon',
+      'chip.mod_energy_siphon.short': '+Ultimate Energy on success (+0.10s CD).',
+      'chip.mod_energy_siphon.detail':
+        'Restores Ultimate Energy whenever the linked Jab/Push lands or Shield parries an attack. Adds +0.10s to the whole brain cell cooldown.',
+      'chip.mod_energy_siphon.unlock': 'Activate and complete God Mode once.',
     },
     crowdChants: {
       hit: ['!!', 'CRUNCH!', '>>', 'SMASH!'],

@@ -22,9 +22,10 @@ import {
   resetRound,
   stepSim,
 } from './sim/match';
-import { loadGameData, saveGameData } from './storage';
+import { loadGameData, resetGameData, saveGameData } from './storage';
 import type { DebugSettings, SimEvent } from './types';
 import { Hud } from './ui/hud';
+import { BrainUi } from './ui/brainUi';
 import { initI18n } from './ui/i18n';
 import { initWindowControls } from './ui/windowControls';
 
@@ -107,6 +108,23 @@ function handleRestartRound(resetScores = false): void {
   }
 }
 
+function handleResetProgress(): void {
+  const fresh = resetGameData();
+  for (const key of Object.keys(savedGameData)) {
+    delete savedGameData[key];
+  }
+  Object.assign(savedGameData, fresh);
+
+  currState.energy = savedGameData.energy;
+  lastSavedEnergyCents = Math.round(currState.energy * 100);
+  energySaveCooldown = 0;
+
+  botBlue.setLoadout(savedGameData.brain);
+  resetRound(currState, true);
+  resetRoundControllers(false);
+  brainUi.resetUiState();
+}
+
 const IS_DEBUG_MODE = import.meta.env.DEV;
 
 const hud = new Hud(
@@ -130,6 +148,17 @@ const hud = new Hud(
 );
 
 initI18n();
+
+const brainUi = new BrainUi(savedGameData, {
+  onStateChanged: () => {
+    botBlue.setLoadout(savedGameData.brain, { preserveCooldowns: true });
+    saveGameData(savedGameData);
+  },
+  onLayoutInsetsChanged: (insets) => {
+    renderer.setViewportInsets(insets);
+  },
+});
+
 initWindowControls({
   isDebugMode: IS_DEBUG_MODE,
   isMuted: () => debug.muted,
@@ -138,6 +167,7 @@ initWindowControls({
     sound.setMuted(debug.muted);
   },
   onResetMatch: () => handleRestartRound(true),
+  onResetProgress: () => handleResetProgress(),
   onRestartRound: () => handleRestartRound(false),
   onTogglePause: () => {
     debug.paused = !debug.paused;
@@ -145,8 +175,12 @@ initWindowControls({
   onDeviceModeChange: (isMobile) => {
     renderer.setMobileMode(isMobile);
     hud.setMobileMode(isMobile);
+    brainUi.setMobileMode(isMobile);
   },
-  onResize: () => renderer.resize(),
+  onResize: () => {
+    renderer.resize();
+    brainUi.handleResize();
+  },
   onFlushSave: () => persistEnergy(true),
 });
 
@@ -172,11 +206,14 @@ function processSimEvents(events: SimEvent[]): void {
       lastSavedEnergyCents = Math.round(currState.energy * 100);
       saveGameData(savedGameData);
       if (unlocked) {
+        brainUi.notifyInventoryUpdated(true);
         console.log(
           `[BRAIN][UNLOCK] Первый чип-модификатор получен: ${ChipId.ModEnergySiphon}`,
           { inventory: { ...savedGameData.inventory } },
         );
       }
+    } else if (ev.type === 'brain_cell_triggered' && ev.fighter === 'blue') {
+      brainUi.flashTriggeredCell(ev);
     } else if (ev.type === 'god_enemy_respawn') {
       botRed.reset();
     }
@@ -248,8 +285,10 @@ function frame(now: number): void {
   persistEnergy(false);
 
   const alpha = debug.paused ? 1 : accumulator / SIM_DT;
+  renderer.updateCameraLayout(rawDt);
   renderer.render(prevState, currState, alpha, currState.energy, currState.godMode);
   hud.update(currState, input, debug);
+  brainUi.updateRuntimes(botBlue.getCellRuntimes());
 
   requestAnimationFrame(frame);
 }

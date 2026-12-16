@@ -150,3 +150,12 @@ export function saveGameData(
     // Ignore storage quota or access errors
   }
 }
+
+export function resetGameData(
+  storage: StorageLike | null = getDefaultStorage(),
+  version = CURRENT_SAVE_VERSION,
+): PlayerState {
+  const fresh = createDefaultGameData();
+  saveGameData(fresh, storage, version);
+  return fresh;
+}

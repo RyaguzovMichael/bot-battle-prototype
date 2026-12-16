@@ -26,6 +26,7 @@ import {
   GAME_DATA_STORAGE_KEY,
   StorageLike,
   loadGameData,
+  resetGameData,
   saveGameData,
 } from '../src/storage';
 
@@ -156,6 +157,30 @@ test('loadGameData reads known fields from newer schema version without downgrad
   const loaded = loadGameData(storage, 1, {});
   assert.equal(loaded.energy, 73);
   assert.equal(storage.getItem(GAME_DATA_STORAGE_KEY), original);
+});
+
+test('resetGameData overwrites saved progress with a fresh new-player default state', () => {
+  const storage = createMemoryStorage();
+  const modified = createDefaultPlayerState();
+  modified.energy = 10;
+  modified.inventory[ChipId.ActJab] = 5;
+  modified.inventory[ChipId.ModEnergySiphon] = 2;
+  modified.unlockedChipIds.push(ChipId.ModEnergySiphon);
+  modified.completedAchievements.push('first_god_mode_used');
+  modified.brain.cells[0].actionSlot.chipIds = [null];
+  saveGameData(modified, storage);
+
+  const fresh = resetGameData(storage);
+  assert.equal(fresh.energy, MAX_ENERGY);
+  assert.equal(fresh.inventory[ChipId.ActJab], 1);
+  assert.equal(fresh.inventory[ChipId.ModEnergySiphon], undefined);
+  assert.deepEqual(fresh.completedAchievements, []);
+  assert.equal(fresh.brain.cells[0].actionSlot.chipIds[0], ChipId.ActDash);
+
+  const reloaded = loadGameData(storage);
+  assert.equal(reloaded.energy, MAX_ENERGY);
+  assert.equal(reloaded.inventory[ChipId.ModEnergySiphon], undefined);
+  assert.deepEqual(reloaded.completedAchievements, []);
 });
 
 test('parseYaml parses nested maps, numbers, booleans, strings, and inline arrays', () => {

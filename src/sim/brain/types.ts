@@ -35,10 +35,11 @@ export const AchievementId = {
 
 export type KnownAchievementId = (typeof AchievementId)[keyof typeof AchievementId];
 
-/** Read-only snapshot of a brain cell's runtime state for inter-cell conditions */
+/** Read-only snapshot of a brain cell's runtime state for inter-cell conditions and HUD */
 export interface CellRuntimeSnapshot {
   readonly cellId: string;
   readonly cooldownRemaining: number;
+  readonly cooldownTotal: number;
   readonly consecutiveTriggers: number;
   readonly lastTriggerTime: number;
 }
@@ -66,6 +67,7 @@ export interface ChipRuntimeContext {
   readonly slotId: string;
   readonly cellIndex: number; // -1 for movement slot, 0..N-1 for brain cells
   cooldownRemaining: number;
+  cooldownTotal: number;
   consecutiveTriggers: number;
   lastTriggerTime: number;
   rerollCooldown: number;

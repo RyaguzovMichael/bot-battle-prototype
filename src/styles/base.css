@@ -292,6 +292,14 @@ body {
   backdrop-filter: blur(8px);
   pointer-events: auto;
   overflow: hidden;
+  transition: right 160ms ease, top 160ms ease;
+}
+
+html:not(.is-mobile).has-right-drawer .debug-panel {
+  top: 86px;
+  bottom: auto;
+  right: calc(14px + var(--right-drawer-inset, 0px));
+  width: 168px;
 }
 
 .debug-header {
@@ -576,5 +584,66 @@ html.is-mobile .mobile-menu {
 .mobile-menu-item:active {
   background: rgba(244, 63, 94, 0.28);
   border-color: rgba(244, 63, 94, 0.65);
+}
+
+.mobile-menu-item.is-danger-strong {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(220, 38, 38, 0.2);
+  color: #fecaca;
+}
+
+.mobile-menu-item.is-danger-strong:hover {
+  background: rgba(220, 38, 38, 0.32);
+  border-color: rgba(248, 113, 113, 0.78);
+}
+
+.confirm-modal {
+  width: min(350px, 92vw);
+}
+
+.confirm-modal-body {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.confirm-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+
+.confirm-btn-cancel,
+.confirm-btn-danger {
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.confirm-btn-cancel {
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.7);
+  color: var(--text);
+}
+
+.confirm-btn-cancel:hover {
+  border-color: rgba(148, 163, 184, 0.6);
+  background: rgba(51, 65, 85, 0.8);
+}
+
+.confirm-btn-danger {
+  border: 1px solid rgba(244, 63, 94, 0.65);
+  background: rgba(225, 29, 72, 0.28);
+  color: #ffe4e6;
+}
+
+.confirm-btn-danger:hover {
+  border-color: rgba(251, 113, 133, 0.9);
+  background: rgba(225, 29, 72, 0.44);
 }
 
