@@ -9,6 +9,7 @@ import {
   CELL_FATIGUE_RESET_SEC,
   computeEffectiveCellChance,
 } from '../src/sim/brain/engine';
+import { BrainCellRunner } from '../src/sim/brain/slots';
 import {
   GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK,
   GOD_MODE_KILLS_FOR_ACT_UNLOCK,
@@ -1259,4 +1260,162 @@ test('AND condition slot with two 80% chips rolls each chip independently', () =
   const trigger = events.find((e) => e.type === 'brain_cell_triggered');
   assert.ok(trigger && trigger.type === 'brain_cell_triggered');
   assert.ok(Math.abs(trigger.effectiveChance - 0.64) < 1e-6);
+});
+
+test('mod_overclock unconditionally cuts cell cooldown and ability cooldown', () => {
+  const cell = createBrainCellConfig(
+    'cell-1',
+    ChipId.CondAlways,
+    ChipId.ActJab,
+    ChipId.ModOverclock,
+    0,
+  );
+  const runner = new BrainCellRunner(cell, 0);
+  const baseCell = createBrainCellConfig('cell-base', ChipId.CondAlways, ChipId.ActJab, null, 0);
+  const baseRunner = new BrainCellRunner(baseCell, 0);
+
+  assert.ok(runner.computeTotalCooldown() < baseRunner.computeTotalCooldown());
+  const spec = resolveAbilitySpecWithModifiers('jab', false, [ChipId.ModOverclock]);
+  assert.ok(spec.cooldown < ABILITY_SPECS.jab.cooldown);
+});
+
+test('mod_nano_patch repairs a cracked HP block on successful block and decreases cooldown penalty with grades', () => {
+  const modG0 = CHIP_REGISTRY[ChipId.ModNanoPatch];
+  const modG3 = CHIP_REGISTRY[`${ChipId.ModNanoPatch}_g3`];
+  assert.equal(modG0.kind, 'modifier');
+  assert.equal(modG3.kind, 'modifier');
+  assert.ok(modG0.cooldownCost > modG3.cooldownCost);
+
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.hp = 7; // cracked top block (odd HP)
+  modG0.onActionOutcome?.({
+    state,
+    actor: state.blue,
+    opponent: state.red,
+    ability: 'block',
+    outcome: 'success',
+    events: [],
+  });
+  assert.equal(state.blue.hp, 8);
+});
+
+test('mod_nano_patch does not heal when top HP block is intact (even HP)', () => {
+  const modG0 = CHIP_REGISTRY[ChipId.ModNanoPatch];
+  assert.equal(modG0.kind, 'modifier');
+
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.hp = 8; // intact blocks (even HP)
+  modG0.onActionOutcome?.({
+    state,
+    actor: state.blue,
+    opponent: state.red,
+    ability: 'block',
+    outcome: 'success',
+    events: [],
+  });
+  assert.equal(state.blue.hp, 8);
+});
+
+test('mod_god_resonance at G3 removes passive God Mode energy drain while keeping action energy cost', () => {
+  const cell = createBrainCellConfig(
+    'cell-1',
+    ChipId.CondGodReady,
+    ChipId.ActGodMode,
+    `${ChipId.ModGodResonance}_g3`,
+    3,
+  );
+  const loadout: BrainLoadout = {
+    movementSlot: createDefaultBrainLoadout().movementSlot,
+    cells: [cell],
+  };
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.energy = MAX_ENERGY;
+
+  const engine = new BrainEngine(loadout, { rng: () => 0 });
+  const cmd = engine.decide(state.blue, state.red, true, [], {
+    energy: state.energy,
+    godMode: false,
+  });
+  assert.equal(cmd.activateGodMode, true);
+  assert.equal(cmd.godPassiveDrainMult, 0);
+
+  // Activate and advance past activation freeze
+  const events: SimEvent[] = [];
+  stepSim(state, cmd, { moveX: 0, moveY: 0, lookAngle: Math.PI, ability: null }, events);
+  for (let i = 0; i < 15; i++) {
+    stepSim(
+      state,
+      { moveX: 0, moveY: 0, lookAngle: 0, ability: null },
+      { moveX: 0, moveY: 0, lookAngle: Math.PI, ability: null },
+      events,
+    );
+  }
+  assert.equal(state.godMode, true);
+  assert.equal(state.godActivationTimer, 0);
+  // Idle ticks in God Mode should drain 0 passive energy at G3
+  assert.equal(state.energy, MAX_ENERGY);
+
+  // Starting an ability still spends action energy cost
+  stepSim(
+    state,
+    { moveX: 0, moveY: 0, lookAngle: 0, ability: 'jab' },
+    { moveX: 0, moveY: 0, lookAngle: Math.PI, ability: null },
+    events,
+  );
+  assert.ok(state.energy < MAX_ENERGY);
+});
+
+test('mod_heavy_impact, mod_extended_reach, and mod_shock_capacitor boost attack stats', () => {
+  const baseJab = ABILITY_SPECS.jab;
+  const heavySpec = resolveAbilitySpecWithModifiers('jab', false, [ChipId.ModHeavyImpact]);
+  const reachSpec = resolveAbilitySpecWithModifiers('jab', false, [ChipId.ModExtendedReach]);
+  const shockSpec = resolveAbilitySpecWithModifiers('jab', false, [ChipId.ModShockCapacitor]);
+
+  assert.ok(heavySpec.knockback > baseJab.knockback);
+  assert.ok(reachSpec.reach > baseJab.reach);
+  assert.ok(shockSpec.hitstun > baseJab.hitstun);
+});
+
+test('act_quick_jab and act_heavy_smash are Tier-1 actions with distinct windup, damage, and knockback', () => {
+  assert.equal(CHIP_REGISTRY[ChipId.ActQuickJab].grade, 1);
+  assert.equal(CHIP_REGISTRY[ChipId.ActHeavySmash].grade, 1);
+
+  const quickSpec = resolveAbilitySpecWithModifiers('jab', false, [], CHIP_REGISTRY, ChipId.ActQuickJab);
+  assert.ok(quickSpec.windup < ABILITY_SPECS.jab.windup);
+  assert.ok(quickSpec.cooldown < ABILITY_SPECS.jab.cooldown);
+  assert.ok(quickSpec.knockback < ABILITY_SPECS.jab.knockback);
+
+  const heavySpec = resolveAbilitySpecWithModifiers('push', false, [], CHIP_REGISTRY, ChipId.ActHeavySmash);
+  assert.ok(heavySpec.windup > ABILITY_SPECS.push.windup);
+  assert.ok(heavySpec.damage >= 2);
+  assert.ok(heavySpec.knockback > ABILITY_SPECS.push.knockback);
+});
+
+test('new condition chips evaluate enemy near edge, enemy far, low HP, enemy low HP, and always', () => {
+  const state = createInitialSimState();
+  groundFighters(state);
+  state.blue.x = 0;
+  state.blue.y = 0;
+  state.red.x = ARENA_RADIUS - 18;
+  state.red.y = 0;
+  state.blue.hp = 4;
+  state.red.hp = 2;
+
+  const evalCond = (id: string): boolean => {
+    const loadout: BrainLoadout = {
+      movementSlot: createDefaultBrainLoadout().movementSlot,
+      cells: [createBrainCellConfig('cell-1', id, ChipId.ActDash)],
+    };
+    const engine = new BrainEngine(loadout, { rng: () => 0 });
+    return engine.decide(state.blue, state.red, true).ability === 'dash';
+  };
+
+  assert.equal(evalCond(ChipId.CondEnemyNearEdge), true);
+  assert.equal(evalCond(ChipId.CondEnemyFar), true);
+  assert.equal(evalCond(ChipId.CondLowHp), true);
+  assert.equal(evalCond(ChipId.CondEnemyLowHp), true);
+  assert.equal(evalCond(ChipId.CondAlways), true);
 });

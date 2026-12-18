@@ -258,6 +258,25 @@ test('v5 to v6 migration populates per-socket grades from legacy slot grade', ()
   assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
 });
 
+test('v6 to v7 migration unlocks newly added movement, condition, action, and modifier chips in shop', () => {
+  const storage = createMemoryStorage();
+  const v6Payload = createDefaultPlayerState();
+  v6Payload.unlockedChipIds = [ChipId.MoveDefault, ChipId.ActJab];
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 6, data: v6Payload }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.MoveBrawler), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.CondEnemyNearEdge), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.ActQuickJab), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.ModOverclock), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.ModGodResonance), true);
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
+});
+
 test('loadGameData clamps negative credits to zero', () => {
   const storage = createMemoryStorage();
   const base = createDefaultPlayerState();

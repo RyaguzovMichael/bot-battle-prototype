@@ -41,7 +41,23 @@ export const STARTER_CHIP_IDS: readonly string[] = [
 
 export const STARTER_UNLOCKED_CHIP_IDS: readonly string[] = [
   ...STARTER_CHIP_IDS,
+  ChipId.MoveBrawler,
+  ChipId.MoveSumo,
+  ChipId.MoveDefensive,
+  ChipId.CondEnemyNearEdge,
   ChipId.CondEnemyNotBlocking,
+  ChipId.CondEnemyFar,
+  ChipId.CondLowHp,
+  ChipId.CondEnemyLowHp,
+  ChipId.CondAlways,
+  ChipId.ActQuickJab,
+  ChipId.ActHeavySmash,
+  ChipId.ModHeavyImpact,
+  ChipId.ModOverclock,
+  ChipId.ModExtendedReach,
+  ChipId.ModNanoPatch,
+  ChipId.ModShockCapacitor,
+  ChipId.ModGodResonance,
 ];
 
 function createLeafSlot(

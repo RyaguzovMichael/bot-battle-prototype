@@ -316,6 +316,7 @@ export class BrainEngine implements BotController {
         actionModifierIds: executed.modifierChipIds,
         moveSpeedMult,
         godBlastKbMult: executed.result.godBlastKbMult,
+        godPassiveDrainMult: executed.result.godPassiveDrainMult,
       };
     }
 

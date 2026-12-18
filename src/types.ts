@@ -59,6 +59,7 @@ export interface ControlCommand {
   actionModifierIds?: string[];
   moveSpeedMult?: number;
   godBlastKbMult?: number;
+  godPassiveDrainMult?: number;
 }
 
 export type SimEvent =
@@ -165,6 +166,7 @@ export interface SimState {
   godMode: boolean;
   godActivationTimer: number;
   godBlastKbMult: number;
+  godPassiveDrainMult: number;
 }
 
 export interface DebugSettings {

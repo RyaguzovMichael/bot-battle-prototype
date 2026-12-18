@@ -244,26 +244,12 @@
         </button>
 
         <button
-          id="nav-btn-inventory"
-          class="nav-rail-btn"
-          type="button"
-          aria-pressed="false"
-        >
-          <span id="nav-inventory-badge" class="nav-badge-dot" hidden></span>
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 8.5 12 4 3 8.5v7L12 20l9-4.5v-7Z" />
-            <path d="M3 8.5 12 13l9-4.5M12 13v7" />
-          </svg>
-          <span class="nav-rail-label nav-label-full" data-i18n="nav.inventory">ИНВЕНТАРЬ</span>
-          <span class="nav-rail-label nav-label-short" data-i18n="nav.inventoryShort">ИНВ</span>
-        </button>
-
-        <button
           id="nav-btn-shop"
           class="nav-rail-btn"
           type="button"
           aria-pressed="false"
         >
+          <span id="nav-shop-badge" class="nav-badge-dot" hidden></span>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="9" cy="19.5" r="1.5" />
             <circle cx="17.5" cy="19.5" r="1.5" />
@@ -277,22 +263,13 @@
       <aside id="brain-drawer" class="side-drawer brain-drawer" hidden>
         <div class="drawer-header">
           <span class="drawer-title" data-i18n="brain.title">МОЗГ // UNIT-01</span>
-          <div class="drawer-header-right">
-            <span class="drawer-credits-badge" title="Кредиты" data-i18n-title="credits.label">
-              <svg class="credits-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
-                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
-              </svg>
-              <span id="brain-credits-value">0</span>
-            </span>
-            <button
-              id="btn-close-brain"
-              class="drawer-close-btn"
-              type="button"
-              aria-label="Закрыть"
-              data-i18n-aria-label="brain.close"
-            >×</button>
-          </div>
+          <button
+            id="btn-close-brain"
+            class="drawer-close-btn"
+            type="button"
+            aria-label="Закрыть"
+            data-i18n-aria-label="brain.close"
+          >×</button>
         </div>
 
         <div class="brain-movement-row">
@@ -312,29 +289,10 @@
         <div id="brain-cells-list" class="brain-cells-list"></div>
       </aside>
 
-      <!-- Right Tabbed Drawer: Inventory & Shop -->
+      <!-- Right Drawer: Shop -->
       <aside id="right-drawer" class="side-drawer right-drawer" hidden>
-        <div class="drawer-tabs-header">
-          <div class="drawer-tabs" role="tablist">
-            <button
-              id="tab-btn-inventory"
-              class="drawer-tab-btn is-active"
-              type="button"
-              role="tab"
-              aria-selected="true"
-              data-right-tab="inventory"
-              data-i18n="inventory.tab"
-            >ИНВЕНТАРЬ</button>
-            <button
-              id="tab-btn-shop"
-              class="drawer-tab-btn"
-              type="button"
-              role="tab"
-              aria-selected="false"
-              data-right-tab="shop"
-              data-i18n="shop.tab"
-            >МАГАЗИН</button>
-          </div>
+        <div class="drawer-header">
+          <span class="drawer-title" data-i18n="shop.tab">МАГАЗИН</span>
           <button
             id="btn-close-right"
             class="drawer-close-btn"
@@ -344,24 +302,9 @@
           >×</button>
         </div>
 
-        <div id="inventory-panel" class="drawer-tab-panel inventory-panel">
-          <div id="inventory-unequip-hint" class="inventory-unequip-hint" hidden data-i18n="inventory.dropToUnequip">
+        <div id="shop-panel" class="drawer-tab-panel shop-panel">
+          <div id="shop-unequip-hint" class="shop-unequip-hint" hidden data-i18n="inventory.dropToUnequip">
             Сюда — снять чип
-          </div>
-          <div id="inventory-grid" class="inventory-grid"></div>
-        </div>
-
-        <div id="shop-panel" class="drawer-tab-panel shop-panel" hidden>
-          <div class="shop-balance-bar">
-            <span class="shop-balance-label" data-i18n="credits.label">КРЕДИТЫ</span>
-            <span class="drawer-credits-badge is-large">
-              <svg class="credits-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
-                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
-              </svg>
-              <span id="shop-credits-value">0</span>
-              <span class="credits-unit" data-i18n="credits.short">CR</span>
-            </span>
           </div>
           <div id="shop-catalog" class="shop-catalog"></div>
         </div>

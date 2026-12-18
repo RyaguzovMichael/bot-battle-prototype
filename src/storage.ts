@@ -1,5 +1,9 @@
 import { ECONOMY_CONFIG, MAX_ENERGY } from './config';
-import { createDefaultPlayerState, sanitizePlayerState } from './sim/brain/loadout';
+import {
+  STARTER_UNLOCKED_CHIP_IDS,
+  createDefaultPlayerState,
+  sanitizePlayerState,
+} from './sim/brain/loadout';
 import { AchievementId, ChipId, type PlayerState } from './sim/brain/types';
 import { clamp } from './types';
 
@@ -7,7 +11,7 @@ export type { PlayerState };
 export type GameSaveData = PlayerState;
 
 export const GAME_DATA_STORAGE_KEY = 'game_data';
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 export const AUTO_SAVE_INTERVAL_MS = 5000;
 
 export interface StoredGameData {
@@ -188,6 +192,19 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
     return {
       ...data,
       brain,
+    };
+  },
+  // v6 -> v7: unlock the 16 newly added movement/condition/action/modifier chips in Shop
+  6: (data) => {
+    const unlocked = Array.isArray(data.unlockedChipIds) ? [...data.unlockedChipIds] : [];
+    for (const chipId of STARTER_UNLOCKED_CHIP_IDS) {
+      if (!unlocked.includes(chipId)) {
+        unlocked.push(chipId);
+      }
+    }
+    return {
+      ...data,
+      unlockedChipIds: unlocked,
     };
   },
 };

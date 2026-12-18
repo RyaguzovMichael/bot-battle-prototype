@@ -90,6 +90,10 @@ export interface TranslationStrings {
   'stat.minStun': string;
   'stat.parryWindow': string;
   'stat.cellCdBonus': string;
+  'stat.windup': string;
+  'stat.stunBonus': string;
+  'stat.godDrain': string;
+  'stat.cdMult': string;
   // Brain / Inventory / Shop UI
   'nav.brain': string;
   'nav.inventory': string;
@@ -118,6 +122,10 @@ export interface TranslationStrings {
   'shop.tab': string;
   'shop.freeTestPrice': string;
   'shop.locked': string;
+  'shop.buyAndEquipTitle': string;
+  'shop.buyAndEquipPrompt': string;
+  'shop.buyAndEquipBtn': string;
+  'shop.priceLabel': string;
   'shop.cat.movement': string;
   'shop.cat.condition': string;
   'shop.cat.action': string;
@@ -147,13 +155,29 @@ export interface TranslationStrings {
   'info.compat.action': string;
   'info.compat.godModeAction': string;
   'info.compat.energySiphon': string;
+  'info.compat.attackMod': string;
+  'info.compat.anyMod': string;
+  'info.compat.blockMod': string;
+  'info.compat.godModeMod': string;
   // Chips
   'chip.move_default.name': string;
   'chip.move_default.short': string;
   'chip.move_default.detail': string;
+  'chip.move_brawler.name': string;
+  'chip.move_brawler.short': string;
+  'chip.move_brawler.detail': string;
+  'chip.move_sumo.name': string;
+  'chip.move_sumo.short': string;
+  'chip.move_sumo.detail': string;
+  'chip.move_defensive.name': string;
+  'chip.move_defensive.short': string;
+  'chip.move_defensive.detail': string;
   'chip.cond_near_edge.name': string;
   'chip.cond_near_edge.short': string;
   'chip.cond_near_edge.detail': string;
+  'chip.cond_enemy_near_edge.name': string;
+  'chip.cond_enemy_near_edge.short': string;
+  'chip.cond_enemy_near_edge.detail': string;
   'chip.cond_enemy_windup.name': string;
   'chip.cond_enemy_windup.short': string;
   'chip.cond_enemy_windup.detail': string;
@@ -166,6 +190,18 @@ export interface TranslationStrings {
   'chip.cond_enemy_not_blocking.name': string;
   'chip.cond_enemy_not_blocking.short': string;
   'chip.cond_enemy_not_blocking.detail': string;
+  'chip.cond_enemy_far.name': string;
+  'chip.cond_enemy_far.short': string;
+  'chip.cond_enemy_far.detail': string;
+  'chip.cond_low_hp.name': string;
+  'chip.cond_low_hp.short': string;
+  'chip.cond_low_hp.detail': string;
+  'chip.cond_enemy_low_hp.name': string;
+  'chip.cond_enemy_low_hp.short': string;
+  'chip.cond_enemy_low_hp.detail': string;
+  'chip.cond_always.name': string;
+  'chip.cond_always.short': string;
+  'chip.cond_always.detail': string;
   'chip.cond_prev_cell_on_cooldown.name': string;
   'chip.cond_prev_cell_on_cooldown.short': string;
   'chip.cond_prev_cell_on_cooldown.detail': string;
@@ -186,6 +222,12 @@ export interface TranslationStrings {
   'chip.act_jab.name': string;
   'chip.act_jab.short': string;
   'chip.act_jab.detail': string;
+  'chip.act_quick_jab.name': string;
+  'chip.act_quick_jab.short': string;
+  'chip.act_quick_jab.detail': string;
+  'chip.act_heavy_smash.name': string;
+  'chip.act_heavy_smash.short': string;
+  'chip.act_heavy_smash.detail': string;
   'chip.act_god_mode.name': string;
   'chip.act_god_mode.short': string;
   'chip.act_god_mode.detail': string;
@@ -194,6 +236,24 @@ export interface TranslationStrings {
   'chip.mod_energy_siphon.short': string;
   'chip.mod_energy_siphon.detail': string;
   'chip.mod_energy_siphon.unlock': string;
+  'chip.mod_heavy_impact.name': string;
+  'chip.mod_heavy_impact.short': string;
+  'chip.mod_heavy_impact.detail': string;
+  'chip.mod_overclock.name': string;
+  'chip.mod_overclock.short': string;
+  'chip.mod_overclock.detail': string;
+  'chip.mod_extended_reach.name': string;
+  'chip.mod_extended_reach.short': string;
+  'chip.mod_extended_reach.detail': string;
+  'chip.mod_nano_patch.name': string;
+  'chip.mod_nano_patch.short': string;
+  'chip.mod_nano_patch.detail': string;
+  'chip.mod_shock_capacitor.name': string;
+  'chip.mod_shock_capacitor.short': string;
+  'chip.mod_shock_capacitor.detail': string;
+  'chip.mod_god_resonance.name': string;
+  'chip.mod_god_resonance.short': string;
+  'chip.mod_god_resonance.detail': string;
 }
 
 export type TranslationKey = keyof TranslationStrings;
@@ -293,6 +353,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'stat.minStun': 'Мин. стан врага',
       'stat.parryWindow': 'Окно парирования',
       'stat.cellCdBonus': 'Бонус КД ячейки',
+      'stat.windup': 'Замах',
+      'stat.stunBonus': 'Длительность стана',
+      'stat.godDrain': 'Пассивный дренаж',
+      'stat.cdMult': 'Срез КД',
       'nav.brain': 'МОЗГ',
       'nav.inventory': 'ИНВЕНТАРЬ',
       'nav.inventoryShort': 'ИНВ',
@@ -320,6 +384,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'shop.tab': 'МАГАЗИН',
       'shop.freeTestPrice': '0',
       'shop.locked': 'Закрыто',
+      'shop.buyAndEquipTitle': 'ПОКУПКА ЧИПА',
+      'shop.buyAndEquipPrompt': 'Нет свободных копий. Купить чип и установить в мозг?',
+      'shop.buyAndEquipBtn': 'Купить и установить',
+      'shop.priceLabel': 'Цена',
       'shop.cat.movement': 'ДВИЖЕНИЕ',
       'shop.cat.condition': 'УСЛОВИЯ',
       'shop.cat.action': 'ДЕЙСТВИЯ',
@@ -348,15 +416,35 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'info.compat.conditionNonFirst': 'Слот условия (ячейка #2 и ниже)',
       'info.compat.action': 'Слот действия',
       'info.compat.godModeAction': 'Только в паре с условием «Заряд Бога 100%»',
-      'info.compat.energySiphon': 'Модификатор для Джеба, Толчка или Щита',
+      'info.compat.energySiphon': 'Модификатор для атак или Энергощита',
+      'info.compat.attackMod': 'Модификатор для атакующих действий',
+      'info.compat.anyMod': 'Модификатор для любого действия',
+      'info.compat.blockMod': 'Модификатор для Энергощита',
+      'info.compat.godModeMod': 'Модификатор для Режима Бога',
       'chip.move_default.name': 'Базовый привод',
       'chip.move_default.short': 'Держит дистанцию, стрейфит и уходит от края.',
       'chip.move_default.detail':
         'Стандартный алгоритм перемещения: контролирует рабочую дистанцию до соперника, делает короткий отход после атаки, стрейфит и старается вернуться к центру при приближении к электрическому краю.',
+      'chip.move_brawler.name': 'Берсерк',
+      'chip.move_brawler.short': 'Агрессивный прессинг вплотную без отхода.',
+      'chip.move_brawler.detail':
+        'Удерживает минимальную дистанцию, не отступает после ударов и давит соперника на повышенной скорости.',
+      'chip.move_sumo.name': 'Сумоист',
+      'chip.move_sumo.short': 'Занимает центр арены и выдавливает врага к краю.',
+      'chip.move_sumo.detail':
+        'Стремится держаться на линии между центром арены и соперником, постоянно вытесняя врага ближе к электрифицированному краю.',
+      'chip.move_defensive.name': 'Осторожный',
+      'chip.move_defensive.short': 'Держит дистанцию и рано уходит от края.',
+      'chip.move_defensive.detail':
+        'Удерживает увеличенную дистанцию, разрывает контакт после своих ударов и заранее отходит от опасного края арены.',
       'chip.cond_near_edge.name': 'У края арены',
       'chip.cond_near_edge.short': 'Срабатывает рядом с опасным краем арены.',
       'chip.cond_near_edge.detail':
         'Срабатывает, когда дрон оказывается вплотную к электрическому краю арены. Отлично подходит для защитного рывка к центру.',
+      'chip.cond_enemy_near_edge.name': 'Враг у края',
+      'chip.cond_enemy_near_edge.short': 'Срабатывает, когда соперник у края арены.',
+      'chip.cond_enemy_near_edge.detail':
+        'Возвращает true, если соперник оказался рядом с электрифицированным краем. Отлично сочетается с Толчком для ринг-аута.',
       'chip.cond_enemy_windup.name': 'Замах врага',
       'chip.cond_enemy_windup.short': 'Враг готовит удар вблизи.',
       'chip.cond_enemy_windup.detail':
@@ -373,6 +461,22 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_enemy_not_blocking.short': 'У соперника не активен энергощит.',
       'chip.cond_enemy_not_blocking.detail':
         'Возвращает true, пока у соперника не поднят энергощит. Комбинируется с «Враг в радиусе» через логику И, чтобы не бить в блок.',
+      'chip.cond_enemy_far.name': 'Враг далеко',
+      'chip.cond_enemy_far.short': 'Соперник далеко за пределами радиуса атаки.',
+      'chip.cond_enemy_far.detail':
+        'Возвращает true, когда между дронами большая дистанция. Подходит для быстрого сближения Рывком.',
+      'chip.cond_low_hp.name': 'Низкое HP',
+      'chip.cond_low_hp.short': 'У дрона осталось не более 2 блоков HP.',
+      'chip.cond_low_hp.detail':
+        'Возвращает true, когда запас прочности дрона опускается до 2 блоков HP или ниже. Полезно для защитных протоколов или экстренного Режима Бога.',
+      'chip.cond_enemy_low_hp.name': 'Враг на последнем HP',
+      'chip.cond_enemy_low_hp.short': 'У соперника остался последний блок HP.',
+      'chip.cond_enemy_low_hp.detail':
+        'Возвращает true, когда у соперника остался 1 блок HP или меньше. Удобно для агрессивного добивания.',
+      'chip.cond_always.name': 'Всегда',
+      'chip.cond_always.short': 'Всегда истинно (резервный триггер).',
+      'chip.cond_always.detail':
+        'Срабатывает без дополнительных проверок. Подходит для нижней резервной ячейки; на низких грейдах слегка увеличивает КД ячейки.',
       'chip.cond_prev_cell_on_cooldown.name': 'Каскад КД',
       'chip.cond_prev_cell_on_cooldown.short': 'Ячейка выше находится на откате.',
       'chip.cond_prev_cell_on_cooldown.detail':
@@ -399,16 +503,48 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_jab.short': 'Быстрый базовый удар в ближнем бою.',
       'chip.act_jab.detail':
         'Быстрая атака ближнего боя с коротким откатом для постоянного давления на соперника.',
+      'chip.act_quick_jab.name': 'Быстрый джеб',
+      'chip.act_quick_jab.short': 'Сверхбыстрый удар с коротким замахом и КД.',
+      'chip.act_quick_jab.detail':
+        'Облегчённая версия Джеба: заметно быстрее замах и короче откат ценой более слабого отбрасывания. Отлично подходит для перебивания атак и набора энергии.',
+      'chip.act_heavy_smash.name': 'Тяжёлый удар',
+      'chip.act_heavy_smash.short': 'Медленный удар с уроном HP и мощным отбрасыванием.',
+      'chip.act_heavy_smash.detail':
+        'Усиленный двуручный удар: дольше замах и откат, но наносит урон по HP и мощно отбрасывает соперника. Идеален по оглушённой цели.',
       'chip.act_god_mode.name': 'Режим Бога',
       'chip.act_god_mode.short': 'Автоматически активирует режим Бога при 100% заряде.',
       'chip.act_god_mode.detail':
         'Запускает God Mode без участия игрока: полностью восстанавливает HP, отбрасывает врага импульсом и включает усиленные атаки. Ставится только в ячейку с условием «Заряд Бога 100%».',
       'chip.act_god_mode.unlock': 'Уничтожьте 50 ботов в режиме Бога.',
       'chip.mod_energy_siphon.name': 'Сифон энергии',
-      'chip.mod_energy_siphon.short': '+Энергия ульты при успешном действии (+0.10с КД).',
+      'chip.mod_energy_siphon.short': '+Энергия ульты при успешном действии.',
       'chip.mod_energy_siphon.detail':
-        'При успешном попадании Джебом/Толчком или успешном парировании Щитом заряжает шкалу энергии для God Mode. Увеличивает откат всей ячейки на +0.10 с.',
+        'При успешном попадании атакой или успешном парировании Щитом заряжает шкалу энергии для God Mode.',
       'chip.mod_energy_siphon.unlock': 'Активируйте и завершите God Mode один раз.',
+      'chip.mod_heavy_impact.name': 'Тяжёлый импульс',
+      'chip.mod_heavy_impact.short': 'Усиливает отбрасывание атаки.',
+      'chip.mod_heavy_impact.detail':
+        'Значительно увеличивает силу отбрасывания атакующего действия (в том числе по блоку) за счёт небольшого увеличения отката ячейки.',
+      'chip.mod_overclock.name': 'Оверклок',
+      'chip.mod_overclock.short': 'Безусловно сокращает откат ячейки и способности.',
+      'chip.mod_overclock.detail':
+        'Снижает общий откат ячейки и перезарядку установленного действия в процентах. Подходит к любому действию.',
+      'chip.mod_extended_reach.name': 'Длинная рука',
+      'chip.mod_extended_reach.short': 'Увеличивает радиус атаки.',
+      'chip.mod_extended_reach.detail':
+        'Увеличивает дальность поражения атакующего действия, позволяя доставать соперника с большей дистанции.',
+      'chip.mod_nano_patch.name': 'Ремонтный импульс',
+      'chip.mod_nano_patch.short': 'При успешном блоке чинит треснувший блок HP.',
+      'chip.mod_nano_patch.detail':
+        'Если Энергощит успешно парирует удар, восстанавливает повреждённый (треснувший) блок HP. Сильно увеличивает КД ячейки; грейды снижают штраф к откату.',
+      'chip.mod_shock_capacitor.name': 'Шоковый заряд',
+      'chip.mod_shock_capacitor.short': 'Увеличивает длительность оглушения врага.',
+      'chip.mod_shock_capacitor.detail':
+        'Продлевает оглушение соперника после попадания атакой или успешного парирования Энергощитом.',
+      'chip.mod_god_resonance.name': 'Резонанс Бога',
+      'chip.mod_god_resonance.short': 'Снижает пассивный расход энергии в God Mode.',
+      'chip.mod_god_resonance.detail':
+        'Замедляет пассивный дренаж энергии в Режиме Бога на 33% / 66% / 100%. На максимальном грейде энергия тратится только на действия.',
     },
     crowdChants: {
       hit: ['!!', 'ХРУСТ!', '>>', 'БАХ!'],
@@ -505,6 +641,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'stat.minStun': 'Min Enemy Stun',
       'stat.parryWindow': 'Parry Window',
       'stat.cellCdBonus': 'Cell CD Bonus',
+      'stat.windup': 'Windup',
+      'stat.stunBonus': 'Stun Duration',
+      'stat.godDrain': 'Passive Drain',
+      'stat.cdMult': 'Cooldown Cut',
       'nav.brain': 'BRAIN',
       'nav.inventory': 'INVENTORY',
       'nav.inventoryShort': 'INV',
@@ -532,6 +672,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'shop.tab': 'SHOP',
       'shop.freeTestPrice': '0',
       'shop.locked': 'Locked',
+      'shop.buyAndEquipTitle': 'BUY CHIP',
+      'shop.buyAndEquipPrompt': 'No free copies. Buy this chip and equip it?',
+      'shop.buyAndEquipBtn': 'Buy & Equip',
+      'shop.priceLabel': 'Price',
       'shop.cat.movement': 'MOVEMENT',
       'shop.cat.condition': 'CONDITIONS',
       'shop.cat.action': 'ACTIONS',
@@ -560,15 +704,35 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'info.compat.conditionNonFirst': 'Condition slot (Cell #2 and below)',
       'info.compat.action': 'Action slot',
       'info.compat.godModeAction': 'Requires "God Charge Full" condition in same cell',
-      'info.compat.energySiphon': 'Modifier for Jab, Push, or Shield',
+      'info.compat.energySiphon': 'Modifier for Attacks or Shield',
+      'info.compat.attackMod': 'Modifier for Attack actions',
+      'info.compat.anyMod': 'Modifier for any action',
+      'info.compat.blockMod': 'Modifier for Shield',
+      'info.compat.godModeMod': 'Modifier for God Mode',
       'chip.move_default.name': 'Standard Drive',
       'chip.move_default.short': 'Holds spacing, strafes, and avoids the edge.',
       'chip.move_default.detail':
         'Default movement behavior: manages combat spacing, takes a brief disengage step after attacks, strafes around the opponent, and steers back to center near the electrified rim.',
+      'chip.move_brawler.name': 'Brawler',
+      'chip.move_brawler.short': 'Relentless close-range pressure with no disengage.',
+      'chip.move_brawler.detail':
+        'Stays tight on the opponent, skips post-attack disengage, and pressures forward with increased movement speed.',
+      'chip.move_sumo.name': 'Center Anchor',
+      'chip.move_sumo.short': 'Holds the arena center and forces the enemy outward.',
+      'chip.move_sumo.detail':
+        'Positions between the arena center and the opponent to steadily herd them toward the electrified rim.',
+      'chip.move_defensive.name': 'Defensive',
+      'chip.move_defensive.short': 'Keeps extra spacing and leaves the edge early.',
+      'chip.move_defensive.detail':
+        'Holds wider spacing, disengages cleanly after attacks, and pulls back from the arena rim well ahead of danger.',
       'chip.cond_near_edge.name': 'Near Rim',
       'chip.cond_near_edge.short': 'Triggers close to the electrified arena edge.',
       'chip.cond_near_edge.detail':
         'Triggers when the drone is right next to the electrified rim. Ideal for an emergency escape Dash toward center.',
+      'chip.cond_enemy_near_edge.name': 'Enemy Near Edge',
+      'chip.cond_enemy_near_edge.short': 'Triggers when the opponent is near the rim.',
+      'chip.cond_enemy_near_edge.detail':
+        'Returns true when the opponent is close to the electrified arena edge. Ideal with Push for ring-outs.',
       'chip.cond_enemy_windup.name': 'Enemy Windup',
       'chip.cond_enemy_windup.short': 'Enemy is winding up a nearby strike.',
       'chip.cond_enemy_windup.detail':
@@ -585,6 +749,22 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_enemy_not_blocking.short': 'Opponent does not have shield active.',
       'chip.cond_enemy_not_blocking.detail':
         'Returns true whenever the opponent does not have an active energy shield raised. Combine with "In Strike Range" using AND logic to avoid hitting into blocks.',
+      'chip.cond_enemy_far.name': 'Enemy Far',
+      'chip.cond_enemy_far.short': 'Opponent is far outside attack range.',
+      'chip.cond_enemy_far.detail':
+        'Returns true when the opponent is far away. Great for gap-closing with Dash.',
+      'chip.cond_low_hp.name': 'Low HP',
+      'chip.cond_low_hp.short': 'Drone has 2 or fewer HP blocks remaining.',
+      'chip.cond_low_hp.detail':
+        'Returns true when the drone drops to 2 HP blocks or fewer. Useful for defensive protocols or emergency God Mode.',
+      'chip.cond_enemy_low_hp.name': 'Enemy Low HP',
+      'chip.cond_enemy_low_hp.short': 'Opponent is on their last HP block.',
+      'chip.cond_enemy_low_hp.detail':
+        'Returns true when the opponent has 1 HP block or less left. Great for aggressive finishers.',
+      'chip.cond_always.name': 'Always',
+      'chip.cond_always.short': 'Always true (fallback trigger).',
+      'chip.cond_always.detail':
+        'Triggers unconditionally. Useful for a low-priority fallback cell; adds a small cooldown penalty at lower grades.',
       'chip.cond_prev_cell_on_cooldown.name': 'Cascade CD',
       'chip.cond_prev_cell_on_cooldown.short': 'Previous brain cell is on cooldown.',
       'chip.cond_prev_cell_on_cooldown.detail':
@@ -611,16 +791,48 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_jab.short': 'Fast close-range strike with low cooldown.',
       'chip.act_jab.detail':
         'Quick melee strike with a short cooldown for steady close-quarters pressure.',
+      'chip.act_quick_jab.name': 'Quick Jab',
+      'chip.act_quick_jab.short': 'Ultra-fast strike with short windup and cooldown.',
+      'chip.act_quick_jab.detail':
+        'Lighter Jab variant with much faster windup and shorter cooldown in exchange for lower knockback. Ideal for interrupts and energy buildup.',
+      'chip.act_heavy_smash.name': 'Heavy Smash',
+      'chip.act_heavy_smash.short': 'Slow strike dealing HP damage and huge knockback.',
+      'chip.act_heavy_smash.detail':
+        'Two-handed power blow: slower windup and longer cooldown, but deals HP damage and launches the opponent hard. Best against stunned targets.',
       'chip.act_god_mode.name': 'God Mode',
       'chip.act_god_mode.short': 'Automatically activates God Mode at full energy.',
       'chip.act_god_mode.detail':
         'Triggers God Mode automatically: restores full HP, blasts the opponent back, and enables empowered combat. Can only be installed alongside the "God Charge Full" condition chip.',
       'chip.act_god_mode.unlock': 'Destroy 50 bots during God Mode.',
       'chip.mod_energy_siphon.name': 'Energy Siphon',
-      'chip.mod_energy_siphon.short': '+Ultimate Energy on success (+0.10s CD).',
+      'chip.mod_energy_siphon.short': '+Ultimate Energy on success.',
       'chip.mod_energy_siphon.detail':
-        'Restores Ultimate Energy whenever the linked Jab/Push lands or Shield parries an attack. Adds +0.10s to the whole brain cell cooldown.',
+        'Restores Ultimate Energy whenever the linked attack lands or Shield parries an attack.',
       'chip.mod_energy_siphon.unlock': 'Activate and complete God Mode once.',
+      'chip.mod_heavy_impact.name': 'Heavy Impact',
+      'chip.mod_heavy_impact.short': 'Boosts attack knockback.',
+      'chip.mod_heavy_impact.detail':
+        'Increases knockback of the linked attack (including against shields) at the cost of a small cell cooldown increase.',
+      'chip.mod_overclock.name': 'Overclock',
+      'chip.mod_overclock.short': 'Unconditionally reduces cell and ability cooldown.',
+      'chip.mod_overclock.detail':
+        'Reduces total cell cooldown and linked ability cooldown by a percentage. Compatible with any action.',
+      'chip.mod_extended_reach.name': 'Extended Reach',
+      'chip.mod_extended_reach.short': 'Increases attack range.',
+      'chip.mod_extended_reach.detail':
+        'Extends the reach of the linked attack so strikes connect from further away.',
+      'chip.mod_nano_patch.name': 'Nano-Patch',
+      'chip.mod_nano_patch.short': 'Repairs a cracked HP block on successful block.',
+      'chip.mod_nano_patch.detail':
+        'Restores a cracked HP block whenever Shield successfully parries an attack. Heavily increases cell cooldown; upgrades reduce the cooldown penalty.',
+      'chip.mod_shock_capacitor.name': 'Shock Capacitor',
+      'chip.mod_shock_capacitor.short': 'Extends enemy stun duration.',
+      'chip.mod_shock_capacitor.detail':
+        'Prolongs opponent hitstun after a successful attack hit or Shield parry.',
+      'chip.mod_god_resonance.name': 'God Resonance',
+      'chip.mod_god_resonance.short': 'Reduces passive energy drain in God Mode.',
+      'chip.mod_god_resonance.detail':
+        'Cuts passive energy drain during God Mode by 33% / 66% / 100%. At max grade, energy is only spent on actions.',
     },
     crowdChants: {
       hit: ['!!', 'CRUNCH!', '>>', 'SMASH!'],

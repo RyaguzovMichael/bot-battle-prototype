@@ -1,11 +1,13 @@
 import {
   ABILITY_SPECS,
+  BLOCK_COUNTER_STUN,
   ECONOMY_CONFIG,
   ENERGY_GAIN_BLOCK,
   ENERGY_GAIN_JAB,
   ENERGY_GAIN_PUSH,
   FIGHTER_RADIUS,
   MAX_ENERGY,
+  MAX_HP,
   SIM_DT,
 } from '../../config';
 import { clamp, getEffectiveAbilitySpec } from '../../types';
@@ -243,6 +245,258 @@ function makeMoveDefaultChip(grade: number): MovementChip {
   };
 }
 
+function makeMoveBrawlerChip(grade: number): MovementChip {
+  const baseChipId = ChipId.MoveBrawler;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const speedMultiplier = scaleAt(SCALING.moveBrawlerSpeedMult, grade);
+  const edgeDist = Math.round(scaleAt(SCALING.moveEdgeDist, grade) * 0.65);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'movement',
+    grade,
+    cooldownCost: 0,
+    speedMultiplier,
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'movement', grade, baseChipId),
+    reset: (chipCtx) => {
+      chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
+      chipCtx.localState.strafeTimer = randomRange(0.35, 0.85);
+    },
+    computeMove: (scene, chipCtx) => {
+      if (chipCtx.localState.strafeDir === undefined) {
+        chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
+      }
+      if (chipCtx.localState.strafeTimer === undefined) {
+        chipCtx.localState.strafeTimer = randomRange(0.35, 0.85);
+      }
+      chipCtx.localState.strafeTimer -= SIM_DT;
+      if (chipCtx.localState.strafeTimer <= 0) {
+        chipCtx.localState.strafeDir *= -1;
+        chipCtx.localState.strafeTimer = randomRange(0.35, 0.85);
+      }
+      if (scene.self.dropTimer > 0) return { moveX: 0, moveY: 0 };
+
+      const strafeDir = chipCtx.localState.strafeDir;
+      if (scene.distToEdge < edgeDist && scene.myCenterDist > 0.001) {
+        const toCenterX = -scene.self.x / scene.myCenterDist;
+        const toCenterY = -scene.self.y / scene.myCenterDist;
+        const tangentX = -toCenterY * strafeDir;
+        const tangentY = toCenterX * strafeDir;
+        return {
+          moveX: toCenterX * 0.85 + tangentX * 0.35,
+          moveY: toCenterY * 0.85 + tangentY * 0.35,
+        };
+      }
+
+      const perpX = -scene.dirToEnemyY * strafeDir;
+      const perpY = scene.dirToEnemyX * strafeDir;
+      const minComfortDist = FIGHTER_RADIUS * 2 + 2;
+      if (scene.enemyDist < minComfortDist) {
+        return {
+          moveX: -scene.dirToEnemyX * 0.65 + perpX * 0.72,
+          moveY: -scene.dirToEnemyY * 0.65 + perpY * 0.72,
+        };
+      }
+      const targetDist = 52;
+      if (scene.enemyDist > targetDist + 4) {
+        return {
+          moveX: scene.dirToEnemyX * 0.96 + perpX * 0.22,
+          moveY: scene.dirToEnemyY * 0.96 + perpY * 0.22,
+        };
+      }
+      const radialCorrection = clamp((scene.enemyDist - targetDist) / 8, -0.35, 0.55);
+      return {
+        moveX: perpX * 0.65 + scene.dirToEnemyX * (0.45 + radialCorrection),
+        moveY: perpY * 0.65 + scene.dirToEnemyY * (0.45 + radialCorrection),
+      };
+    },
+  };
+}
+
+function makeMoveSumoChip(grade: number): MovementChip {
+  const baseChipId = ChipId.MoveSumo;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const speedMultiplier = scaleAt(SCALING.moveSpeedMult, grade);
+  const edgeDist = Math.round(scaleAt(SCALING.moveEdgeDist, grade) * 1.15);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'movement',
+    grade,
+    cooldownCost: 0,
+    speedMultiplier,
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'movement', grade, baseChipId),
+    reset: (chipCtx) => {
+      chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
+      chipCtx.localState.strafeTimer = randomRange(0.55, 1.15);
+    },
+    computeMove: (scene, chipCtx) => {
+      if (chipCtx.localState.strafeDir === undefined) {
+        chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
+      }
+      if (chipCtx.localState.strafeTimer === undefined) {
+        chipCtx.localState.strafeTimer = randomRange(0.55, 1.15);
+      }
+      chipCtx.localState.strafeTimer -= SIM_DT;
+      if (chipCtx.localState.strafeTimer <= 0) {
+        chipCtx.localState.strafeDir *= -1;
+        chipCtx.localState.strafeTimer = randomRange(0.55, 1.15);
+      }
+      if (scene.self.dropTimer > 0) return { moveX: 0, moveY: 0 };
+
+      const strafeDir = chipCtx.localState.strafeDir;
+      if (scene.distToEdge < edgeDist && scene.myCenterDist > 0.001) {
+        const toCenterX = -scene.self.x / scene.myCenterDist;
+        const toCenterY = -scene.self.y / scene.myCenterDist;
+        const tangentX = -toCenterY * strafeDir;
+        const tangentY = toCenterX * strafeDir;
+        return {
+          moveX: toCenterX * 0.90 + tangentX * 0.30,
+          moveY: toCenterY * 0.90 + tangentY * 0.30,
+        };
+      }
+
+      // Position on the inner (center-side) line between arena center and enemy to push them outward
+      const enemyDirFromCenterX =
+        scene.enemyCenterDist > 0.001 ? scene.enemy.x / scene.enemyCenterDist : scene.dirToEnemyX;
+      const enemyDirFromCenterY =
+        scene.enemyCenterDist > 0.001 ? scene.enemy.y / scene.enemyCenterDist : scene.dirToEnemyY;
+      const desiredOffset = Math.min(54, Math.max(0, scene.enemyCenterDist - 54));
+      const anchorX = enemyDirFromCenterX * desiredOffset;
+      const anchorY = enemyDirFromCenterY * desiredOffset;
+      const dx = anchorX - scene.self.x;
+      const dy = anchorY - scene.self.y;
+      const distToAnchor = Math.hypot(dx, dy);
+
+      const minComfortDist = FIGHTER_RADIUS * 2 + 4;
+      const perpX = -scene.dirToEnemyY * strafeDir;
+      const perpY = scene.dirToEnemyX * strafeDir;
+      if (scene.enemyDist < minComfortDist) {
+        return {
+          moveX: -scene.dirToEnemyX * 0.78 + perpX * 0.58,
+          moveY: -scene.dirToEnemyY * 0.78 + perpY * 0.58,
+        };
+      }
+
+      if (distToAnchor > 16) {
+        return {
+          moveX: (dx / distToAnchor) * 0.88 + perpX * 0.20,
+          moveY: (dy / distToAnchor) * 0.88 + perpY * 0.20,
+        };
+      }
+
+      return {
+        moveX: scene.dirToEnemyX * 0.55 + perpX * 0.45,
+        moveY: scene.dirToEnemyY * 0.55 + perpY * 0.45,
+      };
+    },
+  };
+}
+
+function makeMoveDefensiveChip(grade: number): MovementChip {
+  const baseChipId = ChipId.MoveDefensive;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const speedMultiplier = scaleAt(SCALING.moveSpeedMult, grade);
+  const edgeDist = Math.round(scaleAt(SCALING.moveEdgeDist, grade) * 1.45);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'movement',
+    grade,
+    cooldownCost: 0,
+    speedMultiplier,
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'movement', grade, baseChipId),
+    reset: (chipCtx) => {
+      chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
+      chipCtx.localState.strafeTimer = randomRange(0.45, 0.95);
+      chipCtx.localState.retreatTimer = 0;
+      chipCtx.localState.wasAttacking = 0;
+    },
+    computeMove: (scene, chipCtx) => {
+      if (chipCtx.localState.strafeDir === undefined) {
+        chipCtx.localState.strafeDir = Math.random() < 0.5 ? 1 : -1;
+      }
+      if (chipCtx.localState.strafeTimer === undefined) {
+        chipCtx.localState.strafeTimer = randomRange(0.45, 0.95);
+      }
+      if (chipCtx.localState.retreatTimer === undefined) {
+        chipCtx.localState.retreatTimer = 0;
+      }
+      if (chipCtx.localState.wasAttacking === undefined) {
+        chipCtx.localState.wasAttacking = 0;
+      }
+
+      chipCtx.localState.strafeTimer -= SIM_DT;
+      if (chipCtx.localState.strafeTimer <= 0) {
+        chipCtx.localState.strafeDir *= -1;
+        chipCtx.localState.strafeTimer = randomRange(0.45, 0.95);
+      }
+      if (chipCtx.localState.retreatTimer > 0) {
+        chipCtx.localState.retreatTimer = Math.max(0, chipCtx.localState.retreatTimer - SIM_DT);
+      }
+
+      const isAttacking = scene.self.action === 'jab' || scene.self.action === 'push';
+      if (chipCtx.localState.wasAttacking === 1 && !isAttacking) {
+        chipCtx.localState.retreatTimer = randomRange(0.45, 0.70);
+        chipCtx.localState.strafeDir *= -1;
+      }
+      chipCtx.localState.wasAttacking = isAttacking ? 1 : 0;
+
+      if (scene.self.dropTimer > 0) return { moveX: 0, moveY: 0 };
+
+      const strafeDir = chipCtx.localState.strafeDir;
+      if (scene.distToEdge < edgeDist && scene.myCenterDist > 0.001) {
+        const toCenterX = -scene.self.x / scene.myCenterDist;
+        const toCenterY = -scene.self.y / scene.myCenterDist;
+        const tangentX = -toCenterY * strafeDir;
+        const tangentY = toCenterX * strafeDir;
+        return {
+          moveX: toCenterX * 0.92 + tangentX * 0.32,
+          moveY: toCenterY * 0.92 + tangentY * 0.32,
+        };
+      }
+
+      const perpX = -scene.dirToEnemyY * strafeDir;
+      const perpY = scene.dirToEnemyX * strafeDir;
+      const enemyStunned = scene.enemy.hitstun > 0.25;
+      const targetDist = enemyStunned
+        ? 54
+        : chipCtx.localState.retreatTimer > 0
+          ? 92
+          : 78;
+
+      if (scene.enemyDist < targetDist - 6) {
+        return {
+          moveX: -scene.dirToEnemyX * 0.82 + perpX * 0.56,
+          moveY: -scene.dirToEnemyY * 0.82 + perpY * 0.56,
+        };
+      }
+      if (scene.enemyDist > targetDist + 10) {
+        return {
+          moveX: scene.dirToEnemyX * 0.72 + perpX * 0.58,
+          moveY: scene.dirToEnemyY * 0.72 + perpY * 0.58,
+        };
+      }
+      return {
+        moveX: perpX * 0.88 - scene.dirToEnemyX * 0.12,
+        moveY: perpY * 0.88 - scene.dirToEnemyY * 0.12,
+      };
+    },
+  };
+}
+
 function makeCondNearEdgeChip(grade: number): ConditionChip {
   const baseChipId = ChipId.CondNearEdge;
   const id = getGradedChipId(baseChipId, grade);
@@ -373,6 +627,123 @@ function makeCondEnemyNotBlockingChip(grade: number): ConditionChip {
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
     evaluate: (scene) =>
       !(scene.enemy.action === 'block' && scene.enemy.actionPhase === 'active'),
+  };
+}
+
+function makeCondEnemyNearEdgeChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyNearEdge;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const distLimit = scaleAt(SCALING.condEnemyNearEdgeDist, grade);
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    baseChance,
+    rerollCooldown: roundTo2(0.2 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => {
+      const enemyDistToEdge = Math.max(0, scene.arenaRadius - scene.enemyCenterDist);
+      return enemyDistToEdge < distLimit && scene.enemyCenterDist > 0.001;
+    },
+  };
+}
+
+const ENEMY_FAR_DIST = 105;
+
+function makeCondEnemyFarChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyFar;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    baseChance,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => scene.enemyDist > ENEMY_FAR_DIST,
+  };
+}
+
+function makeCondLowHpChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondLowHp;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    baseChance,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => scene.self.hp <= 4,
+  };
+}
+
+function makeCondEnemyLowHpChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyLowHp;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    baseChance,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) => scene.enemy.hp <= 2,
+  };
+}
+
+function makeCondAlwaysChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondAlways;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
+  const cooldownCost = scaleAt(SCALING.condAlwaysCdCost, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost,
+    baseChance,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: () => true,
   };
 }
 
@@ -583,6 +954,76 @@ function makeActJabChip(grade: number): ActionChip {
   };
 }
 
+const ACT_QUICK_JAB_BASE_GRADE = 1;
+
+function makeActQuickJabChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActQuickJab;
+  const id = getGradedChipId(baseChipId, grade, ACT_QUICK_JAB_BASE_GRADE);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE
+      ? getGradedChipId(baseChipId, grade + 1, ACT_QUICK_JAB_BASE_GRADE)
+      : undefined;
+  const cdMult = scaleAt(SCALING.quickJabCooldownMult, grade);
+  const windupMult = scaleAt(SCALING.quickJabWindupMult, grade);
+  const kbMult = scaleAt(SCALING.quickJabKnockbackMult, grade);
+  const cooldownCost = roundTo2(ABILITY_SPECS.jab.cooldown * cdMult);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    ability: 'jab',
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
+    canExecute: (scene) => canFighterExecuteAbility(scene, 'jab'),
+    modifyAbilitySpec: (spec: AbilitySpec): AbilitySpec => ({
+      ...spec,
+      windup: roundTo2(spec.windup * windupMult),
+      cooldown: roundTo2(spec.cooldown * cdMult),
+      knockback: Math.round(spec.knockback * kbMult),
+    }),
+    execute: () => ({ ability: 'jab' }),
+  };
+}
+
+const ACT_HEAVY_SMASH_BASE_GRADE = 1;
+
+function makeActHeavySmashChip(grade: number): ActionChip {
+  const baseChipId = ChipId.ActHeavySmash;
+  const id = getGradedChipId(baseChipId, grade, ACT_HEAVY_SMASH_BASE_GRADE);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE
+      ? getGradedChipId(baseChipId, grade + 1, ACT_HEAVY_SMASH_BASE_GRADE)
+      : undefined;
+  const cdMult = scaleAt(SCALING.heavySmashCooldownMult, grade);
+  const windupMult = scaleAt(SCALING.heavySmashWindupMult, grade);
+  const kbMult = scaleAt(SCALING.heavySmashKnockbackMult, grade);
+  const damage = scaleAt(SCALING.heavySmashDamageByGrade, grade);
+  const cooldownCost = roundTo2(ABILITY_SPECS.push.cooldown * cdMult);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'action',
+    grade,
+    cooldownCost,
+    ability: 'push',
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
+    canExecute: (scene) => canFighterExecuteAbility(scene, 'push'),
+    modifyAbilitySpec: (spec: AbilitySpec): AbilitySpec => ({
+      ...spec,
+      windup: roundTo2(spec.windup * windupMult),
+      cooldown: roundTo2(spec.cooldown * cdMult),
+      knockback: Math.round(spec.knockback * kbMult),
+      damage,
+    }),
+    execute: () => ({ ability: 'push' }),
+  };
+}
+
 const ACT_GOD_MODE_BASE_GRADE = 1;
 
 function makeActGodModeChip(grade: number): ActionChip {
@@ -624,9 +1065,26 @@ function makeActGodModeChip(grade: number): ActionChip {
   };
 }
 
+const ATTACK_BASE_ACTIONS: ReadonlySet<string> = new Set([
+  ChipId.ActJab,
+  ChipId.ActQuickJab,
+  ChipId.ActPush,
+  ChipId.ActHeavySmash,
+]);
+
 const ENERGY_SIPHON_ALLOWED_BASE_ACTIONS: ReadonlySet<string> = new Set([
   ChipId.ActJab,
+  ChipId.ActQuickJab,
   ChipId.ActPush,
+  ChipId.ActHeavySmash,
+  ChipId.ActBlock,
+]);
+
+const SHOCK_CAPACITOR_ALLOWED_BASE_ACTIONS: ReadonlySet<string> = new Set([
+  ChipId.ActJab,
+  ChipId.ActQuickJab,
+  ChipId.ActPush,
+  ChipId.ActHeavySmash,
   ChipId.ActBlock,
 ]);
 
@@ -685,25 +1143,232 @@ function makeModEnergySiphonChip(grade: number): ModifierChip {
   };
 }
 
+function makeModHeavyImpactChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModHeavyImpact;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const kbMult = scaleAt(SCALING.heavyImpactKbMult, grade);
+  const cooldownCost = scaleAt(SCALING.heavyImpactCdCost, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'modifier', grade, baseChipId)) return false;
+      const actionIds = slotCtx.linkedChipIds.action ?? [];
+      return actionIds.some((actId) => ATTACK_BASE_ACTIONS.has(getBaseChipId(actId)));
+    },
+    modifyAbilitySpec: (spec: AbilitySpec, ability: AbilityType): AbilitySpec => {
+      if (ability !== 'jab' && ability !== 'push') return spec;
+      return {
+        ...spec,
+        knockback: Math.round(spec.knockback * kbMult),
+        blockedKnockback: Math.round(spec.blockedKnockback * kbMult),
+      };
+    },
+  };
+}
+
+function makeModOverclockChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModOverclock;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cooldownMult = scaleAt(SCALING.overclockCdMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost: 0,
+    cooldownMult,
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'modifier', grade, baseChipId),
+    modifyAbilitySpec: (spec: AbilitySpec): AbilitySpec => ({
+      ...spec,
+      cooldown: roundTo2(spec.cooldown * cooldownMult),
+    }),
+  };
+}
+
+function makeModExtendedReachChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModExtendedReach;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const reachMult = scaleAt(SCALING.extendedReachMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost: 0,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'modifier', grade, baseChipId)) return false;
+      const actionIds = slotCtx.linkedChipIds.action ?? [];
+      return actionIds.some((actId) => ATTACK_BASE_ACTIONS.has(getBaseChipId(actId)));
+    },
+    modifyAbilitySpec: (spec: AbilitySpec, ability: AbilityType): AbilitySpec => {
+      if (ability !== 'jab' && ability !== 'push') return spec;
+      return {
+        ...spec,
+        reach: Math.round(spec.reach * reachMult),
+      };
+    },
+  };
+}
+
+function makeModNanoPatchChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModNanoPatch;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const cooldownCost = scaleAt(SCALING.nanoPatchCdCost, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'modifier', grade, baseChipId)) return false;
+      const actionIds = slotCtx.linkedChipIds.action ?? [];
+      return hasFamilyChip(actionIds, ChipId.ActBlock);
+    },
+    onActionOutcome: (ctx) => {
+      if (ctx.ability !== 'block' || ctx.outcome !== 'success') return;
+      if (ctx.actor.hp > 0 && ctx.actor.hp < MAX_HP && ctx.actor.hp % 2 === 1) {
+        ctx.actor.hp += 1;
+      }
+    },
+  };
+}
+
+const MOD_SHOCK_CAPACITOR_BASE_GRADE = 1;
+
+function makeModShockCapacitorChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModShockCapacitor;
+  const id = getGradedChipId(baseChipId, grade, MOD_SHOCK_CAPACITOR_BASE_GRADE);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE
+      ? getGradedChipId(baseChipId, grade + 1, MOD_SHOCK_CAPACITOR_BASE_GRADE)
+      : undefined;
+  const stunMult = scaleAt(SCALING.shockCapStunMult, grade);
+  const cooldownCost = scaleAt(SCALING.shockCapCdCost, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'modifier', grade, baseChipId)) return false;
+      const actionIds = slotCtx.linkedChipIds.action ?? [];
+      return actionIds.some((actId) =>
+        SHOCK_CAPACITOR_ALLOWED_BASE_ACTIONS.has(getBaseChipId(actId)),
+      );
+    },
+    modifyAbilitySpec: (spec: AbilitySpec, ability: AbilityType): AbilitySpec => {
+      if (ability !== 'jab' && ability !== 'push') return spec;
+      return {
+        ...spec,
+        hitstun: roundTo2(spec.hitstun * stunMult),
+      };
+    },
+    onActionOutcome: (ctx) => {
+      if (ctx.ability !== 'block' || ctx.outcome !== 'success') return;
+      if (ctx.opponent.godMode) return;
+      ctx.opponent.hitstun = Math.max(
+        ctx.opponent.hitstun,
+        roundTo2(BLOCK_COUNTER_STUN * stunMult),
+      );
+    },
+  };
+}
+
+const MOD_GOD_RESONANCE_BASE_GRADE = 1;
+
+function makeModGodResonanceChip(grade: number): ModifierChip {
+  const baseChipId = ChipId.ModGodResonance;
+  const id = getGradedChipId(baseChipId, grade, MOD_GOD_RESONANCE_BASE_GRADE);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE
+      ? getGradedChipId(baseChipId, grade + 1, MOD_GOD_RESONANCE_BASE_GRADE)
+      : undefined;
+  const drainMult = scaleAt(SCALING.godResonanceDrainMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'modifier',
+    grade,
+    cooldownCost: 0,
+    canEquip: (slotCtx) => {
+      if (!canEquipStandard(slotCtx, 'modifier', grade, baseChipId)) return false;
+      const actionIds = slotCtx.linkedChipIds.action ?? [];
+      return hasFamilyChip(actionIds, ChipId.ActGodMode);
+    },
+    modifyExecution: (_scene, _chipCtx, result) => {
+      if (!result.activateGodMode) return result;
+      return {
+        ...result,
+        godPassiveDrainMult:
+          result.godPassiveDrainMult !== undefined
+            ? Math.min(result.godPassiveDrainMult, drainMult)
+            : drainMult,
+      };
+    },
+  };
+}
+
 function buildChipRegistry(): Record<string, ChipDefinition> {
   const factories: Array<{
     make: (grade: number) => ChipDefinition;
     minGrade?: number;
   }> = [
     { make: makeMoveDefaultChip },
+    { make: makeMoveBrawlerChip },
+    { make: makeMoveSumoChip },
+    { make: makeMoveDefensiveChip },
     { make: makeCondNearEdgeChip },
+    { make: makeCondEnemyNearEdgeChip },
     { make: makeCondEnemyWindupChip },
     { make: makeCondEnemyStunnedChip },
     { make: makeCondEnemyInRangeChip },
     { make: makeCondEnemyNotBlockingChip },
+    { make: makeCondEnemyFarChip },
+    { make: makeCondLowHpChip },
+    { make: makeCondEnemyLowHpChip },
+    { make: makeCondAlwaysChip },
     { make: makeCondPrevCellOnCooldownChip },
     { make: makeCondGodReadyChip, minGrade: COND_GOD_READY_BASE_GRADE },
     { make: makeActDashChip },
     { make: makeActBlockChip },
     { make: makeActPushChip },
     { make: makeActJabChip },
+    { make: makeActQuickJabChip, minGrade: ACT_QUICK_JAB_BASE_GRADE },
+    { make: makeActHeavySmashChip, minGrade: ACT_HEAVY_SMASH_BASE_GRADE },
     { make: makeActGodModeChip, minGrade: ACT_GOD_MODE_BASE_GRADE },
     { make: makeModEnergySiphonChip },
+    { make: makeModHeavyImpactChip },
+    { make: makeModOverclockChip },
+    { make: makeModExtendedReachChip },
+    { make: makeModNanoPatchChip },
+    { make: makeModShockCapacitorChip, minGrade: MOD_SHOCK_CAPACITOR_BASE_GRADE },
+    { make: makeModGodResonanceChip, minGrade: MOD_GOD_RESONANCE_BASE_GRADE },
   ];
 
   const registry: Record<string, ChipDefinition> = {};

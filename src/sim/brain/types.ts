@@ -15,19 +15,35 @@ export type ActionOutcome = 'success' | 'failed';
 
 export const ChipId = {
   MoveDefault: 'move_default',
+  MoveBrawler: 'move_brawler',
+  MoveSumo: 'move_sumo',
+  MoveDefensive: 'move_defensive',
   CondNearEdge: 'cond_near_edge',
+  CondEnemyNearEdge: 'cond_enemy_near_edge',
   CondEnemyWindup: 'cond_enemy_windup',
   CondEnemyStunned: 'cond_enemy_stunned',
   CondEnemyInRange: 'cond_enemy_in_range',
   CondEnemyNotBlocking: 'cond_enemy_not_blocking',
+  CondEnemyFar: 'cond_enemy_far',
+  CondLowHp: 'cond_low_hp',
+  CondEnemyLowHp: 'cond_enemy_low_hp',
+  CondAlways: 'cond_always',
   CondPrevCellOnCooldown: 'cond_prev_cell_on_cooldown',
   CondGodReady: 'cond_god_ready',
   ActDash: 'act_dash',
   ActBlock: 'act_block',
   ActPush: 'act_push',
   ActJab: 'act_jab',
+  ActQuickJab: 'act_quick_jab',
+  ActHeavySmash: 'act_heavy_smash',
   ActGodMode: 'act_god_mode',
   ModEnergySiphon: 'mod_energy_siphon',
+  ModHeavyImpact: 'mod_heavy_impact',
+  ModOverclock: 'mod_overclock',
+  ModExtendedReach: 'mod_extended_reach',
+  ModNanoPatch: 'mod_nano_patch',
+  ModShockCapacitor: 'mod_shock_capacitor',
+  ModGodResonance: 'mod_god_resonance',
 } as const;
 
 export type KnownChipId = (typeof ChipId)[keyof typeof ChipId];
@@ -104,6 +120,7 @@ export interface ActionExecutionResult {
   activateGodMode?: boolean;
   moveOverride?: { x: number; y: number };
   godBlastKbMult?: number;
+  godPassiveDrainMult?: number;
 }
 
 export interface ActionOutcomeContext {
@@ -143,6 +160,8 @@ export interface ActionChip extends BaseChipDefinition {
 
 export interface ModifierChip extends BaseChipDefinition {
   readonly kind: 'modifier';
+  /** Optional multiplier applied to the brain cell's total cooldown (e.g. 0.90 = -10% CD) */
+  readonly cooldownMult?: number;
   modifyExecution?: (
     scene: BrainSceneContext,
     chipCtx: ChipRuntimeContext,

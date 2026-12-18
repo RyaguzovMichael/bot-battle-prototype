@@ -170,6 +170,7 @@ export function createInitialSimState(): SimState {
     godMode: false,
     godActivationTimer: 0,
     godBlastKbMult: 1,
+    godPassiveDrainMult: 1,
   };
 }
 
@@ -198,6 +199,7 @@ export function resetRound(state: SimState, resetScores = false): void {
     state.godMode = false;
     state.godActivationTimer = 0;
     state.godBlastKbMult = 1;
+    state.godPassiveDrainMult = 1;
   } else {
     if (state.roundOver) {
       state.roundNumber += 1;
@@ -440,6 +442,10 @@ function tryActivateGodMode(
   state.godBlastKbMult =
     typeof blueCmd.godBlastKbMult === 'number' && blueCmd.godBlastKbMult > 0
       ? blueCmd.godBlastKbMult
+      : 1;
+  state.godPassiveDrainMult =
+    typeof blueCmd.godPassiveDrainMult === 'number' && blueCmd.godPassiveDrainMult >= 0
+      ? blueCmd.godPassiveDrainMult
       : 1;
 
   state.blue.vx = 0;
@@ -694,13 +700,17 @@ export function stepSim(
   resolveBodyCollision(state.blue, state.red);
 
   if (state.godMode) {
-    state.energy = Math.max(0, state.energy - GOD_PASSIVE_DRAIN_PER_SEC * SIM_DT);
+    state.energy = Math.max(
+      0,
+      state.energy - GOD_PASSIVE_DRAIN_PER_SEC * state.godPassiveDrainMult * SIM_DT,
+    );
     if (blueStep.startedAbility && state.blue.godMode) {
       state.energy = Math.max(0, state.energy - GOD_ACTION_ENERGY_COST);
     }
     if (state.energy <= 0) {
       state.energy = 0;
       state.godMode = false;
+      state.godPassiveDrainMult = 1;
       state.blue.godMode = false;
       events.push({ type: 'god_mode_end' });
     }

@@ -421,6 +421,16 @@ export class ModifierSlotRunner {
     }
     return total;
   }
+
+  getCooldownMultiplier(): number {
+    let mult = 1;
+    for (const chip of this.chips) {
+      if (typeof chip.cooldownMult === 'number' && chip.cooldownMult > 0) {
+        mult *= chip.cooldownMult;
+      }
+    }
+    return mult;
+  }
 }
 
 export interface CellExecutionOutput {
@@ -498,7 +508,9 @@ export class BrainCellRunner {
       this.conditionRunner.getTotalCooldownCost() +
       this.actionRunner.getTotalCooldownCost() +
       this.modifierRunner.getTotalCooldownCost();
-    const mult = getActionSlotCooldownMult(this.config.actionSlot.grade);
+    const mult =
+      getActionSlotCooldownMult(this.config.actionSlot.grade) *
+      this.modifierRunner.getCooldownMultiplier();
     return Math.max(0, Math.round(raw * mult * 1000) / 1000);
   }
 

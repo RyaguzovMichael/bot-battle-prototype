@@ -129,22 +129,32 @@ interface RawVisualsYaml {
 
 export interface EconomyChipGradeScaling {
   readonly moveSpeedMult: readonly number[];
+  readonly moveBrawlerSpeedMult: readonly number[];
   readonly moveEdgeDist: readonly number[];
   readonly condBaseChance: readonly number[];
   readonly condRerollMult: readonly number[];
   readonly condNearEdgeDist: readonly number[];
+  readonly condEnemyNearEdgeDist: readonly number[];
   readonly condWindupDist: readonly number[];
   readonly condWindupWindowMult: readonly number[];
   readonly condStunnedMinSec: readonly number[];
   readonly condStunnedDist: readonly number[];
   readonly condCascadeCdDelta: readonly number[];
+  readonly condAlwaysCdCost: readonly number[];
   readonly jabCooldownMult: readonly number[];
   readonly jabReachBonus: readonly number[];
   readonly jabKnockbackMult: readonly number[];
   readonly jabDamageByGrade: readonly number[];
+  readonly quickJabCooldownMult: readonly number[];
+  readonly quickJabWindupMult: readonly number[];
+  readonly quickJabKnockbackMult: readonly number[];
   readonly pushCooldownMult: readonly number[];
   readonly pushKnockbackMult: readonly number[];
   readonly pushBlockedKbMult: readonly number[];
+  readonly heavySmashCooldownMult: readonly number[];
+  readonly heavySmashWindupMult: readonly number[];
+  readonly heavySmashKnockbackMult: readonly number[];
+  readonly heavySmashDamageByGrade: readonly number[];
   readonly blockCooldownMult: readonly number[];
   readonly blockActiveMult: readonly number[];
   readonly dashCooldownMult: readonly number[];
@@ -153,6 +163,14 @@ export interface EconomyChipGradeScaling {
   readonly godBlastKbMult: readonly number[];
   readonly energySiphonGainMult: readonly number[];
   readonly energySiphonCdCost: readonly number[];
+  readonly heavyImpactKbMult: readonly number[];
+  readonly heavyImpactCdCost: readonly number[];
+  readonly overclockCdMult: readonly number[];
+  readonly extendedReachMult: readonly number[];
+  readonly nanoPatchCdCost: readonly number[];
+  readonly shockCapStunMult: readonly number[];
+  readonly shockCapCdCost: readonly number[];
+  readonly godResonanceDrainMult: readonly number[];
 }
 
 export interface EconomyConfig {
