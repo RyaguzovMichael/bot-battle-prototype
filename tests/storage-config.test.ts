@@ -179,8 +179,83 @@ test('v2 to v3 migration initializes credits while preserving brain and inventor
   assert.equal(loaded.brain.cells.length, 4);
 
   const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
-  assert.equal(persisted.ver, 3);
+  assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
   assert.equal(persisted.data.credits, ECONOMY_CONFIG.startingCredits);
+});
+
+test('v3 to v4 migration initializes stats and seeds godModeActivations from first_god_mode_used', () => {
+  const storage = createMemoryStorage();
+  const v3Payload = createDefaultPlayerState() as Record<string, unknown>;
+  v3Payload.completedAchievements = ['first_god_mode_used'];
+  delete v3Payload.stats;
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 3, data: v3Payload }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.deepEqual(loaded.stats, { godModeActivations: 1, godModeKills: 0 });
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
+});
+
+test('v3 to v4 migration remaps legacy cond_god_ready_g1 and act_god_mode_g1 IDs to base Tier-1 IDs', () => {
+  const storage = createMemoryStorage();
+  const v3Payload = createDefaultPlayerState();
+  v3Payload.inventory[`${ChipId.CondGodReady}_g1`] = 1;
+  v3Payload.inventory[`${ChipId.ActGodMode}_g1`] = 1;
+  v3Payload.brain.cells[0].conditionSlot.grade = 1;
+  v3Payload.brain.cells[0].actionSlot.grade = 1;
+  delete v3Payload.brain.cells[0].conditionSlot.socketGrades;
+  delete v3Payload.brain.cells[0].actionSlot.socketGrades;
+  v3Payload.brain.cells[0].conditionSlot.chipIds = [`${ChipId.CondGodReady}_g1`, null];
+  v3Payload.brain.cells[0].actionSlot.chipIds = [`${ChipId.ActGodMode}_g1`];
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 3, data: v3Payload }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.equal(loaded.inventory[ChipId.CondGodReady], 1);
+  assert.equal(loaded.inventory[ChipId.ActGodMode], 1);
+  assert.equal(loaded.inventory[`${ChipId.CondGodReady}_g1`], undefined);
+  assert.equal(loaded.inventory[`${ChipId.ActGodMode}_g1`], undefined);
+  assert.equal(loaded.brain.cells[0].conditionSlot.chipIds[0], ChipId.CondGodReady);
+  assert.equal(loaded.brain.cells[0].actionSlot.chipIds[0], ChipId.ActGodMode);
+});
+
+test('v4 to v5 migration unlocks cond_enemy_not_blocking in shop', () => {
+  const storage = createMemoryStorage();
+  const v4Payload = createDefaultPlayerState();
+  v4Payload.unlockedChipIds = v4Payload.unlockedChipIds.filter(
+    (id) => id !== ChipId.CondEnemyNotBlocking,
+  );
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 4, data: v4Payload }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.CondEnemyNotBlocking), true);
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
+});
+
+test('v5 to v6 migration populates per-socket grades from legacy slot grade', () => {
+  const storage = createMemoryStorage();
+  const v5Payload = createDefaultPlayerState();
+  v5Payload.brain.cells[0].conditionSlot.grade = 2;
+  v5Payload.brain.cells[0].conditionSlot.chipIds = [ChipId.CondNearEdge, null, null];
+  delete v5Payload.brain.cells[0].conditionSlot.socketGrades;
+  storage.setItem(
+    GAME_DATA_STORAGE_KEY,
+    JSON.stringify({ ver: 5, data: v5Payload }),
+  );
+
+  const loaded = loadGameData(storage);
+  assert.deepEqual(loaded.brain.cells[0].conditionSlot.socketGrades, [2, 2, 2]);
+  const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
+  assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
 });
 
 test('loadGameData clamps negative credits to zero', () => {
@@ -278,6 +353,17 @@ test('resetGameData overwrites saved progress with a fresh new-player default st
   assert.equal(reloaded.energy, MAX_ENERGY);
   assert.equal(reloaded.inventory[ChipId.ModEnergySiphon], undefined);
   assert.deepEqual(reloaded.completedAchievements, []);
+});
+
+test('resetGameData resets player unlock stats to zero', () => {
+  const storage = createMemoryStorage();
+  const modified = createDefaultPlayerState();
+  modified.stats.godModeActivations = 4;
+  modified.stats.godModeKills = 37;
+  saveGameData(modified, storage);
+
+  const fresh = resetGameData(storage);
+  assert.deepEqual(fresh.stats, { godModeActivations: 0, godModeKills: 0 });
 });
 
 test('parseYaml parses nested maps, numbers, booleans, strings, and inline arrays', () => {

@@ -35,9 +35,18 @@ function roundTo2(val: number): number {
   return Math.round(val * 100) / 100;
 }
 
-export function getGradedChipId(baseChipId: string, grade: number): string {
+export function getGradedChipId(
+  baseChipId: string,
+  grade: number,
+  baseGrade = 0,
+): string {
   const safeGrade = Math.max(0, Math.floor(grade));
-  return safeGrade <= 0 ? baseChipId : `${baseChipId}_g${safeGrade}`;
+  const safeBaseGrade = Math.max(0, Math.floor(baseGrade));
+  return safeGrade <= safeBaseGrade ? baseChipId : `${baseChipId}_g${safeGrade}`;
+}
+
+export function isBaseChip(chip: ChipDefinition): boolean {
+  return chip.id === (chip.baseChipId ?? chip.id);
 }
 
 export function getBaseChipId(
@@ -240,7 +249,7 @@ function makeCondNearEdgeChip(grade: number): ConditionChip {
   const upgradeTargetId =
     grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
   const distLimit = scaleAt(SCALING.condNearEdgeDist, grade);
-  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
   const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
   return {
@@ -250,7 +259,7 @@ function makeCondNearEdgeChip(grade: number): ConditionChip {
     kind: 'condition',
     grade,
     cooldownCost: 0,
-    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    baseChance,
     rerollCooldown: roundTo2(0.2 * rerollMult),
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
     evaluate: (scene) => scene.distToEdge < distLimit && scene.myCenterDist > 0.001,
@@ -264,7 +273,7 @@ function makeCondEnemyWindupChip(grade: number): ConditionChip {
     grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
   const distLimit = scaleAt(SCALING.condWindupDist, grade);
   const windowMult = scaleAt(SCALING.condWindupWindowMult, grade);
-  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
   const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
   return {
@@ -274,7 +283,7 @@ function makeCondEnemyWindupChip(grade: number): ConditionChip {
     kind: 'condition',
     grade,
     cooldownCost: 0,
-    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    baseChance,
     rerollCooldown: roundTo2(0.35 * rerollMult),
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
     evaluate: (scene) => {
@@ -302,7 +311,7 @@ function makeCondEnemyStunnedChip(grade: number): ConditionChip {
     grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
   const minStun = scaleAt(SCALING.condStunnedMinSec, grade);
   const distLimit = scaleAt(SCALING.condStunnedDist, grade);
-  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
   const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
   return {
@@ -312,7 +321,7 @@ function makeCondEnemyStunnedChip(grade: number): ConditionChip {
     kind: 'condition',
     grade,
     cooldownCost: 0,
-    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    baseChance,
     rerollCooldown: roundTo2(0.25 * rerollMult),
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
     evaluate: (scene) =>
@@ -320,13 +329,14 @@ function makeCondEnemyStunnedChip(grade: number): ConditionChip {
   };
 }
 
+const ENEMY_IN_ATTACK_RANGE_DIST = 64;
+
 function makeCondEnemyInRangeChip(grade: number): ConditionChip {
   const baseChipId = ChipId.CondEnemyInRange;
   const id = getGradedChipId(baseChipId, grade);
   const upgradeTargetId =
     grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
-  const distLimit = scaleAt(SCALING.condInRangeDist, grade);
-  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
   const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
   return {
@@ -336,14 +346,33 @@ function makeCondEnemyInRangeChip(grade: number): ConditionChip {
     kind: 'condition',
     grade,
     cooldownCost: 0,
-    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    baseChance,
     rerollCooldown: roundTo2(0.25 * rerollMult),
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
-    evaluate: (scene) => {
-      const enemyBlocking =
-        scene.enemy.action === 'block' && scene.enemy.actionPhase === 'active';
-      return !enemyBlocking && scene.enemyDist < distLimit;
-    },
+    evaluate: (scene) => scene.enemyDist < ENEMY_IN_ATTACK_RANGE_DIST,
+  };
+}
+
+function makeCondEnemyNotBlockingChip(grade: number): ConditionChip {
+  const baseChipId = ChipId.CondEnemyNotBlocking;
+  const id = getGradedChipId(baseChipId, grade);
+  const upgradeTargetId =
+    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
+  const rerollMult = scaleAt(SCALING.condRerollMult, grade);
+
+  return {
+    id,
+    baseChipId,
+    upgradeTargetId,
+    kind: 'condition',
+    grade,
+    cooldownCost: 0,
+    baseChance,
+    rerollCooldown: roundTo2(0.25 * rerollMult),
+    canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
+    evaluate: (scene) =>
+      !(scene.enemy.action === 'block' && scene.enemy.actionPhase === 'active'),
   };
 }
 
@@ -353,7 +382,7 @@ function makeCondPrevCellOnCooldownChip(grade: number): ConditionChip {
   const upgradeTargetId =
     grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
   const cdDelta = scaleAt(SCALING.condCascadeCdDelta, grade);
-  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
   const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
   return {
@@ -363,7 +392,7 @@ function makeCondPrevCellOnCooldownChip(grade: number): ConditionChip {
     kind: 'condition',
     grade,
     cooldownCost: cdDelta,
-    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    baseChance,
     rerollCooldown: roundTo2(0.2 * rerollMult),
     canEquip: (slotCtx) =>
       canEquipStandard(slotCtx, 'condition', grade, baseChipId) &&
@@ -377,12 +406,16 @@ function makeCondPrevCellOnCooldownChip(grade: number): ConditionChip {
   };
 }
 
+const COND_GOD_READY_BASE_GRADE = 1;
+
 function makeCondGodReadyChip(grade: number): ConditionChip {
   const baseChipId = ChipId.CondGodReady;
-  const id = getGradedChipId(baseChipId, grade);
+  const id = getGradedChipId(baseChipId, grade, COND_GOD_READY_BASE_GRADE);
   const upgradeTargetId =
-    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
-  const chanceMult = scaleAt(SCALING.condChanceMult, grade);
+    grade < MAX_CHIP_GRADE
+      ? getGradedChipId(baseChipId, grade + 1, COND_GOD_READY_BASE_GRADE)
+      : undefined;
+  const baseChance = scaleAt(SCALING.condBaseChance, grade);
   const rerollMult = scaleAt(SCALING.condRerollMult, grade);
 
   return {
@@ -392,7 +425,7 @@ function makeCondGodReadyChip(grade: number): ConditionChip {
     kind: 'condition',
     grade,
     cooldownCost: 0,
-    chanceMultiplier: grade > 0 ? chanceMult : undefined,
+    baseChance,
     rerollCooldown: roundTo2(0.25 * rerollMult),
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'condition', grade, baseChipId),
     evaluate: (scene) => !scene.godMode && scene.energy >= MAX_ENERGY,
@@ -458,7 +491,6 @@ function makeActBlockChip(grade: number): ActionChip {
     grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
   const cdMult = scaleAt(SCALING.blockCooldownMult, grade);
   const activeMult = scaleAt(SCALING.blockActiveMult, grade);
-  const chanceMult = scaleAt(SCALING.blockChanceMult, grade);
   const cooldownCost = roundTo2(ABILITY_SPECS.block.cooldown * cdMult);
 
   return {
@@ -468,7 +500,6 @@ function makeActBlockChip(grade: number): ActionChip {
     kind: 'action',
     grade,
     cooldownCost,
-    chanceMultiplier: chanceMult,
     ability: 'block',
     canEquip: (slotCtx) => canEquipStandard(slotCtx, 'action', grade, baseChipId),
     canExecute: (scene) => canFighterExecuteAbility(scene, 'block'),
@@ -552,11 +583,15 @@ function makeActJabChip(grade: number): ActionChip {
   };
 }
 
+const ACT_GOD_MODE_BASE_GRADE = 1;
+
 function makeActGodModeChip(grade: number): ActionChip {
   const baseChipId = ChipId.ActGodMode;
-  const id = getGradedChipId(baseChipId, grade);
+  const id = getGradedChipId(baseChipId, grade, ACT_GOD_MODE_BASE_GRADE);
   const upgradeTargetId =
-    grade < MAX_CHIP_GRADE ? getGradedChipId(baseChipId, grade + 1) : undefined;
+    grade < MAX_CHIP_GRADE
+      ? getGradedChipId(baseChipId, grade + 1, ACT_GOD_MODE_BASE_GRADE)
+      : undefined;
   const cooldownCost = scaleAt(SCALING.godModeCooldownByGrade, grade);
   const godBlastKbMult = scaleAt(SCALING.godBlastKbMult, grade);
 
@@ -651,26 +686,30 @@ function makeModEnergySiphonChip(grade: number): ModifierChip {
 }
 
 function buildChipRegistry(): Record<string, ChipDefinition> {
-  const factories: Array<(grade: number) => ChipDefinition> = [
-    makeMoveDefaultChip,
-    makeCondNearEdgeChip,
-    makeCondEnemyWindupChip,
-    makeCondEnemyStunnedChip,
-    makeCondEnemyInRangeChip,
-    makeCondPrevCellOnCooldownChip,
-    makeCondGodReadyChip,
-    makeActDashChip,
-    makeActBlockChip,
-    makeActPushChip,
-    makeActJabChip,
-    makeActGodModeChip,
-    makeModEnergySiphonChip,
+  const factories: Array<{
+    make: (grade: number) => ChipDefinition;
+    minGrade?: number;
+  }> = [
+    { make: makeMoveDefaultChip },
+    { make: makeCondNearEdgeChip },
+    { make: makeCondEnemyWindupChip },
+    { make: makeCondEnemyStunnedChip },
+    { make: makeCondEnemyInRangeChip },
+    { make: makeCondEnemyNotBlockingChip },
+    { make: makeCondPrevCellOnCooldownChip },
+    { make: makeCondGodReadyChip, minGrade: COND_GOD_READY_BASE_GRADE },
+    { make: makeActDashChip },
+    { make: makeActBlockChip },
+    { make: makeActPushChip },
+    { make: makeActJabChip },
+    { make: makeActGodModeChip, minGrade: ACT_GOD_MODE_BASE_GRADE },
+    { make: makeModEnergySiphonChip },
   ];
 
   const registry: Record<string, ChipDefinition> = {};
-  for (let grade = 0; grade <= MAX_CHIP_GRADE; grade++) {
-    for (const makeChip of factories) {
-      const chip = makeChip(grade);
+  for (const { make, minGrade = 0 } of factories) {
+    for (let grade = minGrade; grade <= MAX_CHIP_GRADE; grade++) {
+      const chip = make(grade);
       registry[chip.id] = chip;
     }
   }
@@ -683,7 +722,7 @@ export function getBaseChipIds(
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
 ): string[] {
   return Object.values(registry)
-    .filter((chip) => chip.grade === 0)
+    .filter((chip) => isBaseChip(chip))
     .map((chip) => chip.id);
 }
 

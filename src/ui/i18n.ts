@@ -12,7 +12,6 @@ export interface TranslationStrings {
   'menu.sound': string;
   'menu.soundOn': string;
   'menu.soundOff': string;
-  'menu.resetMatch': string;
   'menu.resetProgress': string;
   'confirm.resetProgressTitle': string;
   'confirm.resetProgressBody': string;
@@ -70,8 +69,6 @@ export interface TranslationStrings {
   'brain.slotStatChance': string;
   'brain.slotStatCooldown': string;
   'brain.slotSocketsAndOr': string;
-  'shop.cat.cells': string;
-  'shop.newCellDesc': string;
   'ctx.upgradeSlot': string;
   'info.nextGradeTitle': string;
   'info.upgradeBtn': string;
@@ -104,8 +101,13 @@ export interface TranslationStrings {
   'brain.colCond': string;
   'brain.colAct': string;
   'brain.colMod': string;
+  'brain.colCondFull': string;
+  'brain.colActFull': string;
+  'brain.colModFull': string;
   'brain.cellLabel': string;
   'brain.emptySlot': string;
+  'brain.operatorAnd': string;
+  'brain.operatorOr': string;
   'brain.operatorTitle': string;
   'brain.moveCellUp': string;
   'brain.moveCellDown': string;
@@ -161,6 +163,9 @@ export interface TranslationStrings {
   'chip.cond_enemy_in_range.name': string;
   'chip.cond_enemy_in_range.short': string;
   'chip.cond_enemy_in_range.detail': string;
+  'chip.cond_enemy_not_blocking.name': string;
+  'chip.cond_enemy_not_blocking.short': string;
+  'chip.cond_enemy_not_blocking.detail': string;
   'chip.cond_prev_cell_on_cooldown.name': string;
   'chip.cond_prev_cell_on_cooldown.short': string;
   'chip.cond_prev_cell_on_cooldown.detail': string;
@@ -210,7 +215,6 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.sound': 'Звук',
       'menu.soundOn': 'ВКЛ',
       'menu.soundOff': 'ВЫКЛ',
-      'menu.resetMatch': 'Рестарт боя (0 : 0)',
       'menu.resetProgress': 'Сбросить прогресс',
       'confirm.resetProgressTitle': 'СБРОС ПРОГРЕССА',
       'confirm.resetProgressBody':
@@ -256,7 +260,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'credits.label': 'КРЕДИТЫ',
       'credits.short': 'CR',
       'credits.notEnough': 'Мало CR',
-      'credits.max': 'MAX',
+      'credits.max': 'МАКС',
       'brain.buyCell': 'Новая ячейка',
       'brain.cellsMax': 'Макс. ячеек',
       'brain.slotUpgradeTitle': 'АПГРЕЙД СЛОТА',
@@ -267,9 +271,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'brain.slotStatSockets': 'Сокеты чипов',
       'brain.slotStatChance': 'Базовый шанс ячейки',
       'brain.slotStatCooldown': 'Множитель КД ячейки',
-      'brain.slotSocketsAndOr': '+ логика AND / OR',
-      'shop.cat.cells': 'ЯЧЕЙКИ МОЗГА',
-      'shop.newCellDesc': 'Добавляет пустую ячейку G0 в мозг.',
+      'brain.slotSocketsAndOr': '+ логика И / ИЛИ',
       'ctx.upgradeSlot': 'Апгрейд слота',
       'info.nextGradeTitle': 'СЛЕДУЮЩИЙ ГРЕЙД',
       'info.upgradeBtn': 'Апгрейд',
@@ -285,7 +287,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'stat.edgeSense': 'Реакция на край',
       'stat.range': 'Дистанция',
       'stat.reroll': 'Реролл',
-      'stat.chance': 'Шанс',
+      'stat.chance': 'Базовый шанс',
       'stat.energyGain': 'Заряд энергии',
       'stat.blastKb': 'Импульс взрыва',
       'stat.minStun': 'Мин. стан врага',
@@ -301,9 +303,14 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'brain.colCond': 'УСЛ',
       'brain.colAct': 'ДЕЙСТ',
       'brain.colMod': 'МОД',
+      'brain.colCondFull': 'УСЛОВИЕ',
+      'brain.colActFull': 'ДЕЙСТВИЕ',
+      'brain.colModFull': 'МОДИФИКАТОР',
       'brain.cellLabel': 'ЯЧЕЙКА',
       'brain.emptySlot': 'Пустой слот',
-      'brain.operatorTitle': 'Переключить логику AND / OR',
+      'brain.operatorAnd': 'И',
+      'brain.operatorOr': 'ИЛИ',
+      'brain.operatorTitle': 'Переключить логику И / ИЛИ',
       'brain.moveCellUp': 'Поднять ячейку выше',
       'brain.moveCellDown': 'Опустить ячейку ниже',
       'brain.dragCell': 'Перетащить ячейку для смены приоритета',
@@ -330,7 +337,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'ctx.info': 'Инфо',
       'info.title': 'О ЧИПЕ',
       'info.cooldownCost': 'Вклад в КД ячейки',
-      'info.chanceMult': 'Множитель шанса',
+      'info.chanceMult': 'Базовый шанс',
       'info.compatible': 'Совместимость',
       'info.owned': 'Всего в наличии',
       'info.equipped': 'Установлено в мозг',
@@ -349,19 +356,23 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_near_edge.name': 'У края арены',
       'chip.cond_near_edge.short': 'Срабатывает рядом с опасным краем арены.',
       'chip.cond_near_edge.detail':
-        'Возвращает true, когда дрон находится ближе 26 px от электрического края арены. Отлично подходит для защитного рывка к центру.',
+        'Срабатывает, когда дрон оказывается вплотную к электрическому краю арены. Отлично подходит для защитного рывка к центру.',
       'chip.cond_enemy_windup.name': 'Замах врага',
       'chip.cond_enemy_windup.short': 'Враг готовит удар вблизи.',
       'chip.cond_enemy_windup.detail':
-        'Возвращает true в окно перед попаданием вражеского Джеба или Толчка на дистанции < 72 px. Позволяет вовремя поднять щит или уклониться.',
+        'Срабатывает в окно перед попаданием вражеского Джеба или Толчка в ближнем бою. Позволяет вовремя поднять щит или уклониться.',
       'chip.cond_enemy_stunned.name': 'Враг в стане',
       'chip.cond_enemy_stunned.short': 'Соперник оглушён рядом с вами.',
       'chip.cond_enemy_stunned.detail':
-        'Возвращает true, пока у соперника осталось > 0.25 с оглушения и дистанция < 68 px. Идеально для добивающего Толчка.',
+        'Срабатывает, пока соперник оглушён рядом с вами. Идеально для добивающего Толчка.',
       'chip.cond_enemy_in_range.name': 'Враг в радиусе',
-      'chip.cond_enemy_in_range.short': 'Враг рядом и не держит щит.',
+      'chip.cond_enemy_in_range.short': 'Соперник находится в радиусе атаки.',
       'chip.cond_enemy_in_range.detail':
-        'Возвращает true на дистанции < 64 px, если у соперника в этот момент не активен энергощит.',
+        'Срабатывает, когда соперник находится в радиусе атаки. Можно комбинировать с чипом «Враг без щита» через логику И.',
+      'chip.cond_enemy_not_blocking.name': 'Враг без щита',
+      'chip.cond_enemy_not_blocking.short': 'У соперника не активен энергощит.',
+      'chip.cond_enemy_not_blocking.detail':
+        'Возвращает true, пока у соперника не поднят энергощит. Комбинируется с «Враг в радиусе» через логику И, чтобы не бить в блок.',
       'chip.cond_prev_cell_on_cooldown.name': 'Каскад КД',
       'chip.cond_prev_cell_on_cooldown.short': 'Ячейка выше находится на откате.',
       'chip.cond_prev_cell_on_cooldown.detail':
@@ -371,7 +382,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_god_ready.short': 'Шкала режима Бога полностью заряжена.',
       'chip.cond_god_ready.detail':
         'Возвращает true, когда энергия достигла 100% и режим Бога ещё не активен. Необходим для установки чипа активации режима Бога.',
-      'chip.cond_god_ready.unlock': 'Будет открываться за достижения в будущих обновлениях.',
+      'chip.cond_god_ready.unlock': 'Активируйте режим Бога 5 раз.',
       'chip.act_dash.name': 'Рывок',
       'chip.act_dash.short': 'Быстрый рывок от края или в сторону.',
       'chip.act_dash.detail':
@@ -379,7 +390,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_block.name': 'Энергощит',
       'chip.act_block.short': 'Парирует удар и оглушает врага.',
       'chip.act_block.detail':
-        'Активирует энергощит, блокирующий входящий урон и возвращающий контр-шок. Имеет встроенный множитель шанса ×0.625, чтобы боты не уходили в бесконечные станы.',
+        'Активирует энергощит, блокирующий входящий урон и возвращающий контр-шок. Срабатывает всегда, если попадает в тайминг.',
       'chip.act_push.name': 'Толчок',
       'chip.act_push.short': 'Тяжёлый удар с сильным отбрасыванием.',
       'chip.act_push.detail':
@@ -392,7 +403,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_god_mode.short': 'Автоматически активирует режим Бога при 100% заряде.',
       'chip.act_god_mode.detail':
         'Запускает God Mode без участия игрока: полностью восстанавливает HP, отбрасывает врага импульсом и включает усиленные атаки. Ставится только в ячейку с условием «Заряд Бога 100%».',
-      'chip.act_god_mode.unlock': 'Будет открываться за достижения в будущих обновлениях.',
+      'chip.act_god_mode.unlock': 'Уничтожьте 50 ботов в режиме Бога.',
       'chip.mod_energy_siphon.name': 'Сифон энергии',
       'chip.mod_energy_siphon.short': '+Энергия ульты при успешном действии (+0.10с КД).',
       'chip.mod_energy_siphon.detail':
@@ -416,7 +427,6 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.sound': 'Sound',
       'menu.soundOn': 'ON',
       'menu.soundOff': 'OFF',
-      'menu.resetMatch': 'Restart Match (0 : 0)',
       'menu.resetProgress': 'Reset Progress',
       'confirm.resetProgressTitle': 'RESET PROGRESS',
       'confirm.resetProgressBody':
@@ -474,8 +484,6 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'brain.slotStatChance': 'Cell Base Chance',
       'brain.slotStatCooldown': 'Cell Cooldown Mult',
       'brain.slotSocketsAndOr': '+ AND / OR logic',
-      'shop.cat.cells': 'BRAIN CELLS',
-      'shop.newCellDesc': 'Adds an empty G0 brain cell to your loadout.',
       'ctx.upgradeSlot': 'Upgrade Slot',
       'info.nextGradeTitle': 'NEXT GRADE',
       'info.upgradeBtn': 'Upgrade',
@@ -491,7 +499,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'stat.edgeSense': 'Edge Sense',
       'stat.range': 'Range',
       'stat.reroll': 'Reroll CD',
-      'stat.chance': 'Chance',
+      'stat.chance': 'Base Chance',
       'stat.energyGain': 'Energy Gain',
       'stat.blastKb': 'Blast Knockback',
       'stat.minStun': 'Min Enemy Stun',
@@ -507,8 +515,13 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'brain.colCond': 'COND',
       'brain.colAct': 'ACT',
       'brain.colMod': 'MOD',
+      'brain.colCondFull': 'CONDITION',
+      'brain.colActFull': 'ACTION',
+      'brain.colModFull': 'MODIFIER',
       'brain.cellLabel': 'CELL',
       'brain.emptySlot': 'Empty slot',
+      'brain.operatorAnd': 'AND',
+      'brain.operatorOr': 'OR',
       'brain.operatorTitle': 'Toggle AND / OR logic',
       'brain.moveCellUp': 'Move cell up',
       'brain.moveCellDown': 'Move cell down',
@@ -536,7 +549,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'ctx.info': 'Info',
       'info.title': 'CHIP INFO',
       'info.cooldownCost': 'Cell Cooldown Cost',
-      'info.chanceMult': 'Chance Multiplier',
+      'info.chanceMult': 'Base Chance',
       'info.compatible': 'Compatible With',
       'info.owned': 'Total Owned',
       'info.equipped': 'Equipped in Brain',
@@ -555,19 +568,23 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_near_edge.name': 'Near Rim',
       'chip.cond_near_edge.short': 'Triggers close to the electrified arena edge.',
       'chip.cond_near_edge.detail':
-        'Returns true when the drone is within 26 px of the electrified rim. Ideal for triggering an emergency escape Dash toward center.',
+        'Triggers when the drone is right next to the electrified rim. Ideal for an emergency escape Dash toward center.',
       'chip.cond_enemy_windup.name': 'Enemy Windup',
       'chip.cond_enemy_windup.short': 'Enemy is winding up a nearby strike.',
       'chip.cond_enemy_windup.detail':
-        'Returns true inside the parry window before an enemy Jab or Push lands at distance < 72 px. Great for reactive Shield or sidestep Dash.',
+        'Triggers inside the parry window before a close-range enemy Jab or Push lands. Great for reactive Shield or sidestep Dash.',
       'chip.cond_enemy_stunned.name': 'Enemy Stunned',
       'chip.cond_enemy_stunned.short': 'Opponent is stunned within close range.',
       'chip.cond_enemy_stunned.detail':
-        'Returns true while the opponent has > 0.25s hitstun remaining and distance < 68 px. Perfect setup for a heavy Push.',
+        'Triggers while the opponent is stunned nearby. Perfect setup for a heavy Push.',
       'chip.cond_enemy_in_range.name': 'In Strike Range',
-      'chip.cond_enemy_in_range.short': 'Opponent is close and not blocking.',
+      'chip.cond_enemy_in_range.short': 'Opponent is within attack range.',
       'chip.cond_enemy_in_range.detail':
-        'Returns true at distance < 64 px whenever the opponent does not have an active energy shield raised.',
+        'Triggers whenever the opponent is within attack range. Can be combined with "No Enemy Shield" using AND logic.',
+      'chip.cond_enemy_not_blocking.name': 'No Enemy Shield',
+      'chip.cond_enemy_not_blocking.short': 'Opponent does not have shield active.',
+      'chip.cond_enemy_not_blocking.detail':
+        'Returns true whenever the opponent does not have an active energy shield raised. Combine with "In Strike Range" using AND logic to avoid hitting into blocks.',
       'chip.cond_prev_cell_on_cooldown.name': 'Cascade CD',
       'chip.cond_prev_cell_on_cooldown.short': 'Previous brain cell is on cooldown.',
       'chip.cond_prev_cell_on_cooldown.detail':
@@ -577,7 +594,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_god_ready.short': 'God Mode energy bar is at 100%.',
       'chip.cond_god_ready.detail':
         'Returns true when Ultimate Energy is full (100%) and God Mode is not currently active. Required to equip the God Mode activation chip.',
-      'chip.cond_god_ready.unlock': 'Unlocks via achievements in a future update.',
+      'chip.cond_god_ready.unlock': 'Activate God Mode 5 times.',
       'chip.act_dash.name': 'Dash',
       'chip.act_dash.short': 'Quick thruster burst from edge or windup.',
       'chip.act_dash.detail':
@@ -585,7 +602,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_block.name': 'Shield',
       'chip.act_block.short': 'Parries strikes and counter-stuns enemy.',
       'chip.act_block.detail':
-        'Raises an energy shield that absorbs hits and shocks the attacker. Includes a built-in ×0.625 trigger chance multiplier to prevent endless stun loops.',
+        'Raises an energy shield that absorbs hits and shocks the attacker. Always triggers when activated in timing.',
       'chip.act_push.name': 'Push',
       'chip.act_push.short': 'Heavy sumo shove with huge knockback.',
       'chip.act_push.detail':
@@ -598,7 +615,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_god_mode.short': 'Automatically activates God Mode at full energy.',
       'chip.act_god_mode.detail':
         'Triggers God Mode automatically: restores full HP, blasts the opponent back, and enables empowered combat. Can only be installed alongside the "God Charge Full" condition chip.',
-      'chip.act_god_mode.unlock': 'Unlocks via achievements in a future update.',
+      'chip.act_god_mode.unlock': 'Destroy 50 bots during God Mode.',
       'chip.mod_energy_siphon.name': 'Energy Siphon',
       'chip.mod_energy_siphon.short': '+Ultimate Energy on success (+0.10s CD).',
       'chip.mod_energy_siphon.detail':

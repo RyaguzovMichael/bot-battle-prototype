@@ -1,13 +1,13 @@
 import { ECONOMY_CONFIG, MAX_ENERGY } from './config';
 import { createDefaultPlayerState, sanitizePlayerState } from './sim/brain/loadout';
-import type { PlayerState } from './sim/brain/types';
+import { AchievementId, ChipId, type PlayerState } from './sim/brain/types';
 import { clamp } from './types';
 
 export type { PlayerState };
 export type GameSaveData = PlayerState;
 
 export const GAME_DATA_STORAGE_KEY = 'game_data';
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 6;
 export const AUTO_SAVE_INTERVAL_MS = 5000;
 
 export interface StoredGameData {
@@ -56,6 +56,140 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
         ? Math.max(0, Math.floor(data.credits))
         : ECONOMY_CONFIG.startingCredits,
   }),
+  // v3 -> v4: initialize player unlock stats and remap legacy G1 IDs for Tier-1 God Mode chips
+  3: (data) => {
+    const legacyRemap: Record<string, string> = {
+      [`${ChipId.CondGodReady}_g1`]: ChipId.CondGodReady,
+      [`${ChipId.ActGodMode}_g1`]: ChipId.ActGodMode,
+    };
+    const remapChipId = (id: unknown): unknown =>
+      typeof id === 'string' && Object.prototype.hasOwnProperty.call(legacyRemap, id)
+        ? legacyRemap[id]
+        : id;
+
+    let inventory = data.inventory;
+    if (inventory && typeof inventory === 'object' && !Array.isArray(inventory)) {
+      const nextInv: Record<string, number> = {};
+      for (const [chipId, rawCount] of Object.entries(inventory as Record<string, unknown>)) {
+        if (typeof rawCount !== 'number' || !Number.isFinite(rawCount) || rawCount <= 0) {
+          continue;
+        }
+        const mappedId = String(remapChipId(chipId));
+        nextInv[mappedId] = (nextInv[mappedId] ?? 0) + Math.floor(rawCount);
+      }
+      inventory = nextInv;
+    }
+
+    let brain = data.brain;
+    if (brain && typeof brain === 'object' && !Array.isArray(brain)) {
+      const rawBrain = brain as Record<string, unknown>;
+      const remapSlot = (slot: unknown): unknown => {
+        if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return slot;
+        const s = slot as Record<string, unknown>;
+        return {
+          ...s,
+          chipIds: Array.isArray(s.chipIds) ? s.chipIds.map(remapChipId) : s.chipIds,
+        };
+      };
+      brain = {
+        ...rawBrain,
+        movementSlot: remapSlot(rawBrain.movementSlot),
+        cells: Array.isArray(rawBrain.cells)
+          ? rawBrain.cells.map((cell) => {
+              if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return cell;
+              const c = cell as Record<string, unknown>;
+              return {
+                ...c,
+                conditionSlot: remapSlot(c.conditionSlot),
+                actionSlot: remapSlot(c.actionSlot),
+                modifierSlot: remapSlot(c.modifierSlot),
+              };
+            })
+          : rawBrain.cells,
+      };
+    }
+
+    const completed = Array.isArray(data.completedAchievements)
+      ? data.completedAchievements
+      : [];
+    const hasFirstGodMode = completed.includes(AchievementId.FirstGodModeUsed);
+    const rawStats =
+      data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats)
+        ? (data.stats as Record<string, unknown>)
+        : {};
+    const existingActivations =
+      typeof rawStats.godModeActivations === 'number' &&
+      Number.isFinite(rawStats.godModeActivations)
+        ? Math.max(0, Math.floor(rawStats.godModeActivations))
+        : 0;
+    const existingKills =
+      typeof rawStats.godModeKills === 'number' && Number.isFinite(rawStats.godModeKills)
+        ? Math.max(0, Math.floor(rawStats.godModeKills))
+        : 0;
+
+    return {
+      ...data,
+      inventory,
+      brain,
+      stats: {
+        godModeActivations: Math.max(existingActivations, hasFirstGodMode ? 1 : 0),
+        godModeKills: existingKills,
+      },
+    };
+  },
+  // v4 -> v5: unlock the standalone cond_enemy_not_blocking condition chip in Shop
+  4: (data) => {
+    const unlocked = Array.isArray(data.unlockedChipIds) ? [...data.unlockedChipIds] : [];
+    if (!unlocked.includes(ChipId.CondEnemyNotBlocking)) {
+      unlocked.push(ChipId.CondEnemyNotBlocking);
+    }
+    return {
+      ...data,
+      unlockedChipIds: unlocked,
+    };
+  },
+  // v5 -> v6: initialize independent per-socket grades (`socketGrades`) on every brain slot
+  5: (data) => {
+    const addSocketGrades = (slot: unknown): unknown => {
+      if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return slot;
+      const s = slot as Record<string, unknown>;
+      const grade =
+        typeof s.grade === 'number' && Number.isFinite(s.grade)
+          ? Math.max(0, Math.floor(s.grade))
+          : 0;
+      const count = Array.isArray(s.chipIds) ? Math.max(1, s.chipIds.length) : 1;
+      const socketGrades = Array.isArray(s.socketGrades)
+        ? s.socketGrades
+        : new Array<number>(count).fill(grade);
+      return { ...s, socketGrades };
+    };
+
+    let brain = data.brain;
+    if (brain && typeof brain === 'object' && !Array.isArray(brain)) {
+      const rawBrain = brain as Record<string, unknown>;
+      brain = {
+        ...rawBrain,
+        movementSlot: addSocketGrades(rawBrain.movementSlot),
+        cells: Array.isArray(rawBrain.cells)
+          ? rawBrain.cells.map((cell) => {
+              if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return cell;
+              const c = cell as Record<string, unknown>;
+              return {
+                ...c,
+                conditionSlot: addSocketGrades(c.conditionSlot),
+                actionSlot: addSocketGrades(c.actionSlot),
+                modifierSlot: addSocketGrades(c.modifierSlot),
+              };
+            })
+          : rawBrain.cells,
+      };
+    }
+
+    return {
+      ...data,
+      brain,
+    };
+  },
 };
 
 export function createDefaultGameData(): PlayerState {

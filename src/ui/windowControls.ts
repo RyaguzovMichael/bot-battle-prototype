@@ -24,7 +24,6 @@ export interface WindowControlsDeps {
   isDebugMode: boolean;
   isMuted: () => boolean;
   onToggleMute: () => void;
-  onResetMatch: () => void;
   onResetProgress: () => void;
   onRestartRound: () => void;
   onTogglePause: () => void;
@@ -50,7 +49,7 @@ function isStandaloneDisplay(): boolean {
 }
 
 /**
- * Binds corner menu popover, mute toggle, match reset, fullscreen button/auto-enter,
+ * Binds corner menu popover, mute toggle, progress reset, fullscreen button/auto-enter,
  * responsive desktop/mobile synchronization, lifecycle save flushes, and dev hotkeys.
  */
 export function initWindowControls(deps: WindowControlsDeps): void {
@@ -59,7 +58,6 @@ export function initWindowControls(deps: WindowControlsDeps): void {
   const mobileMenuPopover = document.querySelector<HTMLElement>('#mobile-menu-popover');
   const toggleMuteBtn = document.querySelector<HTMLButtonElement>('#btn-toggle-mute');
   const muteBtnText = document.querySelector<HTMLElement>('#mute-btn-text');
-  const resetMatchBtn = document.querySelector<HTMLButtonElement>('#btn-reset-match');
   const resetProgressBtn = document.querySelector<HTMLButtonElement>('#btn-reset-progress');
   const resetConfirmBackdrop = document.querySelector<HTMLElement>('#reset-confirm-backdrop');
   const resetConfirmXBtn = document.querySelector<HTMLButtonElement>('#btn-reset-confirm-x');
@@ -146,12 +144,6 @@ export function initWindowControls(deps: WindowControlsDeps): void {
     e.stopPropagation();
     deps.onToggleMute();
     updateMuteButton();
-  });
-
-  resetMatchBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    deps.onResetMatch();
-    setMobileMenuOpen(false);
   });
 
   const setResetConfirmOpen = (open: boolean): void => {

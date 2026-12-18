@@ -23,17 +23,16 @@ export const CELL_FATIGUE_RESET_SEC = 1.8;
 export function computeEffectiveCellChance(
   baseChance: number,
   consecutiveTriggers: number,
-  chanceMultiplier = 1,
 ): number {
   if (baseChance >= 1) return 1;
-  if (baseChance <= 0 || chanceMultiplier <= 0) return 0;
+  if (baseChance <= 0) return 0;
   const idx = Math.min(
     Math.max(0, Math.floor(consecutiveTriggers)),
     CELL_CHANCE_DECAY_FACTORS.length - 1,
   );
   return Math.max(
     0,
-    Math.min(1, baseChance * chanceMultiplier * CELL_CHANCE_DECAY_FACTORS[idx]),
+    Math.min(1, baseChance * CELL_CHANCE_DECAY_FACTORS[idx]),
   );
 }
 
@@ -242,7 +241,6 @@ export class BrainEngine implements BotController {
       if (!cell.isConfigured()) continue;
       if (ctx.cooldownRemaining > 0 || ctx.rerollCooldown > 0) continue;
       if (!cell.canExecute(scene, ctx)) continue;
-      if (!cell.evaluateCondition(scene, ctx)) continue;
 
       if (
         ctx.consecutiveTriggers > 0 &&
@@ -251,16 +249,19 @@ export class BrainEngine implements BotController {
         ctx.consecutiveTriggers = 0;
       }
 
-      const effectiveChance = computeEffectiveCellChance(
-        cell.baseChance,
-        ctx.consecutiveTriggers,
-        cell.computeChanceMultiplier(),
+      const roll = cell.rollConditionTrigger(
+        scene,
+        ctx,
+        (chipBaseChance) =>
+          computeEffectiveCellChance(chipBaseChance, ctx.consecutiveTriggers),
+        this.rng,
       );
-
-      if (this.rng() >= effectiveChance) {
+      if (!roll.matched) continue;
+      if (!roll.triggered) {
         ctx.rerollCooldown = cell.getRerollCooldown();
         continue;
       }
+      const effectiveChance = roll.effectiveChance;
 
       const executed = cell.execute(scene, ctx);
       if (!executed) continue;

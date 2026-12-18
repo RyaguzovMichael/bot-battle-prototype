@@ -5,10 +5,10 @@ import {
   getFreeChipCount,
 } from './loadout';
 import {
+  ensureSocketGrades,
   getActionSlotCooldownMult,
-  getConditionSlotBaseChance,
   getLeafSlotConfig,
-  getSlotCapacity,
+  getSocketGrade,
 } from './slots';
 import type {
   BrainLoadout,
@@ -22,6 +22,7 @@ export type EconomyFailureReason =
   | 'invalid_target'
   | 'locked'
   | 'max_grade'
+  | 'max_sockets'
   | 'max_cells'
   | 'not_owned'
   | 'not_free'
@@ -50,13 +51,12 @@ export interface ChipUpgradeInfo {
 export interface SlotUpgradeInfo {
   readonly kind: LeafSlotKind;
   readonly cellIndex: number | null;
+  readonly socketIndex: number;
   readonly currentGrade: number;
   readonly nextGrade: number;
   readonly price: number;
   readonly currentCapacity: number;
   readonly nextCapacity: number;
-  readonly currentBaseChance?: number;
-  readonly nextBaseChance?: number;
   readonly currentCooldownMult?: number;
   readonly nextCooldownMult?: number;
 }
@@ -130,11 +130,13 @@ export function getChipTotalInvestedValue(
 ): number {
   const def = getChipById(chipId, registry);
   const basePrice = getChipBuyPrice(chipId, registry);
-  if (!def || def.grade <= 0) return basePrice;
+  const baseDef = def ? getChipById(getBaseChipId(chipId, registry), registry) : null;
+  const startGrade = baseDef?.grade ?? 0;
+  if (!def || def.grade <= startGrade) return basePrice;
 
   const mults = ECONOMY_CONFIG.chips.upgradePriceMultipliers;
   let total = basePrice;
-  for (let g = 0; g < def.grade; g++) {
+  for (let g = startGrade; g < def.grade; g++) {
     const mult = mults[g];
     if (typeof mult === 'number' && Number.isFinite(mult)) {
       total += Math.max(1, Math.round(basePrice * mult));
@@ -173,6 +175,58 @@ export function getSlotUpgradePrice(
     : null;
 }
 
+export function getUnlockSocketPrice(
+  kind: 'condition' | 'modifier',
+  currentSocketCount: number,
+): number | null {
+  if (currentSocketCount < 1 || currentSocketCount >= ECONOMY_CONFIG.brainCells.maxLeafSockets) {
+    return null;
+  }
+  const prices =
+    kind === 'condition'
+      ? ECONOMY_CONFIG.slots.conditionSocketPrices
+      : ECONOMY_CONFIG.slots.modifierSocketPrices;
+  const price = prices[currentSocketCount - 1];
+  return typeof price === 'number' && Number.isFinite(price)
+    ? Math.max(0, Math.round(price))
+    : null;
+}
+
+/**
+ * Unlocks the next socket (2nd or 3rd) in a condition or modifier slot.
+ * The newly unlocked socket starts at grade 0 independently of existing sockets' grades.
+ */
+export function buyLeafSocket(
+  player: PlayerState,
+  target: { kind: 'condition' | 'modifier'; cellIndex: number },
+): EconomyActionResult {
+  const slot = getLeafSlotConfig(player.brain, target);
+  if (!slot) {
+    return { ok: false, reason: 'invalid_target' };
+  }
+
+  const price = getUnlockSocketPrice(target.kind, slot.chipIds.length);
+  if (price === null) {
+    return { ok: false, reason: 'max_sockets' };
+  }
+  if (player.credits < price) {
+    return { ok: false, reason: 'insufficient_credits' };
+  }
+
+  player.credits -= price;
+  const grades = ensureSocketGrades(slot);
+  slot.chipIds.push(null);
+  grades.push(0);
+  if (slot.kind === 'condition' && !slot.operator) {
+    slot.operator = 'AND';
+  }
+
+  return {
+    ok: true,
+    spent: price,
+  };
+}
+
 export function getSlotUpgradeInfo(
   loadout: BrainLoadout,
   target: SlotAddress,
@@ -180,28 +234,24 @@ export function getSlotUpgradeInfo(
   const slot = getLeafSlotConfig(loadout, target);
   if (!slot) return null;
 
-  const price = getSlotUpgradePrice(slot.kind, slot.grade);
+  const socketIndex = target.socketIndex ?? 0;
+  if (socketIndex < 0 || socketIndex >= slot.chipIds.length) return null;
+
+  const currentGrade = getSocketGrade(slot, socketIndex);
+  const price = getSlotUpgradePrice(slot.kind, currentGrade);
   if (price === null) return null;
 
-  const currentGrade = slot.grade;
   const nextGrade = currentGrade + 1;
   const info: SlotUpgradeInfo = {
     kind: slot.kind,
     cellIndex: target.kind === 'movement' ? null : target.cellIndex,
+    socketIndex,
     currentGrade,
     nextGrade,
     price,
-    currentCapacity: getSlotCapacity(slot.kind, currentGrade),
-    nextCapacity: getSlotCapacity(slot.kind, nextGrade),
+    currentCapacity: slot.chipIds.length,
+    nextCapacity: slot.chipIds.length,
   };
-
-  if (slot.kind === 'condition') {
-    return {
-      ...info,
-      currentBaseChance: getConditionSlotBaseChance(currentGrade),
-      nextBaseChance: getConditionSlotBaseChance(nextGrade),
-    };
-  }
 
   if (slot.kind === 'action') {
     return {
@@ -223,6 +273,11 @@ export function upgradeBrainSlot(
     return { ok: false, reason: 'invalid_target' };
   }
 
+  const socketIndex = target.socketIndex ?? 0;
+  if (socketIndex < 0 || socketIndex >= slot.chipIds.length) {
+    return { ok: false, reason: 'invalid_target' };
+  }
+
   const info = getSlotUpgradeInfo(player.brain, target);
   if (!info) {
     return { ok: false, reason: 'max_grade' };
@@ -233,22 +288,13 @@ export function upgradeBrainSlot(
   }
 
   player.credits -= info.price;
-  slot.grade = info.nextGrade;
-
-  const nextCap = getSlotCapacity(slot.kind, slot.grade);
-  while (slot.chipIds.length < nextCap) {
-    slot.chipIds.push(null);
-  }
-  if (slot.kind === 'condition' && !slot.operator) {
-    slot.operator = 'AND';
-  }
+  const grades = ensureSocketGrades(slot);
+  grades[socketIndex] = info.nextGrade;
+  slot.grade = grades.reduce((max, g) => Math.max(max, g), 0);
 
   if (target.kind !== 'movement') {
     const cell = player.brain.cells[target.cellIndex];
     if (cell) {
-      if (target.kind === 'condition') {
-        cell.baseChance = getConditionSlotBaseChance(slot.grade);
-      }
       cell.grade = Math.max(
         cell.conditionSlot.grade,
         cell.actionSlot.grade,
@@ -260,7 +306,7 @@ export function upgradeBrainSlot(
   return {
     ok: true,
     spent: info.price,
-    newGrade: slot.grade,
+    newGrade: info.nextGrade,
   };
 }
 
@@ -295,9 +341,7 @@ export function buyBrainCell(player: PlayerState): EconomyActionResult {
 
   player.credits -= price;
   const cellId = generateNextCellId(player);
-  player.brain.cells.push(
-    createBrainCellConfig(cellId, null, null, null, 0, getConditionSlotBaseChance(0)),
-  );
+  player.brain.cells.push(createBrainCellConfig(cellId, null, null, null, 0));
 
   return {
     ok: true,
@@ -333,7 +377,7 @@ export function upgradeChip(
     ) {
       return { ok: false, reason: 'invalid_target' };
     }
-    if (slot.grade < info.nextGrade) {
+    if (getSocketGrade(slot, socketIndex) < info.nextGrade) {
       return {
         ok: false,
         reason: 'slot_grade_too_low',

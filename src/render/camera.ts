@@ -167,7 +167,14 @@ export class CameraController {
       const availW = Math.max(180, width - leftReserve - rightReserve);
       const availH = Math.max(180, height - topReserve - bottomReserve);
       if (hasInsets) {
-        const fitEffScale = Math.min(availW / 475, availH / 475);
+        // Keep arena zoom from shrinking further when mobile drawers are taller
+        const scaleTopReserve = Math.min(topReserve, Math.max(baseTopReserve, Math.round(height * 0.25) + 14));
+        const scaleBottomReserve = Math.min(
+          bottomReserve,
+          Math.max(Math.min(260, Math.round(height * 0.29)) + 54, isPortrait ? 110 : 34),
+        );
+        const scaleAvailH = Math.max(180, height - scaleTopReserve - scaleBottomReserve);
+        const fitEffScale = Math.min(availW / 475, scaleAvailH / 475);
         scale = clamp(fitEffScale * CAMERA_CONFIG.maxDist, 0.28, 1.15);
       } else {
         scale = clamp(Math.min(availW / 510, availH / 510), 0.42, 1.25);
@@ -182,8 +189,14 @@ export class CameraController {
 
       const availW = Math.max(220, width - leftReserve - rightReserve);
       const availH = Math.max(220, height - topReserve - bottomReserve);
+      // Cap horizontal inset contribution to scale at the compact drawer baseline
+      // so wider menus do not zoom the arena out any further.
+      const scaleAvailW = Math.max(
+        220,
+        width - Math.min(leftReserve, 368) - Math.min(rightReserve, 290),
+      );
       const baseScale = clamp(Math.min(width, height) / 680, 0.52, 1.32);
-      const fitEffScale = Math.min((availW - 24) / 485, (availH - 16) / 485);
+      const fitEffScale = Math.min((scaleAvailW - 24) / 485, (availH - 16) / 485);
       const fitScale = clamp(fitEffScale * CAMERA_CONFIG.maxDist, 0.34, baseScale);
 
       scale = Math.min(baseScale, fitScale);

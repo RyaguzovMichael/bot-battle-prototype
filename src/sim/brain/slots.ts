@@ -41,10 +41,27 @@ export function getSlotCapacity(kind: LeafSlotKind, grade: number): number {
   return 1;
 }
 
-export function getConditionSlotBaseChance(grade: number): number {
-  const arr = ECONOMY_CONFIG.slots.conditionBaseChanceByGrade;
-  const idx = clamp(Math.floor(grade), 0, arr.length - 1);
-  return arr[idx];
+export function getSocketGrade(slot: ChipSlotConfig, socketIndex = 0): number {
+  const perSocket = slot.socketGrades?.[socketIndex];
+  if (typeof perSocket === 'number' && Number.isFinite(perSocket)) {
+    return Math.max(0, Math.floor(perSocket));
+  }
+  return Math.max(0, Math.floor(slot.grade));
+}
+
+export function ensureSocketGrades(slot: ChipSlotConfig): number[] {
+  const fallback = Math.max(0, Math.floor(slot.grade));
+  const grades: number[] = [];
+  for (let i = 0; i < slot.chipIds.length; i++) {
+    const raw = slot.socketGrades?.[i];
+    grades.push(
+      typeof raw === 'number' && Number.isFinite(raw)
+        ? Math.max(0, Math.floor(raw))
+        : fallback,
+    );
+  }
+  slot.socketGrades = grades;
+  return grades;
 }
 
 export function getActionSlotCooldownMult(grade: number): number {
@@ -82,10 +99,11 @@ export function buildSlotContext(
   target: SlotAddress,
   excludeSocketIndex?: number,
 ): BrainSlotContext | null {
+  const socketIndex = target.socketIndex ?? 0;
   if (target.kind === 'movement') {
     return {
       slotKind: 'movement',
-      slotGrade: loadout.movementSlot.grade,
+      slotGrade: getSocketGrade(loadout.movementSlot, socketIndex),
       cellIndex: null,
       currentChipIds: nonNullChipIds(loadout.movementSlot.chipIds, excludeSocketIndex),
       linkedChipIds: {},
@@ -98,7 +116,7 @@ export function buildSlotContext(
   if (target.kind === 'condition') {
     return {
       slotKind: 'condition',
-      slotGrade: cell.conditionSlot.grade,
+      slotGrade: getSocketGrade(cell.conditionSlot, socketIndex),
       cellIndex: target.cellIndex,
       currentChipIds: nonNullChipIds(cell.conditionSlot.chipIds, excludeSocketIndex),
       linkedChipIds: {
@@ -111,7 +129,7 @@ export function buildSlotContext(
   if (target.kind === 'action') {
     return {
       slotKind: 'action',
-      slotGrade: cell.actionSlot.grade,
+      slotGrade: getSocketGrade(cell.actionSlot, socketIndex),
       cellIndex: target.cellIndex,
       currentChipIds: nonNullChipIds(cell.actionSlot.chipIds, excludeSocketIndex),
       linkedChipIds: {
@@ -123,7 +141,7 @@ export function buildSlotContext(
 
   return {
     slotKind: 'modifier',
-    slotGrade: cell.modifierSlot.grade,
+    slotGrade: getSocketGrade(cell.modifierSlot, socketIndex),
     cellIndex: target.cellIndex,
     currentChipIds: nonNullChipIds(cell.modifierSlot.chipIds, excludeSocketIndex),
     linkedChipIds: {
@@ -177,16 +195,12 @@ export class MovementSlotRunner {
     }
     return total;
   }
+}
 
-  getChanceMultiplier(): number {
-    let mult = 1;
-    for (const chip of this.chips) {
-      if (chip.chanceMultiplier !== undefined) {
-        mult *= chip.chanceMultiplier;
-      }
-    }
-    return mult;
-  }
+export interface ConditionRollResult {
+  readonly matched: boolean;
+  readonly triggered: boolean;
+  readonly effectiveChance: number;
 }
 
 export class ConditionSlotRunner {
@@ -244,6 +258,70 @@ export class ConditionSlotRunner {
     return this.chips.every((chip) => chip.evaluate(scene, chipCtx));
   }
 
+  /**
+   * Evaluates each condition chip and rolls its own base chance independently:
+   * - AND: every chip must evaluate true AND pass its individual chance roll.
+   * - OR: at least one chip must evaluate true AND pass its individual chance roll.
+   */
+  rollConditionTrigger(
+    scene: BrainSceneContext,
+    chipCtx: ChipRuntimeContext,
+    computeChipChance: (chipBaseChance: number) => number,
+    rng: () => number,
+  ): ConditionRollResult {
+    if (this.chips.length === 0) {
+      return { matched: false, triggered: false, effectiveChance: 0 };
+    }
+
+    if (this.operator === 'OR' && this.chips.length > 1) {
+      const matchedChips = this.chips.filter((chip) => chip.evaluate(scene, chipCtx));
+      if (matchedChips.length === 0) {
+        return { matched: false, triggered: false, effectiveChance: 0 };
+      }
+
+      let missProb = 1;
+      let triggered = false;
+      for (const chip of matchedChips) {
+        const p = clamp(computeChipChance(chip.baseChance), 0, 1);
+        missProb *= 1 - p;
+        if (!triggered) {
+          if (p >= 1 || (p > 0 && rng() < p)) {
+            triggered = true;
+          }
+        }
+      }
+      return {
+        matched: true,
+        triggered,
+        effectiveChance: clamp(1 - missProb, 0, 1),
+      };
+    }
+
+    // Single chip or AND across multiple chips
+    for (const chip of this.chips) {
+      if (!chip.evaluate(scene, chipCtx)) {
+        return { matched: false, triggered: false, effectiveChance: 0 };
+      }
+    }
+
+    let combinedChance = 1;
+    let triggered = true;
+    for (const chip of this.chips) {
+      const p = clamp(computeChipChance(chip.baseChance), 0, 1);
+      combinedChance *= p;
+      if (triggered) {
+        if (p <= 0 || (p < 1 && rng() >= p)) {
+          triggered = false;
+        }
+      }
+    }
+    return {
+      matched: true,
+      triggered,
+      effectiveChance: clamp(combinedChance, 0, 1),
+    };
+  }
+
   getRerollCooldown(): number {
     if (this.chips.length === 0) return DEFAULT_REROLL_COOLDOWN;
     let maxCd = 0;
@@ -261,16 +339,6 @@ export class ConditionSlotRunner {
       total += chip.cooldownCost;
     }
     return total;
-  }
-
-  getChanceMultiplier(): number {
-    let mult = 1;
-    for (const chip of this.chips) {
-      if (chip.chanceMultiplier !== undefined) {
-        mult *= chip.chanceMultiplier;
-      }
-    }
-    return mult;
   }
 }
 
@@ -310,10 +378,6 @@ export class ActionSlotRunner {
 
   getTotalCooldownCost(): number {
     return this.chip ? this.chip.cooldownCost : 0;
-  }
-
-  getChanceMultiplier(): number {
-    return this.chip?.chanceMultiplier ?? 1;
   }
 }
 
@@ -356,16 +420,6 @@ export class ModifierSlotRunner {
       total += chip.cooldownCost;
     }
     return total;
-  }
-
-  getChanceMultiplier(): number {
-    let mult = 1;
-    for (const chip of this.chips) {
-      if (chip.chanceMultiplier !== undefined) {
-        mult *= chip.chanceMultiplier;
-      }
-    }
-    return mult;
   }
 }
 
@@ -410,6 +464,20 @@ export class BrainCellRunner {
     return this.conditionRunner.evaluate(scene, chipCtx);
   }
 
+  rollConditionTrigger(
+    scene: BrainSceneContext,
+    chipCtx: ChipRuntimeContext,
+    computeChipChance: (chipBaseChance: number) => number,
+    rng: () => number,
+  ): ConditionRollResult {
+    return this.conditionRunner.rollConditionTrigger(
+      scene,
+      chipCtx,
+      computeChipChance,
+      rng,
+    );
+  }
+
   getConditionSocketCount(): number {
     return this.conditionRunner.getSocketCount();
   }
@@ -432,14 +500,6 @@ export class BrainCellRunner {
       this.modifierRunner.getTotalCooldownCost();
     const mult = getActionSlotCooldownMult(this.config.actionSlot.grade);
     return Math.max(0, Math.round(raw * mult * 1000) / 1000);
-  }
-
-  computeChanceMultiplier(): number {
-    return (
-      this.conditionRunner.getChanceMultiplier() *
-      this.actionRunner.getChanceMultiplier() *
-      this.modifierRunner.getChanceMultiplier()
-    );
   }
 
   execute(

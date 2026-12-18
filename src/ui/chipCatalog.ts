@@ -36,6 +36,7 @@ const CATALOG_ORDER: readonly string[] = [
   ChipId.CondEnemyWindup,
   ChipId.CondEnemyStunned,
   ChipId.CondEnemyInRange,
+  ChipId.CondEnemyNotBlocking,
   ChipId.CondPrevCellOnCooldown,
   ChipId.CondGodReady,
   ChipId.ActDash,
@@ -100,6 +101,16 @@ const CHIP_META_MAP: Record<string, ChipUiMeta> = {
     price: 0,
     svgInner:
       '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+  },
+  [ChipId.CondEnemyNotBlocking]: {
+    id: ChipId.CondEnemyNotBlocking,
+    nameKey: 'chip.cond_enemy_not_blocking.name',
+    shortDescKey: 'chip.cond_enemy_not_blocking.short',
+    detailDescKey: 'chip.cond_enemy_not_blocking.detail',
+    compatKey: 'info.compat.condition',
+    price: 0,
+    svgInner:
+      '<path d="M12 3 5 6v5.6c0 4.6 3 8.1 7 9.4 4-1.3 7-4.8 7-9.4V6l-7-3Z" opacity="0.5"/><path d="M4.5 4.5 19.5 19.5"/>',
   },
   [ChipId.CondPrevCellOnCooldown]: {
     id: ChipId.CondPrevCellOnCooldown,
@@ -294,10 +305,11 @@ export function getChipUpgradeStatDiffs(
       `${Math.round(scaleAt(s.moveSpeedMult, g0) * 100)}%`,
       `${Math.round(scaleAt(s.moveSpeedMult, g1) * 100)}%`,
     );
+    const baseEdge = s.moveEdgeDist[0] || 1;
     pushIfChanged(
       'stat.edgeSense',
-      `${scaleAt(s.moveEdgeDist, g0)}px`,
-      `${scaleAt(s.moveEdgeDist, g1)}px`,
+      `${Math.round((scaleAt(s.moveEdgeDist, g0) / baseEdge) * 100)}%`,
+      `${Math.round((scaleAt(s.moveEdgeDist, g1) / baseEdge) * 100)}%`,
     );
   } else if (baseId === ChipId.ActJab) {
     pushIfChanged(
@@ -305,10 +317,11 @@ export function getChipUpgradeStatDiffs(
       `${(ABILITY_SPECS.jab.cooldown * scaleAt(s.jabCooldownMult, g0)).toFixed(2)}s`,
       `${(ABILITY_SPECS.jab.cooldown * scaleAt(s.jabCooldownMult, g1)).toFixed(2)}s`,
     );
+    const baseReach = ABILITY_SPECS.jab.reach || 1;
     pushIfChanged(
       'stat.reach',
-      `${ABILITY_SPECS.jab.reach + scaleAt(s.jabReachBonus, g0)}px`,
-      `${ABILITY_SPECS.jab.reach + scaleAt(s.jabReachBonus, g1)}px`,
+      `${Math.round(((baseReach + scaleAt(s.jabReachBonus, g0)) / baseReach) * 100)}%`,
+      `${Math.round(((baseReach + scaleAt(s.jabReachBonus, g1)) / baseReach) * 100)}%`,
     );
     pushIfChanged(
       'stat.knockback',
@@ -347,11 +360,6 @@ export function getChipUpgradeStatDiffs(
       `${(ABILITY_SPECS.block.cooldown * scaleAt(s.blockCooldownMult, g0)).toFixed(2)}s`,
       `${(ABILITY_SPECS.block.cooldown * scaleAt(s.blockCooldownMult, g1)).toFixed(2)}s`,
     );
-    pushIfChanged(
-      'stat.chance',
-      `×${scaleAt(s.blockChanceMult, g0)}`,
-      `×${scaleAt(s.blockChanceMult, g1)}`,
-    );
   } else if (baseId === ChipId.ActDash) {
     pushIfChanged(
       'stat.dashSpeed',
@@ -389,8 +397,8 @@ export function getChipUpgradeStatDiffs(
     // Condition chips
     pushIfChanged(
       'stat.chance',
-      `×${scaleAt(s.condChanceMult, g0).toFixed(2)}`,
-      `×${scaleAt(s.condChanceMult, g1).toFixed(2)}`,
+      `${Math.round(scaleAt(s.condBaseChance, g0) * 100)}%`,
+      `${Math.round(scaleAt(s.condBaseChance, g1) * 100)}%`,
     );
     const curDef = getChipById(chipId, registry);
     const nextDef = getChipById(info.nextChipId, registry);
@@ -402,16 +410,18 @@ export function getChipUpgradeStatDiffs(
       );
     }
     if (baseId === ChipId.CondNearEdge) {
+      const baseDist = s.condNearEdgeDist[0] || 1;
       pushIfChanged(
         'stat.edgeSense',
-        `< ${scaleAt(s.condNearEdgeDist, g0)}px`,
-        `< ${scaleAt(s.condNearEdgeDist, g1)}px`,
+        `${Math.round((scaleAt(s.condNearEdgeDist, g0) / baseDist) * 100)}%`,
+        `${Math.round((scaleAt(s.condNearEdgeDist, g1) / baseDist) * 100)}%`,
       );
     } else if (baseId === ChipId.CondEnemyWindup) {
+      const baseDist = s.condWindupDist[0] || 1;
       pushIfChanged(
         'stat.range',
-        `< ${scaleAt(s.condWindupDist, g0)}px`,
-        `< ${scaleAt(s.condWindupDist, g1)}px`,
+        `${Math.round((scaleAt(s.condWindupDist, g0) / baseDist) * 100)}%`,
+        `${Math.round((scaleAt(s.condWindupDist, g1) / baseDist) * 100)}%`,
       );
       pushIfChanged(
         'stat.parryWindow',
@@ -424,16 +434,11 @@ export function getChipUpgradeStatDiffs(
         `${scaleAt(s.condStunnedMinSec, g0).toFixed(2)}s`,
         `${scaleAt(s.condStunnedMinSec, g1).toFixed(2)}s`,
       );
+      const baseDist = s.condStunnedDist[0] || 1;
       pushIfChanged(
         'stat.range',
-        `< ${scaleAt(s.condStunnedDist, g0)}px`,
-        `< ${scaleAt(s.condStunnedDist, g1)}px`,
-      );
-    } else if (baseId === ChipId.CondEnemyInRange) {
-      pushIfChanged(
-        'stat.range',
-        `< ${scaleAt(s.condInRangeDist, g0)}px`,
-        `< ${scaleAt(s.condInRangeDist, g1)}px`,
+        `${Math.round((scaleAt(s.condStunnedDist, g0) / baseDist) * 100)}%`,
+        `${Math.round((scaleAt(s.condStunnedDist, g1) / baseDist) * 100)}%`,
       );
     } else if (baseId === ChipId.CondPrevCellOnCooldown) {
       pushIfChanged(

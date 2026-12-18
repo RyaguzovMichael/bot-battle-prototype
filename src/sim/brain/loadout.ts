@@ -1,9 +1,16 @@
 import { ECONOMY_CONFIG, MAX_ENERGY } from '../../config';
 import { clamp } from '../../types';
-import { CHIP_REGISTRY, getBaseChipId, getBaseChipIds, getChipById } from './chips';
+import {
+  CHIP_REGISTRY,
+  getBaseChipId,
+  getBaseChipIds,
+  getChipById,
+  isBaseChip,
+} from './chips';
 import { getChipBuyPrice, getChipSellPrice } from './economy';
 import { buildSlotContext, getLeafSlotConfig, getSlotCapacity } from './slots';
 import {
+  AchievementId,
   ChipId,
   type BrainCellConfig,
   type BrainLoadout,
@@ -12,10 +19,13 @@ import {
   type ConditionLogic,
   type LeafSlotKind,
   type PlayerState,
+  type PlayerStats,
   type SlotAddress,
 } from './types';
 
 export const DEFAULT_CELL_BASE_CHANCE = 0.8;
+export const GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK = 5;
+export const GOD_MODE_KILLS_FOR_ACT_UNLOCK = 50;
 
 export const STARTER_CHIP_IDS: readonly string[] = [
   ChipId.MoveDefault,
@@ -27,6 +37,11 @@ export const STARTER_CHIP_IDS: readonly string[] = [
   ChipId.ActBlock,
   ChipId.ActPush,
   ChipId.ActJab,
+];
+
+export const STARTER_UNLOCKED_CHIP_IDS: readonly string[] = [
+  ...STARTER_CHIP_IDS,
+  ChipId.CondEnemyNotBlocking,
 ];
 
 function createLeafSlot(
@@ -47,6 +62,7 @@ function createLeafSlot(
     kind,
     grade: safeGrade,
     chipIds,
+    socketGrades: new Array<number>(capacity).fill(safeGrade),
   };
   if (kind === 'condition') {
     slot.operator = operator ?? 'AND';
@@ -93,14 +109,22 @@ export function createStarterInventory(): Record<string, number> {
   return inventory;
 }
 
+export function createDefaultPlayerStats(): PlayerStats {
+  return {
+    godModeActivations: 0,
+    godModeKills: 0,
+  };
+}
+
 export function createDefaultPlayerState(): PlayerState {
   return {
     energy: MAX_ENERGY,
     credits: ECONOMY_CONFIG.startingCredits,
     brain: createDefaultBrainLoadout(),
     inventory: createStarterInventory(),
-    unlockedChipIds: [...STARTER_CHIP_IDS],
+    unlockedChipIds: [...STARTER_UNLOCKED_CHIP_IDS],
     completedAchievements: [],
+    stats: createDefaultPlayerStats(),
   };
 }
 
@@ -111,6 +135,9 @@ function cloneLeafSlot(slot: ChipSlotConfig): ChipSlotConfig {
     grade: slot.grade,
     chipIds: [...slot.chipIds],
   };
+  if (slot.socketGrades !== undefined) {
+    copy.socketGrades = [...slot.socketGrades];
+  }
   if (slot.operator !== undefined) {
     copy.operator = slot.operator;
   }
@@ -139,6 +166,7 @@ export function clonePlayerState(player: PlayerState): PlayerState {
     inventory: { ...player.inventory },
     unlockedChipIds: [...player.unlockedChipIds],
     completedAchievements: [...player.completedAchievements],
+    stats: { ...player.stats },
   };
 }
 
@@ -382,7 +410,7 @@ export function buyChip(
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
 ): boolean {
   const def = getChipById(chipId, registry);
-  if (!def || def.grade !== 0) return false;
+  if (!def || !isBaseChip(def)) return false;
   if (!player.unlockedChipIds.includes(chipId)) return false;
 
   const price = getChipBuyPrice(chipId, registry);
@@ -394,7 +422,7 @@ export function buyChip(
 }
 
 /**
- * Debug helper: unlocks every base (grade 0) chip registered in `registry` so they can be bought in Shop.
+ * Debug helper: unlocks every base chip registered in `registry` so they can be bought in Shop.
  * Returns the number of newly unlocked chip IDs.
  */
 export function unlockAllChips(
@@ -541,6 +569,48 @@ export function grantAchievementChip(
   return true;
 }
 
+/**
+ * Records a God Mode activation and unlocks `cond_god_ready` on the 5th activation.
+ * Returns `true` only when the chip is newly unlocked.
+ */
+export function recordGodModeActivation(
+  player: PlayerState,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  player.stats.godModeActivations =
+    Math.max(0, Math.floor(player.stats.godModeActivations)) + 1;
+  if (player.stats.godModeActivations >= GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK) {
+    return grantAchievementChip(
+      player,
+      AchievementId.GodModeActivations5,
+      ChipId.CondGodReady,
+      registry,
+    );
+  }
+  return false;
+}
+
+/**
+ * Records an enemy kill during God Mode and unlocks `act_god_mode` on the 50th kill.
+ * Returns `true` only when the chip is newly unlocked.
+ */
+export function recordGodModeKill(
+  player: PlayerState,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  player.stats.godModeKills =
+    Math.max(0, Math.floor(player.stats.godModeKills)) + 1;
+  if (player.stats.godModeKills >= GOD_MODE_KILLS_FOR_ACT_UNLOCK) {
+    return grantAchievementChip(
+      player,
+      AchievementId.GodModeKills50,
+      ChipId.ActGodMode,
+      registry,
+    );
+  }
+  return false;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -562,16 +632,32 @@ function sanitizeRawLeafSlot(
 ): ChipSlotConfig {
   const obj = isRecord(raw) ? raw : {};
   const id = typeof obj.id === 'string' && obj.id.length > 0 ? obj.id : fallbackId;
-  const grade = sanitizeGrade(obj.grade, 0);
-  const capacity = getSlotCapacity(kind, grade);
+  const fallbackGrade = clamp(sanitizeGrade(obj.grade, 0), 0, ECONOMY_CONFIG.maxGrade);
   const rawIds = Array.isArray(obj.chipIds) ? obj.chipIds : [];
+  const rawGrades = Array.isArray(obj.socketGrades) ? obj.socketGrades : null;
+  const maxSockets =
+    kind === 'condition' || kind === 'modifier'
+      ? ECONOMY_CONFIG.brainCells.maxLeafSockets
+      : 1;
+  const inferredCapacity =
+    rawIds.length > 0
+      ? clamp(rawIds.length, 1, maxSockets)
+      : getSlotCapacity(kind, fallbackGrade);
   const chipIds: (string | null)[] = [];
-  for (let i = 0; i < capacity; i++) {
+  const socketGrades: number[] = [];
+  for (let i = 0; i < inferredCapacity; i++) {
     const val = rawIds[i];
     chipIds.push(typeof val === 'string' && val.length > 0 ? val : null);
+    const rawSocketGrade = rawGrades ? rawGrades[i] : undefined;
+    socketGrades.push(
+      rawSocketGrade !== undefined
+        ? clamp(sanitizeGrade(rawSocketGrade, fallbackGrade), 0, ECONOMY_CONFIG.maxGrade)
+        : fallbackGrade,
+    );
   }
 
-  const slot: ChipSlotConfig = { id, kind, grade, chipIds };
+  const grade = socketGrades.reduce((max, g) => Math.max(max, g), 0);
+  const slot: ChipSlotConfig = { id, kind, grade, chipIds, socketGrades };
   if (kind === 'condition') {
     slot.operator = sanitizeOperator(obj.operator);
   }
@@ -683,7 +769,7 @@ export function sanitizePlayerState(
       if (typeof id === 'string') {
         const baseId = getBaseChipId(id, registry);
         const baseDef = getChipById(baseId, registry);
-        if (baseDef && baseDef.grade === 0) {
+        if (baseDef && isBaseChip(baseDef)) {
           unlockedSet.add(baseId);
         }
       }
@@ -696,7 +782,7 @@ export function sanitizePlayerState(
   for (const id of Object.keys(inventory)) {
     const baseId = getBaseChipId(id, registry);
     const baseDef = getChipById(baseId, registry);
-    if (baseDef && baseDef.grade === 0) {
+    if (baseDef && isBaseChip(baseDef)) {
       unlockedSet.add(baseId);
     }
   }
@@ -710,6 +796,12 @@ export function sanitizePlayerState(
     }
   }
 
+  const rawStats = isRecord(raw.stats) ? raw.stats : {};
+  const stats: PlayerStats = {
+    godModeActivations: sanitizeGrade(rawStats.godModeActivations, 0),
+    godModeKills: sanitizeGrade(rawStats.godModeKills, 0),
+  };
+
   const brain = sanitizeBrainLoadout(raw.brain, inventory, registry);
 
   return {
@@ -720,5 +812,6 @@ export function sanitizePlayerState(
     inventory,
     unlockedChipIds: [...unlockedSet],
     completedAchievements,
+    stats,
   };
 }

@@ -5,12 +5,14 @@ import { ABILITY_SPECS, ARENA_RADIUS, ECONOMY_CONFIG, MAX_ENERGY } from '../src/
 import { getGradedChipId } from '../src/sim/brain/chips';
 import {
   buyBrainCell,
+  buyLeafSocket,
   computeKillReward,
   getChipBuyPrice,
   getChipSellPrice,
   getChipUpgradeInfo,
   getNewBrainCellPrice,
   getSlotUpgradeInfo,
+  getUnlockSocketPrice,
   grantKillCredits,
   upgradeBrainSlot,
   upgradeChip,
@@ -165,31 +167,62 @@ test('buyBrainCell rejects purchase once maxCells limit is reached', () => {
   assert.equal(res.reason, 'max_cells');
 });
 
-test('upgradeBrainSlot upgrades conditionSlot sockets up to cap and raises cell baseChance to 100% at G3', () => {
+test('buyLeafSocket unlocks 2nd and 3rd condition sockets at G0 up to maxLeafSockets', () => {
   const player = createDefaultPlayerState();
   player.credits = 2000;
   const target = { kind: 'condition' as const, cellIndex: 0 };
 
-  assert.equal(upgradeBrainSlot(player, target).ok, true);
-  assert.equal(player.brain.cells[0].conditionSlot.grade, 1);
+  assert.equal(getUnlockSocketPrice('condition', 1), ECONOMY_CONFIG.slots.conditionSocketPrices[0]);
+  assert.equal(buyLeafSocket(player, target).ok, true);
   assert.equal(player.brain.cells[0].conditionSlot.chipIds.length, 2);
-  assert.equal(player.brain.cells[0].baseChance, ECONOMY_CONFIG.slots.conditionBaseChanceByGrade[1]);
+  assert.deepEqual(player.brain.cells[0].conditionSlot.socketGrades, [0, 0]);
 
-  assert.equal(upgradeBrainSlot(player, target).ok, true);
-  assert.equal(player.brain.cells[0].conditionSlot.grade, 2);
+  assert.equal(buyLeafSocket(player, target).ok, true);
   assert.equal(player.brain.cells[0].conditionSlot.chipIds.length, 3);
+  assert.deepEqual(player.brain.cells[0].conditionSlot.socketGrades, [0, 0, 0]);
 
-  assert.equal(upgradeBrainSlot(player, target).ok, true);
-  assert.equal(player.brain.cells[0].conditionSlot.grade, 3);
-  assert.equal(
-    player.brain.cells[0].conditionSlot.chipIds.length,
-    ECONOMY_CONFIG.brainCells.maxLeafSockets,
-  );
-  assert.equal(player.brain.cells[0].baseChance, 1.0);
+  const atMax = buyLeafSocket(player, target);
+  assert.equal(atMax.ok, false);
+  assert.equal(atMax.reason, 'max_sockets');
+});
 
-  const atMax = upgradeBrainSlot(player, target);
+test('upgradeBrainSlot upgrades individual condition sockets independently without adding new sockets', () => {
+  const player = createDefaultPlayerState();
+  player.credits = 5000;
+
+  // Upgrade socket 0 all the way to G3 while keeping only 1 socket
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 0, socketIndex: 0 }).ok, true);
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 0, socketIndex: 0 }).ok, true);
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 0, socketIndex: 0 }).ok, true);
+  assert.equal(player.brain.cells[0].conditionSlot.chipIds.length, 1);
+  assert.deepEqual(player.brain.cells[0].conditionSlot.socketGrades, [3]);
+
+  const atMax = upgradeBrainSlot(player, { kind: 'condition', cellIndex: 0, socketIndex: 0 });
   assert.equal(atMax.ok, false);
   assert.equal(atMax.reason, 'max_grade');
+
+  // Unlocking 2nd socket adds a G0 socket alongside G3 socket 0, and socket 1 can upgrade to G1 independently
+  assert.equal(buyLeafSocket(player, { kind: 'condition', cellIndex: 0 }).ok, true);
+  assert.deepEqual(player.brain.cells[0].conditionSlot.socketGrades, [3, 0]);
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 0, socketIndex: 1 }).ok, true);
+  assert.deepEqual(player.brain.cells[0].conditionSlot.socketGrades, [3, 1]);
+});
+
+test('canEquipChipInSlot enforces per-socket grade limits independently within the same cell', () => {
+  const player = createDefaultPlayerState();
+  player.credits = 2000;
+  assert.equal(buyLeafSocket(player, { kind: 'condition', cellIndex: 0 }).ok, true);
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 0, socketIndex: 0 }).ok, true);
+  // Socket 0 is G1, Socket 1 is G0
+  const nearEdgeG1 = getGradedChipId(ChipId.CondNearEdge, 1);
+  assert.equal(
+    canEquipChipInSlot(player.brain, { kind: 'condition', cellIndex: 0, socketIndex: 0 }, nearEdgeG1),
+    true,
+  );
+  assert.equal(
+    canEquipChipInSlot(player.brain, { kind: 'condition', cellIndex: 0, socketIndex: 1 }, nearEdgeG1),
+    false,
+  );
 });
 
 test('upgradeBrainSlot upgrades actionSlot independently and reduces cell cooldown in BrainEngine', () => {
@@ -279,7 +312,9 @@ test('upgraded family chips remain compatible across linked slots and block same
   unlockAllChips(player);
 
   // Upgrade cell 3 slots to G1
-  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 3 }).ok, true);
+  assert.equal(buyLeafSocket(player, { kind: 'condition', cellIndex: 3 }).ok, true);
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 3, socketIndex: 0 }).ok, true);
+  assert.equal(upgradeBrainSlot(player, { kind: 'condition', cellIndex: 3, socketIndex: 1 }).ok, true);
   assert.equal(upgradeBrainSlot(player, { kind: 'action', cellIndex: 3 }).ok, true);
   assert.equal(upgradeBrainSlot(player, { kind: 'modifier', cellIndex: 3 }).ok, true);
 
@@ -387,4 +422,35 @@ test('mod_energy_siphon_g3 charges more energy per hit and adds zero cooldown pe
   assert.ok(energyEv && energyEv.type === 'energy_gain');
   assert.ok(energyEv.amount > 2.5);
   assert.ok(state.energy <= MAX_ENERGY);
+});
+
+test('Tier-1 cond_god_ready sells for 50% of its base price and upgrades directly from grade 1 to grade 2', () => {
+  const player = createDefaultPlayerState();
+  const basePrice = getChipBuyPrice(ChipId.CondGodReady);
+  assert.equal(getChipSellPrice(ChipId.CondGodReady), Math.round(basePrice * 0.5));
+
+  const upgradeInfo = getChipUpgradeInfo(ChipId.CondGodReady);
+  assert.ok(upgradeInfo);
+  assert.equal(upgradeInfo.currentGrade, 1);
+  assert.equal(upgradeInfo.nextGrade, 2);
+  assert.equal(upgradeInfo.nextChipId, `${ChipId.CondGodReady}_g2`);
+
+  player.credits = 1000;
+  player.unlockedChipIds.push(ChipId.CondGodReady);
+  player.inventory[ChipId.CondGodReady] = 1;
+  const res = upgradeChip(player, ChipId.CondGodReady);
+  assert.equal(res.ok, true);
+  assert.equal(res.nextChipId, `${ChipId.CondGodReady}_g2`);
+  assert.equal(res.newGrade, 2);
+});
+
+test('Tier-1 act_god_mode sells for 50% of its base price and upgrades directly from grade 1 to grade 2', () => {
+  const basePrice = getChipBuyPrice(ChipId.ActGodMode);
+  assert.equal(getChipSellPrice(ChipId.ActGodMode), Math.round(basePrice * 0.5));
+
+  const upgradeInfo = getChipUpgradeInfo(ChipId.ActGodMode);
+  assert.ok(upgradeInfo);
+  assert.equal(upgradeInfo.currentGrade, 1);
+  assert.equal(upgradeInfo.nextGrade, 2);
+  assert.equal(upgradeInfo.nextChipId, `${ChipId.ActGodMode}_g2`);
 });

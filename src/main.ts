@@ -14,6 +14,8 @@ import { grantKillCredits } from './sim/brain/economy';
 import {
   createDefaultBrainLoadout,
   grantAchievementChip,
+  recordGodModeActivation,
+  recordGodModeKill,
   unlockAllChips,
 } from './sim/brain/loadout';
 import {
@@ -110,12 +112,9 @@ function resetRoundControllers(seamlessNextRound = false): void {
   }
 }
 
-function handleRestartRound(resetScores = false): void {
-  resetRound(currState, resetScores);
+function handleRestartRound(): void {
+  resetRound(currState, false);
   resetRoundControllers();
-  if (resetScores) {
-    syncEnergyToSaveData(false);
-  }
 }
 
 function handleResetProgress(): void {
@@ -193,9 +192,8 @@ initWindowControls({
     debug.muted = !debug.muted;
     sound.setMuted(debug.muted);
   },
-  onResetMatch: () => handleRestartRound(true),
   onResetProgress: () => handleResetProgress(),
-  onRestartRound: () => handleRestartRound(false),
+  onRestartRound: () => handleRestartRound(),
   onTogglePause: () => {
     debug.paused = !debug.paused;
   },
@@ -220,7 +218,23 @@ function processSimEvents(events: SimEvent[]): void {
   sound.ingestEvents(events);
 
   for (const ev of events) {
-    if (ev.type === 'god_mode_end') {
+    if (ev.type === 'god_activate_start') {
+      const unlocked = recordGodModeActivation(savedGameData);
+      if (unlocked) {
+        syncEnergyToSaveData(true);
+        brainUi.notifyInventoryUpdated(true);
+        console.log(
+          `[BRAIN][UNLOCK] Чип-условие режима Бога получен: ${ChipId.CondGodReady}`,
+          {
+            godModeActivations: savedGameData.stats.godModeActivations,
+            inventory: { ...savedGameData.inventory },
+          },
+        );
+      } else {
+        gameSaver.markDirty();
+        brainUi.refreshOpenModal();
+      }
+    } else if (ev.type === 'god_mode_end') {
       const unlocked = grantAchievementChip(
         savedGameData,
         AchievementId.FirstGodModeUsed,
@@ -241,6 +255,23 @@ function processSimEvents(events: SimEvent[]): void {
         renderer.spawnCreditPopup(ev.x, ev.y, earned);
         brainUi.notifyCreditsEarned(earned);
         sound.playCreditsGain();
+      }
+      if (ev.inGodMode) {
+        const unlocked = recordGodModeKill(savedGameData);
+        if (unlocked) {
+          syncEnergyToSaveData(true);
+          brainUi.notifyInventoryUpdated(true);
+          console.log(
+            `[BRAIN][UNLOCK] Чип активации режима Бога получен: ${ChipId.ActGodMode}`,
+            {
+              godModeKills: savedGameData.stats.godModeKills,
+              inventory: { ...savedGameData.inventory },
+            },
+          );
+        } else {
+          gameSaver.markDirty();
+          brainUi.refreshOpenModal();
+        }
       }
     } else if (ev.type === 'brain_cell_triggered' && ev.fighter === 'blue') {
       brainUi.flashTriggeredCell(ev);

@@ -10,8 +10,8 @@
   --grade-3: #c084fc;
   --grade-3-bg: rgba(192, 132, 252, 0.16);
   --nav-rail-w: 62px;
-  --brain-drawer-w: 276px;
-  --right-drawer-w: 266px;
+  --brain-drawer-w: min(560px, calc(100vw - 104px));
+  --right-drawer-w: min(404px, calc(100vw - 104px));
 }
 
 /* Center Bottom Dock under the unobstructed arena gap on Desktop */
@@ -292,15 +292,15 @@ html:not(.is-mobile) .bottom-dock {
 
 .drawer-title {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #e0f2fe;
 }
 
 .drawer-close-btn {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 6px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(15, 23, 42, 0.7);
@@ -483,10 +483,13 @@ html:not(.is-mobile) .bottom-dock {
 
 .brain-col-headers {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 226px 54px 170px;
+  justify-content: space-between;
+  justify-items: center;
   gap: 8px;
-  padding: 7px 38px 4px 14px;
+  padding: 7px 42px 4px 18px;
   text-align: center;
+  white-space: nowrap;
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 700;
@@ -549,7 +552,7 @@ html:not(.is-mobile) .bottom-dock {
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(20, 27, 40, 0.85);
-  padding: 7px 8px;
+  padding: 6px 8px;
   overflow: hidden;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -704,22 +707,25 @@ html:not(.is-mobile) .bottom-dock {
 
 .brain-cell-card.has-multi-slots .brain-cell-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 .brain-slot-group {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-end;
   justify-content: center;
   gap: 4px;
 }
 
 .cell-operator-btn {
-  padding: 2px 5px;
+  min-width: 24px;
+  height: 20px;
+  margin-bottom: 17px;
+  padding: 0 4px;
   border-radius: 5px;
   border: 1px solid rgba(56, 189, 248, 0.48);
   background: rgba(14, 165, 233, 0.2);
@@ -727,13 +733,23 @@ html:not(.is-mobile) .bottom-dock {
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-.cell-operator-btn:hover {
+.cell-operator-btn:hover:not(:disabled) {
   border-color: #7dd3fc;
   background: rgba(14, 165, 233, 0.34);
+}
+
+.cell-operator-btn.is-locked,
+.cell-operator-btn:disabled {
+  opacity: 0.34;
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--muted);
+  cursor: default;
 }
 
 /* Rounded-Square Slots & Chip Tiles (Shared by Brain, Inventory & Shop) */
@@ -757,6 +773,179 @@ html:not(.is-mobile) .bottom-dock {
 
 .chip-slot.is-empty {
   cursor: default;
+}
+
+.brain-slot[data-slot-grade='1'] {
+  border-color: rgba(34, 197, 94, 0.48);
+}
+
+.brain-slot[data-slot-grade='2'] {
+  border-color: rgba(56, 189, 248, 0.56);
+}
+
+.brain-slot[data-slot-grade='3'] {
+  border-color: rgba(192, 132, 252, 0.65);
+}
+
+/* Inline Buy-Next-Socket Button & Locked Socket */
+.brain-slot-buy {
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  border: 1.5px dashed rgba(148, 163, 184, 0.34);
+  background: rgba(15, 23, 42, 0.62);
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.62;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    box-shadow 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.brain-slot-buy.is-affordable {
+  opacity: 1;
+  cursor: pointer;
+  border-color: rgba(245, 158, 11, 0.78);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fef3c7;
+  box-shadow: inset 0 0 10px rgba(245, 158, 11, 0.12);
+}
+
+.brain-slot-buy.is-affordable:hover {
+  border-color: #fcd34d;
+  background: rgba(245, 158, 11, 0.28);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.32);
+}
+
+.slot-buy-plus {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.slot-buy-price {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--gold-bright);
+}
+
+.brain-slot-buy:disabled .slot-buy-price {
+  color: var(--muted);
+}
+
+.brain-slot-locked {
+  border: 1.5px dashed rgba(148, 163, 184, 0.16);
+  background: rgba(10, 14, 22, 0.45);
+  color: rgba(148, 163, 184, 0.32);
+  pointer-events: none;
+}
+
+.slot-locked-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1.25);
+}
+
+/* Socket + flat upgrade button stacked directly above it */
+.brain-socket-unit {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.slot-upgrade-spacer {
+  width: 54px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* Flat Horizontal Upgrade Button above each open socket */
+.slot-side-upgrade-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 54px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.65);
+  color: var(--muted);
+  font-family: var(--mono);
+  cursor: not-allowed;
+  opacity: 0.56;
+  flex-shrink: 0;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    box-shadow 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.slot-side-upgrade-btn.is-affordable {
+  opacity: 1;
+  cursor: pointer;
+  border-color: rgba(245, 158, 11, 0.78);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fef3c7;
+}
+
+.slot-side-upgrade-btn.is-affordable:hover {
+  border-color: #fcd34d;
+  background: rgba(245, 158, 11, 0.3);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.32);
+}
+
+.slot-side-upgrade-arrow {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.slot-side-upgrade-price {
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--gold-bright);
+}
+
+.slot-side-upgrade-btn:disabled .slot-side-upgrade-price {
+  color: var(--muted);
+}
+
+.slot-side-upgrade-btn.is-locked {
+  opacity: 0.24;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(10, 14, 22, 0.45);
+  pointer-events: none;
+}
+
+.slot-side-upgrade-btn.is-max {
+  opacity: 0.78;
+  cursor: default;
+  border-color: rgba(192, 132, 252, 0.48);
+  background: rgba(192, 132, 252, 0.12);
+  color: var(--grade-3);
+}
+
+.slot-side-upgrade-max {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
 }
 
 .chip-slot.is-valid-target {
@@ -1057,7 +1246,7 @@ html:not(.is-mobile) .bottom-dock {
 
 .inventory-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 7px;
   justify-items: center;
 }
@@ -1087,73 +1276,6 @@ html:not(.is-mobile) .bottom-dock {
   color: rgba(253, 230, 138, 0.85);
 }
 
-.shop-cell-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 9px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 22, 34, 0.76);
-}
-
-.shop-cell-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.shop-cell-name {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 800;
-  color: #f1f5f9;
-}
-
-.shop-cell-name span {
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.shop-cell-desc {
-  font-size: 10px;
-  line-height: 1.25;
-  color: var(--muted);
-}
-
-.shop-cell-buy-btn {
-  flex-shrink: 0;
-  padding: 6px 9px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(30, 41, 59, 0.72);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
-}
-
-.shop-cell-buy-btn.is-affordable {
-  border-color: rgba(245, 158, 11, 0.78);
-  background: rgba(245, 158, 11, 0.18);
-  color: #fef3c7;
-}
-
-.shop-cell-buy-btn.is-affordable:hover {
-  background: rgba(245, 158, 11, 0.32);
-  border-color: #fcd34d;
-}
-
-.shop-cell-buy-btn:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
-}
-
 .shop-catalog {
   display: flex;
   flex-direction: column;
@@ -1168,17 +1290,17 @@ html:not(.is-mobile) .bottom-dock {
 
 .shop-section-title {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: rgba(148, 163, 184, 0.85);
-  padding-bottom: 3px;
+  padding-bottom: 4px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 7px;
   justify-items: center;
 }
@@ -1241,7 +1363,7 @@ html:not(.is-mobile) .bottom-dock {
 
 .shop-price-tag {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--muted);
   line-height: 1;
@@ -1550,27 +1672,64 @@ html:not(.is-mobile) .bottom-dock {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.34);
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 80ms ease;
+}
+
+.chip-info-upgrade-box.is-actionable:not(:disabled) {
+  cursor: pointer;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.16);
+}
+
+.chip-info-upgrade-box.is-actionable:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: #fcd34d;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
+}
+
+.chip-info-upgrade-box.is-actionable:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.chip-info-upgrade-box.is-actionable:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 .chip-info-upgrade-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #fde68a;
-  padding-bottom: 4px;
-  border-bottom: 1px solid rgba(245, 158, 11, 0.2);
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(245, 158, 11, 0.22);
 }
 
 .chip-info-upgrade-price {
   color: var(--gold-bright);
+}
+
+.chip-info-upgrade-price.is-unaffordable,
+.chip-info-upgrade-need {
+  color: #f87171;
 }
 
 .stat-next-val {
@@ -1681,8 +1840,8 @@ html.is-mobile .brain-drawer {
   top: max(8px, env(safe-area-inset-top));
   bottom: auto;
   width: auto;
-  height: 25dvh;
-  max-height: 25dvh;
+  height: 30dvh;
+  max-height: 30dvh;
   z-index: 26;
 }
 
@@ -1717,10 +1876,33 @@ html.is-mobile .brain-cell-row {
   gap: 4px;
 }
 
+html.is-mobile .brain-cell-card.has-multi-slots .brain-cell-row,
+html.is-mobile .brain-slot-group {
+  flex-wrap: wrap;
+}
+
 html.is-mobile .brain-drawer .chip-slot {
   width: 40px;
   height: 40px;
   border-radius: 8px;
+}
+
+html.is-mobile .slot-side-upgrade-btn,
+html.is-mobile .slot-upgrade-spacer {
+  width: 40px;
+  height: 15px;
+}
+
+html.is-mobile .cell-operator-btn {
+  margin-bottom: 10px;
+}
+
+html.is-mobile .slot-buy-plus {
+  font-size: 15px;
+}
+
+html.is-mobile .slot-buy-price {
+  font-size: 9px;
 }
 
 html.is-mobile .brain-drawer .chip-svg-icon {
@@ -1734,14 +1916,14 @@ html.is-mobile .right-drawer {
   top: auto;
   bottom: max(10px, env(safe-area-inset-bottom));
   width: auto;
-  height: 29dvh;
-  max-height: 260px;
+  height: 34dvh;
+  max-height: 320px;
   z-index: 24;
 }
 
 html.is-mobile .inventory-grid,
 html.is-mobile .shop-grid {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
 }
 

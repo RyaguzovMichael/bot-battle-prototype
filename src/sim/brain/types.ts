@@ -19,6 +19,7 @@ export const ChipId = {
   CondEnemyWindup: 'cond_enemy_windup',
   CondEnemyStunned: 'cond_enemy_stunned',
   CondEnemyInRange: 'cond_enemy_in_range',
+  CondEnemyNotBlocking: 'cond_enemy_not_blocking',
   CondPrevCellOnCooldown: 'cond_prev_cell_on_cooldown',
   CondGodReady: 'cond_god_ready',
   ActDash: 'act_dash',
@@ -33,6 +34,8 @@ export type KnownChipId = (typeof ChipId)[keyof typeof ChipId];
 
 export const AchievementId = {
   FirstGodModeUsed: 'first_god_mode_used',
+  GodModeActivations5: 'god_mode_activations_5',
+  GodModeKills50: 'god_mode_kills_50',
 } as const;
 
 export type KnownAchievementId = (typeof AchievementId)[keyof typeof AchievementId];
@@ -119,13 +122,13 @@ export interface BaseChipDefinition {
   readonly kind: LeafSlotKind;
   readonly grade: number;
   readonly cooldownCost: number;
-  /** Optional multiplier applied to the cell's base trigger chance (e.g. 0.625 turns 80% -> 50%) */
-  readonly chanceMultiplier?: number;
   canEquip: (slotCtx: BrainSlotContext) => boolean;
 }
 
 export interface ConditionChip extends BaseChipDefinition {
   readonly kind: 'condition';
+  /** Base trigger probability (0..1) rolled independently for this condition chip */
+  readonly baseChance: number;
   readonly rerollCooldown: number;
   evaluate: (scene: BrainSceneContext, chipCtx: ChipRuntimeContext) => boolean;
 }
@@ -170,6 +173,8 @@ export interface BaseSlotConfig {
 export interface ChipSlotConfig extends BaseSlotConfig {
   kind: LeafSlotKind;
   chipIds: (string | null)[];
+  /** Per-socket grade (same length as chipIds). Defaults to `grade` when absent in legacy configs. */
+  socketGrades?: number[];
   operator?: ConditionLogic;
 }
 
@@ -186,6 +191,11 @@ export interface BrainLoadout {
   cells: BrainCellConfig[];
 }
 
+export interface PlayerStats {
+  godModeActivations: number;
+  godModeKills: number;
+}
+
 export interface PlayerState {
   energy: number;
   credits: number;
@@ -193,6 +203,7 @@ export interface PlayerState {
   inventory: Record<string, number>;
   unlockedChipIds: string[];
   completedAchievements: string[];
+  stats: PlayerStats;
   [key: string]: unknown;
 }
 

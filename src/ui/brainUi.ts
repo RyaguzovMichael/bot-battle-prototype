@@ -1,21 +1,24 @@
 import { ECONOMY_CONFIG } from '../config';
 import type { ViewportInsets } from '../render/camera';
-import { getChipById } from '../sim/brain/chips';
+import { getBaseChipId, getChipById } from '../sim/brain/chips';
 import {
   buyBrainCell,
+  buyLeafSocket,
   getChipBuyPrice,
   getChipSellPrice,
   getChipUpgradeInfo,
   getNewBrainCellPrice,
   getSlotUpgradeInfo,
+  getUnlockSocketPrice,
   upgradeBrainSlot,
   upgradeChip,
 } from '../sim/brain/economy';
 import {
+  GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK,
+  GOD_MODE_KILLS_FOR_ACT_UNLOCK,
   buyChip,
   canEquipChipInSlot,
   canMoveChipBetweenSlots,
-  countEquippedChips,
   equipChipInSlot,
   getFreeChipCount,
   isSameSlotAddress,
@@ -24,15 +27,16 @@ import {
   sellChip,
   toggleCellConditionOperator,
 } from '../sim/brain/loadout';
-import { getLeafSlotConfig } from '../sim/brain/slots';
-import type {
-  BrainCellConfig,
-  BrainCellTriggerInfo,
-  CellRuntimeSnapshot,
-  ChipSlotConfig,
-  LeafSlotKind,
-  PlayerState,
-  SlotAddress,
+import { getLeafSlotConfig, getSocketGrade } from '../sim/brain/slots';
+import {
+  ChipId,
+  type BrainCellConfig,
+  type BrainCellTriggerInfo,
+  type CellRuntimeSnapshot,
+  type ChipSlotConfig,
+  type LeafSlotKind,
+  type PlayerState,
+  type SlotAddress,
 } from '../sim/brain/types';
 import { clamp } from '../types';
 import {
@@ -405,7 +409,7 @@ export class BrainUi {
     this.shopCreditsValue.textContent = val;
   }
 
-  private refreshOpenModal(): void {
+  refreshOpenModal(): void {
     if (!this.openInfoState) return;
     if (this.openInfoState.kind === 'chip') {
       this.openChipInfo(this.openInfoState.chipId, this.openInfoState.source);
@@ -654,12 +658,7 @@ export class BrainUi {
     entryEl.dataset.cellIndex = String(cellIndex);
 
     const cardEl = document.createElement('div');
-    cardEl.className = 'brain-cell-card';
-    const hasMultiSlots =
-      cell.conditionSlot.chipIds.length > 1 || cell.modifierSlot.chipIds.length > 1;
-    if (hasMultiSlots) {
-      cardEl.classList.add('has-multi-slots');
-    }
+    cardEl.className = 'brain-cell-card has-multi-slots';
     cardEl.dataset.cellIndex = String(cellIndex);
 
     const cdEl = document.createElement('div');
@@ -676,18 +675,22 @@ export class BrainUi {
     const rowEl = document.createElement('div');
     rowEl.className = 'brain-cell-row';
 
-    // Conditions column (1..N sockets + AND/OR toggle + per-slot grade upgrade trigger)
-    const condCol = document.createElement('div');
-    condCol.className = 'brain-slot-col';
+    const maxLeafSockets = ECONOMY_CONFIG.brainCells.maxLeafSockets;
+
+    // Conditions group: always shows all 3 sockets + AND/OR separators between them
     const condGroup = document.createElement('div');
-    condGroup.className = 'brain-slot-group';
+    condGroup.className = 'brain-slot-group brain-slot-group-cond';
     const conditionTiles: (HTMLElement | null)[] = [];
-    cell.conditionSlot.chipIds.forEach((_, socketIndex) => {
+    for (let socketIndex = 0; socketIndex < maxLeafSockets; socketIndex++) {
       if (socketIndex > 0) {
         const opBtn = document.createElement('button');
         opBtn.type = 'button';
         opBtn.className = 'cell-operator-btn';
-        opBtn.textContent = cell.conditionSlot.operator ?? 'AND';
+        const op = cell.conditionSlot.operator ?? 'AND';
+        opBtn.textContent = op === 'OR' ? t('brain.operatorOr') : t('brain.operatorAnd');
+        const unlockedOp = socketIndex < cell.conditionSlot.chipIds.length;
+        opBtn.disabled = !unlockedOp;
+        opBtn.classList.toggle('is-locked', !unlockedOp);
         opBtn.title = t('brain.operatorTitle');
         opBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -697,67 +700,81 @@ export class BrainUi {
         });
         condGroup.append(opBtn);
       }
+
+      if (socketIndex < cell.conditionSlot.chipIds.length) {
+        const socketEl = this.createBrainSocketEl(
+          { kind: 'condition', cellIndex, socketIndex },
+          cell.conditionSlot,
+          socketIndex,
+        );
+        conditionTiles.push(socketEl.querySelector<HTMLElement>('.chip-tile'));
+        condGroup.append(
+          this.wrapSocketWithUpgradeTab(socketEl, {
+            kind: 'condition',
+            cellIndex,
+            socketIndex,
+          }),
+        );
+      } else {
+        const isNextUnlockable = socketIndex === cell.conditionSlot.chipIds.length;
+        condGroup.append(
+          this.createLockedBuySocketEl(
+            { kind: 'condition', cellIndex },
+            cell.conditionSlot.chipIds.length,
+            isNextUnlockable,
+          ),
+        );
+      }
+    }
+
+    // Action group: 1 socket + narrow vertical upgrade tab on the right
+    const actGroup = document.createElement('div');
+    actGroup.className = 'brain-slot-group brain-slot-group-act';
+    cell.actionSlot.chipIds.forEach((_, socketIndex) => {
       const socketEl = this.createBrainSocketEl(
-        { kind: 'condition', cellIndex, socketIndex },
-        cell.conditionSlot,
+        { kind: 'action', cellIndex, socketIndex },
+        cell.actionSlot,
         socketIndex,
       );
-      conditionTiles.push(socketEl.querySelector<HTMLElement>('.chip-tile'));
-      condGroup.append(socketEl);
-    });
-    condCol.append(
-      condGroup,
-      this.createSlotGradeButton(
-        { kind: 'condition', cellIndex, socketIndex: 0 },
-        cell.conditionSlot,
-      ),
-    );
-
-    // Action column
-    const actCol = document.createElement('div');
-    actCol.className = 'brain-slot-col';
-    const actGroup = document.createElement('div');
-    actGroup.className = 'brain-slot-group';
-    cell.actionSlot.chipIds.forEach((_, socketIndex) => {
       actGroup.append(
-        this.createBrainSocketEl(
-          { kind: 'action', cellIndex, socketIndex },
-          cell.actionSlot,
+        this.wrapSocketWithUpgradeTab(socketEl, {
+          kind: 'action',
+          cellIndex,
           socketIndex,
-        ),
+        }),
       );
     });
-    actCol.append(
-      actGroup,
-      this.createSlotGradeButton(
-        { kind: 'action', cellIndex, socketIndex: 0 },
-        cell.actionSlot,
-      ),
-    );
 
-    // Modifier column (1..N sockets + per-slot grade upgrade trigger)
-    const modCol = document.createElement('div');
-    modCol.className = 'brain-slot-col';
+    // Modifier group: always shows all 3 sockets (each open socket upgrades grade independently)
     const modGroup = document.createElement('div');
-    modGroup.className = 'brain-slot-group';
-    cell.modifierSlot.chipIds.forEach((_, socketIndex) => {
-      modGroup.append(
-        this.createBrainSocketEl(
+    modGroup.className = 'brain-slot-group brain-slot-group-mod';
+    for (let socketIndex = 0; socketIndex < maxLeafSockets; socketIndex++) {
+      if (socketIndex < cell.modifierSlot.chipIds.length) {
+        const socketEl = this.createBrainSocketEl(
           { kind: 'modifier', cellIndex, socketIndex },
           cell.modifierSlot,
           socketIndex,
-        ),
-      );
-    });
-    modCol.append(
-      modGroup,
-      this.createSlotGradeButton(
-        { kind: 'modifier', cellIndex, socketIndex: 0 },
-        cell.modifierSlot,
-      ),
-    );
+        );
+        modGroup.append(
+          this.wrapSocketWithUpgradeTab(socketEl, {
+            kind: 'modifier',
+            cellIndex,
+            socketIndex,
+          }),
+        );
+      } else {
+        const isNextUnlockable = socketIndex === cell.modifierSlot.chipIds.length;
+        modGroup.append(
+          this.createLockedBuySocketEl(
+            { kind: 'modifier', cellIndex },
+            cell.modifierSlot.chipIds.length,
+            isNextUnlockable,
+          ),
+        );
+      }
+    }
 
-    rowEl.append(condCol, actCol, modCol);
+    rowEl.append(condGroup, actGroup, modGroup);
     cardEl.append(cdEl, surgeEl, rowEl);
 
     // Right-side priority reorder rail: Up button, Drag grip handle, Down button
@@ -832,6 +849,113 @@ export class BrainUi {
     };
   }
 
+  private wrapSocketWithUpgradeTab(socketEl: HTMLElement, target: SlotAddress): HTMLElement {
+    const unitEl = document.createElement('div');
+    unitEl.className = 'brain-socket-unit';
+    unitEl.append(this.createSideSlotUpgradeBtn(target), socketEl);
+    return unitEl;
+  }
+
+  private createLockedSocketUpgradeBtn(kind: 'condition' | 'modifier'): HTMLButtonElement {
+    const firstPrice =
+      kind === 'condition'
+        ? ECONOMY_CONFIG.slots.conditionUpgradePrices[0]
+        : ECONOMY_CONFIG.slots.modifierUpgradePrices[0];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'slot-side-upgrade-btn is-locked';
+    btn.disabled = true;
+    btn.innerHTML = `
+      <span class="slot-side-upgrade-arrow">▲</span>
+      <span class="slot-side-upgrade-price">${firstPrice}</span>
+    `;
+    return btn;
+  }
+
+  private createLockedBuySocketEl(
+    target: { kind: 'condition' | 'modifier'; cellIndex: number },
+    currentSocketCount: number,
+    isNextUnlockable: boolean,
+  ): HTMLElement {
+    const unitEl = document.createElement('div');
+    unitEl.className = 'brain-socket-unit';
+    const topBtn = this.createLockedSocketUpgradeBtn(target.kind);
+
+    if (!isNextUnlockable) {
+      const lockedEl = document.createElement('div');
+      lockedEl.className = 'chip-slot brain-slot-locked';
+      lockedEl.setAttribute('aria-disabled', 'true');
+      lockedEl.innerHTML = `<span class="slot-locked-icon">${LOCK_ICON_SVG}</span>`;
+      unitEl.append(topBtn, lockedEl);
+      return unitEl;
+    }
+
+    const price = getUnlockSocketPrice(target.kind, currentSocketCount);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip-slot brain-slot-buy';
+    if (price === null) {
+      btn.disabled = true;
+      unitEl.append(topBtn, btn);
+      return unitEl;
+    }
+
+    const canAfford = this.player.credits >= price;
+    btn.disabled = !canAfford;
+    btn.classList.toggle('is-affordable', canAfford);
+    btn.title = `${t('brain.slotStatSockets')}: ${currentSocketCount} → ${currentSocketCount + 1} (${price} ${t('credits.short')})`;
+    btn.innerHTML = `
+      <span class="slot-buy-plus">+</span>
+      <span class="slot-buy-price">${price}</span>
+    `;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const res = buyLeafSocket(this.player, target);
+      if (res.ok) {
+        this.clearSelection();
+        this.callbacks.onUpgradeSfx?.();
+        this.commitStateChange();
+      }
+    });
+    unitEl.append(topBtn, btn);
+    return unitEl;
+  }
+
+  private createSideSlotUpgradeBtn(target: SlotAddress): HTMLButtonElement {
+    const info = getSlotUpgradeInfo(this.player.brain, target);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'slot-side-upgrade-btn';
+
+    if (!info) {
+      btn.disabled = true;
+      btn.classList.add('is-max');
+      btn.innerHTML = `<span class="slot-side-upgrade-max">${t('credits.max')}</span>`;
+      btn.title = `${t('chip.gradeLabel')} ${ECONOMY_CONFIG.maxGrade} (${t('credits.max')})`;
+      return btn;
+    }
+
+    const canAfford = this.player.credits >= info.price;
+    btn.disabled = !canAfford;
+    btn.classList.toggle('is-affordable', canAfford);
+    btn.dataset.nextGrade = String(info.nextGrade);
+    btn.title = `${t('brain.slotUpgradeBtn')} → G${info.nextGrade} (${info.price} ${t('credits.short')})`;
+    btn.innerHTML = `
+      <span class="slot-side-upgrade-arrow">▲</span>
+      <span class="slot-side-upgrade-price">${info.price}</span>
+    `;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const res = upgradeBrainSlot(this.player, target);
+      if (res.ok) {
+        this.clearSelection();
+        this.callbacks.onUpgradeSfx?.();
+        this.commitStateChange();
+      }
+    });
+    return btn;
+  }
+
   private createBrainSocketEl(
     addr: SlotAddress,
     slotConfig: ChipSlotConfig,
@@ -842,7 +966,7 @@ export class BrainUi {
     slotEl.className = 'chip-slot brain-slot';
     slotEl.dataset.slotKey = slotKey;
     slotEl.dataset.slotKind = addr.kind;
-    slotEl.dataset.slotGrade = String(slotConfig.grade);
+    slotEl.dataset.slotGrade = String(getSocketGrade(slotConfig, socketIndex));
 
     const chipId = slotConfig.chipIds[socketIndex] ?? null;
     if (!chipId) {
@@ -939,52 +1063,6 @@ export class BrainUi {
 
   private renderShop(): void {
     this.shopCatalog.innerHTML = '';
-
-    // Top section: Brain Cells purchase card
-    const cellSection = document.createElement('section');
-    cellSection.className = 'shop-section';
-
-    const cellTitle = document.createElement('div');
-    cellTitle.className = 'shop-section-title';
-    cellTitle.textContent = t('shop.cat.cells');
-
-    const totalCells = this.player.brain.cells.length;
-    const maxCells = ECONOMY_CONFIG.brainCells.maxCells;
-    const nextCellPrice = getNewBrainCellPrice(this.player);
-    const canAffordCell = nextCellPrice !== null && this.player.credits >= nextCellPrice;
-
-    const cellCard = document.createElement('div');
-    cellCard.className = 'shop-cell-card';
-    cellCard.innerHTML = `
-      <div class="shop-cell-info">
-        <div class="shop-cell-name">${t('brain.buyCell')} <span>(${totalCells}/${maxCells})</span></div>
-        <div class="shop-cell-desc">${t('shop.newCellDesc')}</div>
-      </div>
-    `;
-
-    const buyCellBtn = document.createElement('button');
-    buyCellBtn.type = 'button';
-    buyCellBtn.className = 'shop-cell-buy-btn';
-    if (nextCellPrice !== null) {
-      buyCellBtn.disabled = !canAffordCell;
-      buyCellBtn.classList.toggle('is-affordable', canAffordCell);
-      buyCellBtn.textContent = `${nextCellPrice} ${t('credits.short')}`;
-      buyCellBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const res = buyBrainCell(this.player);
-        if (res.ok) {
-          this.callbacks.onPurchaseSfx?.();
-          this.commitStateChange();
-        }
-      });
-    } else {
-      buyCellBtn.disabled = true;
-      buyCellBtn.textContent = t('credits.max');
-    }
-
-    cellCard.append(buyCellBtn);
-    cellSection.append(cellTitle, cellCard);
-    this.shopCatalog.append(cellSection);
 
     const allChipIds = getAllCatalogChipIds();
     const unlockedSet = new Set(this.player.unlockedChipIds);
@@ -1433,15 +1511,37 @@ export class BrainUi {
     this.dragGhostEl.innerHTML = '';
   }
 
+  private formatUnlockHint(chipId: string): string | null {
+    const meta = getChipUiMeta(chipId);
+    if (!meta?.unlockHintKey) return null;
+    const baseText = t(meta.unlockHintKey);
+    const baseId = getBaseChipId(chipId);
+    if (baseId === ChipId.CondGodReady) {
+      const current = Math.min(
+        this.player.stats.godModeActivations,
+        GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK,
+      );
+      return `${baseText} (${current}/${GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK})`;
+    }
+    if (baseId === ChipId.ActGodMode) {
+      const current = Math.min(
+        this.player.stats.godModeKills,
+        GOD_MODE_KILLS_FOR_ACT_UNLOCK,
+      );
+      return `${baseText} (${current}/${GOD_MODE_KILLS_FOR_ACT_UNLOCK})`;
+    }
+    return baseText;
+  }
+
   private showTooltip(chipId: string, locked: boolean, x: number, y: number): void {
     const def = getChipById(chipId);
     const meta = getChipUiMeta(chipId);
     if (!def || !meta) return;
 
-    const lockLine =
-      locked && meta.unlockHintKey
-        ? `<div class="chip-tooltip-lock">${t(meta.unlockHintKey)}</div>`
-        : '';
+    const unlockHint = locked ? this.formatUnlockHint(chipId) : null;
+    const lockLine = unlockHint
+      ? `<div class="chip-tooltip-lock">${unlockHint}</div>`
+      : '';
 
     const gradeSuffix = def.grade > 0 ? ` <span style="color:${getGradeColorVar(def.grade)}">G${def.grade}</span>` : '';
 
@@ -1577,7 +1677,7 @@ export class BrainUi {
       const slotTooLow =
         upgradeInfo !== null &&
         slotCfg !== null &&
-        slotCfg.grade < upgradeInfo.nextGrade;
+        getSocketGrade(slotCfg, fromSlot?.socketIndex ?? 0) < upgradeInfo.nextGrade;
       const canAffordUpgrade =
         upgradeInfo !== null && this.player.credits >= upgradeInfo.price;
       const canUpgradeNow = upgradeInfo !== null && !slotTooLow && canAffordUpgrade;
@@ -1675,18 +1775,19 @@ export class BrainUi {
         ? kindLabel
         : `${t('brain.cellLabel')} #${target.cellIndex + 1} • ${kindLabel}`;
 
+    const slotGrade = getSocketGrade(slotCfg, target.socketIndex ?? 0);
     let bodyStats = `
       <div class="chip-info-stat-row">
         <span class="chip-info-stat-label">${t('brain.slotStatGrade')}</span>
         <span class="chip-info-stat-val">
-          <span style="color:${getGradeColorVar(slotCfg.grade)}">G${slotCfg.grade}</span>
+          <span style="color:${getGradeColorVar(slotGrade)}">G${slotGrade}</span>
           ${info ? ` → <span style="color:${getGradeColorVar(info.nextGrade)}">G${info.nextGrade}</span>` : ` (${t('credits.max')})`}
         </span>
       </div>
       <div class="chip-info-stat-row">
         <span class="chip-info-stat-label">${t('brain.slotStatMaxChip')}</span>
         <span class="chip-info-stat-val">
-          G${slotCfg.grade}${info ? ` → G${info.nextGrade}` : ''}
+          G${slotGrade}${info ? ` → G${info.nextGrade}` : ''}
         </span>
       </div>
     `;
@@ -1700,15 +1801,6 @@ export class BrainUi {
         <div class="chip-info-stat-row">
           <span class="chip-info-stat-label">${t('brain.slotStatSockets')}</span>
           <span class="chip-info-stat-val">${info.currentCapacity} → ${info.nextCapacity}${extraAndOr}</span>
-        </div>
-      `;
-    }
-
-    if (info && info.currentBaseChance !== undefined && info.nextBaseChance !== undefined) {
-      bodyStats += `
-        <div class="chip-info-stat-row">
-          <span class="chip-info-stat-label">${t('brain.slotStatChance')}</span>
-          <span class="chip-info-stat-val">${Math.round(info.currentBaseChance * 100)}% → ${Math.round(info.nextBaseChance * 100)}%</span>
         </div>
       `;
     }
@@ -1771,65 +1863,82 @@ export class BrainUi {
 
     this.openInfoState = { kind: 'chip', chipId, source };
     const unlocked = this.player.unlockedChipIds.includes(def.baseChipId ?? chipId);
-    const ownedTotal = this.player.inventory[chipId] ?? 0;
-    const equippedCount = countEquippedChips(this.player.brain)[chipId] ?? 0;
-    const cdText =
-      def.cooldownCost > 0
-        ? def.kind === 'action'
-          ? `${def.cooldownCost.toFixed(2)}s`
-          : `+${def.cooldownCost.toFixed(2)}s`
-        : def.cooldownCost < 0
-          ? `${def.cooldownCost.toFixed(2)}s`
-          : '0.00s';
-
-    const chanceRow =
-      def.chanceMultiplier !== undefined && Math.abs(def.chanceMultiplier - 1) > 1e-4
+    const cdRow =
+      Math.abs(def.cooldownCost) > 1e-4
         ? `<div class="chip-info-stat-row">
-             <span class="chip-info-stat-label">${t('info.chanceMult')}</span>
-             <span class="chip-info-stat-val">×${def.chanceMultiplier}</span>
+             <span class="chip-info-stat-label">${t('info.cooldownCost')}</span>
+             <span class="chip-info-stat-val">${
+               def.cooldownCost > 0
+                 ? def.kind === 'action'
+                   ? `${def.cooldownCost.toFixed(2)}s`
+                   : `+${def.cooldownCost.toFixed(2)}s`
+                 : `${def.cooldownCost.toFixed(2)}s`
+             }</span>
            </div>`
         : '';
 
-    const sellPrice = getChipSellPrice(chipId);
-    const unlockBlock =
-      !unlocked && meta.unlockHintKey
-        ? `<div class="chip-info-unlock"><strong>${t('info.unlock')}:</strong> ${t(meta.unlockHintKey)}</div>`
+    const chanceRow =
+      def.kind === 'condition'
+        ? `<div class="chip-info-stat-row">
+             <span class="chip-info-stat-label">${t('info.chanceMult')}</span>
+             <span class="chip-info-stat-val">${Math.round(def.baseChance * 100)}%</span>
+           </div>`
         : '';
+
+    const unlockHint = !unlocked ? this.formatUnlockHint(chipId) : null;
+    const unlockBlock = unlockHint
+      ? `<div class="chip-info-unlock"><strong>${t('info.unlock')}:</strong> ${unlockHint}</div>`
+      : '';
 
     const upgradeInfo = getChipUpgradeInfo(chipId);
     const diffs = upgradeInfo ? getChipUpgradeStatDiffs(chipId) : [];
-    const upgradePreviewBlock =
-      upgradeInfo && diffs.length > 0
-        ? `<div class="chip-info-upgrade-box">
-             <div class="chip-info-upgrade-head">
-               <span>${t('info.nextGradeTitle')}: <strong style="color:${getGradeColorVar(upgradeInfo.nextGrade)}">G${upgradeInfo.nextGrade}</strong></span>
-               <span class="chip-info-upgrade-price">${upgradeInfo.price} ${t('credits.short')}</span>
-             </div>
-             ${diffs
-               .map(
-                 (d) => `<div class="chip-info-stat-row">
-                   <span class="chip-info-stat-label">${t(d.labelKey)}</span>
-                   <span class="chip-info-stat-val">${d.currentText} → <span class="stat-next-val">${d.nextText}</span></span>
-                 </div>`,
-               )
-               .join('')}
-           </div>`
-        : '';
-
-    let modalUpgradeBtnMarkup = '';
-    if (upgradeInfo && source && source.origin !== 'shop') {
-      const fromSlot = source.origin === 'brain' ? source.slot : undefined;
+    let upgradeBlock = '';
+    if (upgradeInfo && diffs.length > 0) {
+      const canTryUpgrade = Boolean(source && source.origin !== 'shop');
+      const fromSlot = source && source.origin === 'brain' ? source.slot : undefined;
       const slotCfg = fromSlot ? getLeafSlotConfig(this.player.brain, fromSlot) : null;
-      const slotTooLow = slotCfg !== null && slotCfg.grade < upgradeInfo.nextGrade;
+      const slotTooLow =
+        canTryUpgrade &&
+        slotCfg !== null &&
+        getSocketGrade(slotCfg, fromSlot?.socketIndex ?? 0) < upgradeInfo.nextGrade;
       const canAfford = this.player.credits >= upgradeInfo.price;
-      const hasCopy = fromSlot
-        ? slotCfg?.chipIds[fromSlot.socketIndex ?? 0] === chipId
-        : getFreeChipCount(this.player, chipId) > 0;
-      const enabled = hasCopy && !slotTooLow && canAfford;
-      const label = slotTooLow
-        ? `${t('brain.slotUpgradeNeed')} G${upgradeInfo.nextGrade}`
-        : `${t('info.upgradeBtn')} → G${upgradeInfo.nextGrade} (${upgradeInfo.price} ${t('credits.short')})`;
-      modalUpgradeBtnMarkup = `<button type="button" class="chip-info-upgrade-btn" id="btn-modal-chip-upgrade" ${enabled ? '' : 'disabled'}>${label}</button>`;
+      const hasCopy = !canTryUpgrade
+        ? false
+        : fromSlot
+          ? slotCfg?.chipIds[fromSlot.socketIndex ?? 0] === chipId
+          : getFreeChipCount(this.player, chipId) > 0;
+      const enabled = canTryUpgrade && hasCopy && !slotTooLow && canAfford;
+
+      const rightHeadMarkup = slotTooLow
+        ? `<span class="chip-info-upgrade-need">${t('brain.slotUpgradeNeed')} G${upgradeInfo.nextGrade}</span>`
+        : `<span class="chip-info-upgrade-price${canTryUpgrade && !canAfford ? ' is-unaffordable' : ''}">${upgradeInfo.price} ${t('credits.short')}</span>`;
+
+      const diffsMarkup = diffs
+        .map(
+          (d) => `<div class="chip-info-stat-row">
+            <span class="chip-info-stat-label">${t(d.labelKey)}</span>
+            <span class="chip-info-stat-val">${d.currentText} → <span class="stat-next-val">${d.nextText}</span></span>
+          </div>`,
+        )
+        .join('');
+
+      if (canTryUpgrade) {
+        upgradeBlock = `<button type="button" class="chip-info-upgrade-box is-actionable" id="btn-modal-chip-upgrade" ${enabled ? '' : 'disabled'}>
+          <div class="chip-info-upgrade-head">
+            <span>${t('info.nextGradeTitle')}: <strong style="color:${getGradeColorVar(upgradeInfo.nextGrade)}">G${upgradeInfo.nextGrade}</strong></span>
+            ${rightHeadMarkup}
+          </div>
+          ${diffsMarkup}
+        </button>`;
+      } else {
+        upgradeBlock = `<div class="chip-info-upgrade-box">
+          <div class="chip-info-upgrade-head">
+            <span>${t('info.nextGradeTitle')}: <strong style="color:${getGradeColorVar(upgradeInfo.nextGrade)}">G${upgradeInfo.nextGrade}</strong></span>
+            ${rightHeadMarkup}
+          </div>
+          ${diffsMarkup}
+        </div>`;
+      }
     }
 
     this.infoModalEl.innerHTML = `
@@ -1850,42 +1959,20 @@ export class BrainUi {
           </div>
         </div>
         <div class="chip-info-stats">
-          <div class="chip-info-stat-row">
-            <span class="chip-info-stat-label">${t('info.cooldownCost')}</span>
-            <span class="chip-info-stat-val">${cdText}</span>
-          </div>
+          ${cdRow}
           ${chanceRow}
           <div class="chip-info-stat-row">
             <span class="chip-info-stat-label">${t('info.compatible')}</span>
             <span class="chip-info-stat-val">${t(meta.compatKey)}</span>
           </div>
-          <div class="chip-info-stat-row">
-            <span class="chip-info-stat-label">${t('info.owned')}</span>
-            <span class="chip-info-stat-val">${ownedTotal}</span>
-          </div>
-          <div class="chip-info-stat-row">
-            <span class="chip-info-stat-label">${t('info.equipped')}</span>
-            <span class="chip-info-stat-val">${equippedCount}</span>
-          </div>
-          <div class="chip-info-stat-row">
-            <span class="chip-info-stat-label">${t('info.sellValue')}</span>
-            <span class="chip-info-stat-val">+${sellPrice} ${t('credits.short')}</span>
-          </div>
         </div>
         <div class="chip-info-desc">${t(meta.detailDescKey)}</div>
-        ${upgradePreviewBlock}
+        ${upgradeBlock}
         ${unlockBlock}
-      </div>
-      <div class="chip-info-footer">
-        ${modalUpgradeBtnMarkup}
-        <button type="button" class="chip-info-close-btn" id="btn-info-close">${t('info.close')}</button>
       </div>
     `;
 
     this.infoModalEl.querySelector('#btn-info-x')?.addEventListener('click', () => {
-      this.closeChipInfo();
-    });
-    this.infoModalEl.querySelector('#btn-info-close')?.addEventListener('click', () => {
       this.closeChipInfo();
     });
     this.infoModalEl

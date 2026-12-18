@@ -130,14 +130,13 @@ interface RawVisualsYaml {
 export interface EconomyChipGradeScaling {
   readonly moveSpeedMult: readonly number[];
   readonly moveEdgeDist: readonly number[];
-  readonly condChanceMult: readonly number[];
+  readonly condBaseChance: readonly number[];
   readonly condRerollMult: readonly number[];
   readonly condNearEdgeDist: readonly number[];
   readonly condWindupDist: readonly number[];
   readonly condWindupWindowMult: readonly number[];
   readonly condStunnedMinSec: readonly number[];
   readonly condStunnedDist: readonly number[];
-  readonly condInRangeDist: readonly number[];
   readonly condCascadeCdDelta: readonly number[];
   readonly jabCooldownMult: readonly number[];
   readonly jabReachBonus: readonly number[];
@@ -148,7 +147,6 @@ export interface EconomyChipGradeScaling {
   readonly pushBlockedKbMult: readonly number[];
   readonly blockCooldownMult: readonly number[];
   readonly blockActiveMult: readonly number[];
-  readonly blockChanceMult: readonly number[];
   readonly dashCooldownMult: readonly number[];
   readonly dashSpeedMult: readonly number[];
   readonly godModeCooldownByGrade: readonly number[];
@@ -173,11 +171,12 @@ export interface EconomyConfig {
     readonly maxLeafSockets: number;
   };
   readonly slots: {
+    readonly conditionSocketPrices: readonly number[];
+    readonly modifierSocketPrices: readonly number[];
     readonly conditionUpgradePrices: readonly number[];
     readonly actionUpgradePrices: readonly number[];
     readonly modifierUpgradePrices: readonly number[];
     readonly movementUpgradePrices: readonly number[];
-    readonly conditionBaseChanceByGrade: readonly number[];
     readonly actionCooldownMultByGrade: readonly number[];
   };
   readonly chips: {
