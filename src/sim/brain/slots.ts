@@ -297,28 +297,28 @@ export class ConditionSlotRunner {
       };
     }
 
-    // Single chip or AND across multiple chips
+    // Single chip or AND across multiple chips:
+    // Use the highest individual chip chance so adding a 2nd/3rd AND condition
+    // refines targeting without penalizing trigger reliability.
     for (const chip of this.chips) {
       if (!chip.evaluate(scene, chipCtx)) {
         return { matched: false, triggered: false, effectiveChance: 0 };
       }
     }
 
-    let combinedChance = 1;
-    let triggered = true;
+    let bestChance = 0;
     for (const chip of this.chips) {
-      const p = clamp(computeChipChance(chip.baseChance), 0, 1);
-      combinedChance *= p;
-      if (triggered) {
-        if (p <= 0 || (p < 1 && rng() >= p)) {
-          triggered = false;
-        }
-      }
+      const base = typeof chip.baseChance === 'number' && Number.isFinite(chip.baseChance)
+        ? chip.baseChance
+        : 1;
+      const p = clamp(computeChipChance(base), 0, 1);
+      if (p > bestChance) bestChance = p;
     }
+    const triggered = bestChance >= 1 || (bestChance > 0 && rng() < bestChance);
     return {
       matched: true,
       triggered,
-      effectiveChance: clamp(combinedChance, 0, 1),
+      effectiveChance: bestChance,
     };
   }
 

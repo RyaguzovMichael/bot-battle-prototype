@@ -9,18 +9,20 @@ import {
 } from './config';
 import { InputController } from './input/inputController';
 import { Renderer } from './render/renderer';
+import { computeBrainLoadoutCost } from './sim/brain/economy';
+import {
+  getEnemyProfileForLadder,
+  recordLadderRoundResult,
+  rotateEnemyVariantInCurrentStep,
+} from './sim/brain/enemies';
 import { BrainEngine } from './sim/brain/engine';
-import { grantKillCredits } from './sim/brain/economy';
+import { unlockAllDebug } from './sim/brain/loadout';
+import { BrainRoundStatsTracker } from './sim/brain/roundStats';
 import {
-  createDefaultBrainLoadout,
-  grantAchievementChip,
-  recordGodModeActivation,
-  recordGodModeKill,
-  unlockAllChips,
-} from './sim/brain/loadout';
+  processOnboardingAndAchievementsOnEvents,
+  syncOnboardingAfterBrainOrEconomyMutation,
+} from './sim/brain/onboarding';
 import {
-  AchievementId,
-  ChipId,
   type BrainCellTriggerInfo,
 } from './sim/brain/types';
 import {
@@ -33,6 +35,7 @@ import { GameDataSaver, loadGameData, resetGameData } from './storage';
 import type { DebugSettings, SimEvent } from './types';
 import { Hud } from './ui/hud';
 import { BrainUi } from './ui/brainUi';
+import { EnemyBrainModal } from './ui/enemyBrainModal';
 import { initI18n } from './ui/i18n';
 import { initWindowControls } from './ui/windowControls';
 
@@ -67,7 +70,9 @@ const botBlue = new BrainEngine(savedGameData.brain, {
   fighterId: 'blue',
   onTrigger: logBlueBrainTrigger,
 });
-const botRed = new BrainEngine(createDefaultBrainLoadout(), {
+const blueRoundStats = new BrainRoundStatsTracker();
+let currentEnemy = getEnemyProfileForLadder(savedGameData.enemyLadder);
+const botRed = new BrainEngine(currentEnemy.loadout, {
   fighterId: 'red',
 });
 
@@ -101,7 +106,9 @@ const debug: DebugSettings = {
 function resetRoundControllers(seamlessNextRound = false): void {
   prevState = cloneSimState(currState);
   botBlue.reset();
-  botRed.reset();
+  currentEnemy = getEnemyProfileForLadder(savedGameData.enemyLadder);
+  botRed.setLoadout(currentEnemy.loadout);
+  enemyBrainModal.setEnemy(currentEnemy, savedGameData.enemyLadder);
   input.resetInput();
   if (seamlessNextRound) {
     renderer.beginNextRound(currState.blue.dropTimer > 0, currState.red.dropTimer > 0);
@@ -113,12 +120,14 @@ function resetRoundControllers(seamlessNextRound = false): void {
 }
 
 function handleRestartRound(): void {
+  blueRoundStats.clearCurrentRound();
   resetRound(currState, false);
   resetRoundControllers();
 }
 
 function handleResetProgress(): void {
   gameSaver.resetDirty();
+  blueRoundStats.resetAll();
   const fresh = resetGameData();
   for (const key of Object.keys(savedGameData)) {
     delete savedGameData[key];
@@ -131,6 +140,11 @@ function handleResetProgress(): void {
   botBlue.setLoadout(savedGameData.brain);
   resetRound(currState, true);
   resetRoundControllers(false);
+  hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
+  hud.updateLadderResults(savedGameData.enemyLadder.recentResults);
+  hud.updatePlayerBrainCost(computeBrainLoadoutCost(savedGameData.brain));
+  enemyBrainModal.setUnlocked(savedGameData.onboarding.enemyInspectUnlocked);
+  brainUi.setLastRoundCellStats(blueRoundStats.getLastRoundSnapshot());
   brainUi.resetUiState();
 }
 
@@ -153,17 +167,24 @@ const hud = new Hud(
       syncEnergyToSaveData(true);
     },
     onUnlockAllChips: () => {
-      const unlockedCount = unlockAllChips(savedGameData);
+      const unlockedCount = unlockAllDebug(savedGameData);
       syncEnergyToSaveData(true);
-      brainUi.notifyInventoryUpdated(false);
-      console.log(`[BRAIN][DEBUG] Все чипы разблокированы (+${unlockedCount})`, {
+      hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
+      enemyBrainModal.setUnlocked(savedGameData.onboarding.enemyInspectUnlocked);
+      brainUi.notifyStateUpdated();
+      console.log(`[BRAIN][DEBUG] Все чипы и этапы онбординга открыты (+${unlockedCount})`, {
         unlockedChipIds: [...savedGameData.unlockedChipIds],
       });
     },
     onAddCredits: () => {
       savedGameData.credits = Math.max(0, Math.floor(savedGameData.credits) + 500);
+      savedGameData.onboarding.creditsUnlocked = true;
+      const unlocked = syncOnboardingAfterBrainOrEconomyMutation(savedGameData);
       syncEnergyToSaveData(true);
       brainUi.notifyCreditsEarned(500);
+      if (unlocked.length > 0) {
+        brainUi.handleAchievementsUnlocked(unlocked);
+      }
       sound.playCreditsGain();
     },
   },
@@ -171,11 +192,28 @@ const hud = new Hud(
 );
 
 initI18n();
+hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
+hud.updateLadderResults(savedGameData.enemyLadder.recentResults);
+hud.updatePlayerBrainCost(computeBrainLoadoutCost(savedGameData.brain));
+const enemyBrainModal = new EnemyBrainModal(
+  currentEnemy,
+  savedGameData.enemyLadder,
+  savedGameData.onboarding.enemyInspectUnlocked,
+);
 
 const brainUi = new BrainUi(savedGameData, {
-  onStateChanged: () => {
+  onStateChanged: (mutationKind) => {
+    const unlocked = syncOnboardingAfterBrainOrEconomyMutation(savedGameData, mutationKind);
     botBlue.setLoadout(savedGameData.brain, { preserveCooldowns: true });
+    hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
+    hud.updatePlayerBrainCost(computeBrainLoadoutCost(savedGameData.brain));
     syncEnergyToSaveData(true);
+    if (unlocked.length > 0) {
+      brainUi.handleAchievementsUnlocked(unlocked);
+    }
+  },
+  onSaveDirty: () => {
+    gameSaver.markDirty();
   },
   onLayoutInsetsChanged: (insets) => {
     renderer.setViewportInsets(insets);
@@ -183,6 +221,8 @@ const brainUi = new BrainUi(savedGameData, {
   onPurchaseSfx: () => sound.playPurchase(),
   onUpgradeSfx: () => sound.playUpgrade(),
   onSellSfx: () => sound.playSell(),
+  onAchievementSfx: () => sound.playUpgrade(),
+  onInspectEnemyBrain: () => enemyBrainModal.open(),
 });
 
 initWindowControls({
@@ -196,11 +236,6 @@ initWindowControls({
   onRestartRound: () => handleRestartRound(),
   onTogglePause: () => {
     debug.paused = !debug.paused;
-  },
-  onDeviceModeChange: (isMobile) => {
-    renderer.setMobileMode(isMobile);
-    hud.setMobileMode(isMobile);
-    brainUi.setMobileMode(isMobile);
   },
   onResize: () => {
     renderer.resize();
@@ -217,66 +252,62 @@ function processSimEvents(events: SimEvent[]): void {
   hud.ingestEvents(events);
   sound.ingestEvents(events);
 
+  if (blueRoundStats.ingestEvents(events, currState.blue.action)) {
+    brainUi.setLastRoundCellStats(blueRoundStats.getLastRoundSnapshot());
+  }
+
+  // Update enemy ladder BEFORE evaluating achievements so Tier 5/10/15 milestones fire immediately
+  let ladderUpdated = false;
   for (const ev of events) {
-    if (ev.type === 'god_activate_start') {
-      const unlocked = recordGodModeActivation(savedGameData);
-      if (unlocked) {
-        syncEnergyToSaveData(true);
-        brainUi.notifyInventoryUpdated(true);
-        console.log(
-          `[BRAIN][UNLOCK] Чип-условие режима Бога получен: ${ChipId.CondGodReady}`,
-          {
-            godModeActivations: savedGameData.stats.godModeActivations,
-            inventory: { ...savedGameData.inventory },
-          },
-        );
-      } else {
-        gameSaver.markDirty();
-        brainUi.refreshOpenModal();
-      }
-    } else if (ev.type === 'god_mode_end') {
-      const unlocked = grantAchievementChip(
-        savedGameData,
-        AchievementId.FirstGodModeUsed,
-        ChipId.ModEnergySiphon,
+    if (ev.type === 'round_end') {
+      const ladderUpdate = recordLadderRoundResult(
+        savedGameData.enemyLadder,
+        ev.winner,
+        currState.godMode,
       );
-      syncEnergyToSaveData(unlocked);
-      if (unlocked) {
-        brainUi.notifyInventoryUpdated(true);
-        console.log(
-          `[BRAIN][UNLOCK] Первый чип-модификатор получен: ${ChipId.ModEnergySiphon}`,
-          { inventory: { ...savedGameData.inventory } },
-        );
+      if (ladderUpdate.changed || ev.winner === 'blue' || ev.winner === 'red') {
+        ladderUpdated = true;
       }
-    } else if (ev.type === 'enemy_destroyed') {
-      const earned = grantKillCredits(savedGameData, ev.cause, ev.inGodMode);
-      if (earned > 0) {
-        gameSaver.markDirty();
-        renderer.spawnCreditPopup(ev.x, ev.y, earned);
-        brainUi.notifyCreditsEarned(earned);
-        sound.playCreditsGain();
-      }
-      if (ev.inGodMode) {
-        const unlocked = recordGodModeKill(savedGameData);
-        if (unlocked) {
-          syncEnergyToSaveData(true);
-          brainUi.notifyInventoryUpdated(true);
-          console.log(
-            `[BRAIN][UNLOCK] Чип активации режима Бога получен: ${ChipId.ActGodMode}`,
-            {
-              godModeKills: savedGameData.stats.godModeKills,
-              inventory: { ...savedGameData.inventory },
-            },
-          );
-        } else {
-          gameSaver.markDirty();
-          brainUi.refreshOpenModal();
-        }
-      }
-    } else if (ev.type === 'brain_cell_triggered' && ev.fighter === 'blue') {
+    }
+  }
+
+  const result = processOnboardingAndAchievementsOnEvents(savedGameData, currState, events);
+  if (result.creditsEarned > 0) {
+    gameSaver.markDirty();
+    brainUi.notifyCreditsEarned(result.creditsEarned);
+    const creditsTarget = brainUi.getCreditsPillCenter();
+    for (const p of result.creditPopups) {
+      renderer.spawnCreditPopup(p.x, p.y, p.amount, creditsTarget);
+    }
+    sound.playCreditsGain();
+  }
+  if (result.unlockedAchievements.length > 0) {
+    hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
+    syncEnergyToSaveData(true);
+    brainUi.handleAchievementsUnlocked(result.unlockedAchievements);
+  }
+  if (result.progressedAchievements.length > 0) {
+    gameSaver.markDirty();
+    brainUi.notifyAchievementsProgressed(result.progressedAchievements);
+  }
+
+  if (ladderUpdated) {
+    hud.updateLadderResults(savedGameData.enemyLadder.recentResults);
+    enemyBrainModal.setUnlocked(savedGameData.onboarding.enemyInspectUnlocked);
+    enemyBrainModal.setEnemy(currentEnemy, savedGameData.enemyLadder);
+    gameSaver.markDirty();
+    brainUi.notifyStateUpdated();
+  }
+
+  for (const ev of events) {
+    if (ev.type === 'brain_cell_triggered' && ev.fighter === 'blue') {
       brainUi.flashTriggeredCell(ev);
     } else if (ev.type === 'god_enemy_respawn') {
-      botRed.reset();
+      currentEnemy = rotateEnemyVariantInCurrentStep(savedGameData.enemyLadder);
+      botRed.setLoadout(currentEnemy.loadout);
+      enemyBrainModal.setEnemy(currentEnemy, savedGameData.enemyLadder);
+    } else if (ev.type === 'god_activate_start' || ev.type === 'enemy_destroyed') {
+      gameSaver.markDirty();
     }
   }
 }

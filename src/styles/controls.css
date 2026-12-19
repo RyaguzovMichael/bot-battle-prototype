@@ -8,24 +8,11 @@
 }
 
 #bottom-dock[data-mode='auto'] #pc-god-controls,
-#bottom-dock[data-mode='auto'] .mobile-controls,
 #bottom-dock[data-mode='god'] #unlock-power-wrap {
   display: none;
 }
 
-html:not(.is-mobile) #bottom-dock[data-mode='god'] #pc-god-controls {
-  display: flex;
-}
-
-html:not(.is-mobile) .mobile-controls {
-  display: none;
-}
-
-html.is-mobile #pc-god-controls {
-  display: none;
-}
-
-html.is-mobile #bottom-dock[data-mode='god'] .mobile-controls {
+#bottom-dock[data-mode='god'] #pc-god-controls {
   display: flex;
 }
 
@@ -111,7 +98,7 @@ html.is-mobile #bottom-dock[data-mode='god'] .mobile-controls {
     opacity 140ms ease;
 }
 
-html:not(.is-mobile) .unlock-power-btn {
+.unlock-power-btn {
   width: 340px;
   height: 52px;
   border-radius: 8px;
@@ -122,12 +109,12 @@ html:not(.is-mobile) .unlock-power-btn {
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-html:not(.is-mobile) .unlock-power-btn:not(:disabled):hover {
+.unlock-power-btn:not(:disabled):hover {
   border-color: rgba(56, 189, 248, 0.65);
 }
 
-html:not(.is-mobile) .unlock-power-btn:not(:disabled):active,
-html:not(.is-mobile) .unlock-power-btn:not(:disabled).pressed {
+.unlock-power-btn:not(:disabled):active,
+.unlock-power-btn:not(:disabled).pressed {
   transform: translateY(2px);
   box-shadow:
     0 2px 0 #05080f,
@@ -215,8 +202,8 @@ html:not(.is-mobile) .unlock-power-btn:not(:disabled).pressed {
   }
 }
 
-html:not(.is-mobile) .unlock-power-btn.is-ready:active,
-html:not(.is-mobile) .unlock-power-btn.is-ready.pressed {
+.unlock-power-btn.is-ready:active,
+.unlock-power-btn.is-ready.pressed {
   animation: none;
   transform: translateY(2px);
   box-shadow:
@@ -498,14 +485,12 @@ html:not(.is-mobile) .unlock-power-btn.is-ready.pressed {
 
 /* Edge-running Inviting Lightning on God Mode Buttons */
 #bottom-dock[data-mode='god'] .keycap-btn.move-key .btn-lightning-overlay,
-#bottom-dock[data-mode='god'] .pc-ab-btn.ready .btn-lightning-overlay,
-html.is-mobile #bottom-dock[data-mode='god'] .mobile-ab-btn.ready .btn-lightning-overlay {
+#bottom-dock[data-mode='god'] .pc-ab-btn.ready .btn-lightning-overlay {
   opacity: 0.78;
 }
 
 #bottom-dock[data-mode='god'] .keycap-btn.move-key .btn-lightning-overlay .bolt-a,
-#bottom-dock[data-mode='god'] .pc-ab-btn.ready .btn-lightning-overlay .bolt-a,
-html.is-mobile #bottom-dock[data-mode='god'] .mobile-ab-btn.ready .btn-lightning-overlay .bolt-a {
+#bottom-dock[data-mode='god'] .pc-ab-btn.ready .btn-lightning-overlay .bolt-a {
   stroke-width: 2.1;
   stroke-dasharray: 18 32;
   animation:
@@ -514,8 +499,7 @@ html.is-mobile #bottom-dock[data-mode='god'] .mobile-ab-btn.ready .btn-lightning
 }
 
 #bottom-dock[data-mode='god'] .keycap-btn.move-key .btn-lightning-overlay .bolt-b,
-#bottom-dock[data-mode='god'] .pc-ab-btn.ready .btn-lightning-overlay .bolt-b,
-html.is-mobile #bottom-dock[data-mode='god'] .mobile-ab-btn.ready .btn-lightning-overlay .bolt-b {
+#bottom-dock[data-mode='god'] .pc-ab-btn.ready .btn-lightning-overlay .bolt-b {
   stroke-width: 1.5;
   stroke-dasharray: 12 38;
   animation:

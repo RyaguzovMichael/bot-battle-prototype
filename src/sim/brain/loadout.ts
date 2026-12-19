@@ -8,7 +8,18 @@ import {
   isBaseChip,
 } from './chips';
 import { getChipBuyPrice, getChipSellPrice } from './economy';
-import { buildSlotContext, getLeafSlotConfig, getSlotCapacity } from './slots';
+import {
+  ENEMY_LADDER_STEP_COUNT,
+  createDefaultEnemyLadderState,
+  sanitizeEnemyLadderState,
+} from './enemies';
+import {
+  buildSlotContext,
+  ensureSocketGrades,
+  getLeafSlotConfig,
+  getSlotCapacity,
+  getSocketGrade,
+} from './slots';
 import {
   AchievementId,
   ChipId,
@@ -18,14 +29,26 @@ import {
   type ChipSlotConfig,
   type ConditionLogic,
   type LeafSlotKind,
+  type OnboardingBannerId,
+  type OnboardingState,
   type PlayerState,
   type PlayerStats,
   type SlotAddress,
 } from './types';
 
 export const DEFAULT_CELL_BASE_CHANCE = 0.8;
-export const GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK = 5;
-export const GOD_MODE_KILLS_FOR_ACT_UNLOCK = 50;
+export const GOD_MODE_ACTIVATIONS_FOR_COND_UNLOCK = 4;
+export const GOD_MODE_KILLS_FOR_ACT_UNLOCK = 14;
+
+export const ALL_ONBOARDING_BANNER_IDS: readonly OnboardingBannerId[] = [
+  'chips_intro',
+  'multi_sockets',
+  'cell_reorder',
+  'slot_upgrades',
+  'chip_upgrades',
+  'movement',
+  'cell_expansion',
+];
 
 export const STARTER_CHIP_IDS: readonly string[] = [
   ChipId.MoveDefault,
@@ -41,23 +64,8 @@ export const STARTER_CHIP_IDS: readonly string[] = [
 
 export const STARTER_UNLOCKED_CHIP_IDS: readonly string[] = [
   ...STARTER_CHIP_IDS,
-  ChipId.MoveBrawler,
-  ChipId.MoveSumo,
-  ChipId.MoveDefensive,
-  ChipId.CondEnemyNearEdge,
   ChipId.CondEnemyNotBlocking,
-  ChipId.CondEnemyFar,
-  ChipId.CondLowHp,
-  ChipId.CondEnemyLowHp,
-  ChipId.CondAlways,
-  ChipId.ActQuickJab,
-  ChipId.ActHeavySmash,
-  ChipId.ModHeavyImpact,
-  ChipId.ModOverclock,
   ChipId.ModExtendedReach,
-  ChipId.ModNanoPatch,
-  ChipId.ModShockCapacitor,
-  ChipId.ModGodResonance,
 ];
 
 function createLeafSlot(
@@ -129,6 +137,75 @@ export function createDefaultPlayerStats(): PlayerStats {
   return {
     godModeActivations: 0,
     godModeKills: 0,
+    totalKills: 0,
+    ringOuts: 0,
+    koKills: 0,
+    jabHits: 0,
+    pushHits: 0,
+    stunHits: 0,
+    parries: 0,
+    dashes: 0,
+    lowHpWins: 0,
+    slotsUpgraded: 0,
+    chipsBought: 0,
+    roundWins: 0,
+    roundLosses: 0,
+  };
+}
+
+export function createDefaultOnboardingState(): OnboardingState {
+  return {
+    brainUnlocked: false,
+    speedControlUnlocked: false,
+    firstChipEquipped: false,
+    creditsUnlocked: false,
+    shopUnlocked: false,
+    achievementsUnlocked: false,
+    multiSocketsUnlocked: false,
+    cellReorderUnlocked: false,
+    firstG1GrantedFree: false,
+    slotUpgradesUnlocked: false,
+    chipUpgradesUnlocked: false,
+    movementUnlocked: false,
+    cellExpansionUnlocked: false,
+    enemyInspectUnlocked: false,
+    ladderPanelUnlocked: false,
+    brainAttentionPending: false,
+    inventoryAttentionPending: false,
+    shopAttentionPending: false,
+    ladderAttentionPending: false,
+    newInventoryChipIds: [],
+    newShopChipIds: [],
+    pendingBanners: [],
+    dismissedBanners: [],
+  };
+}
+
+export function createUnlockedOnboardingState(): OnboardingState {
+  return {
+    brainUnlocked: true,
+    speedControlUnlocked: true,
+    firstChipEquipped: true,
+    creditsUnlocked: true,
+    shopUnlocked: true,
+    achievementsUnlocked: true,
+    multiSocketsUnlocked: true,
+    cellReorderUnlocked: true,
+    firstG1GrantedFree: true,
+    slotUpgradesUnlocked: true,
+    chipUpgradesUnlocked: true,
+    movementUnlocked: true,
+    cellExpansionUnlocked: true,
+    enemyInspectUnlocked: true,
+    ladderPanelUnlocked: true,
+    brainAttentionPending: false,
+    inventoryAttentionPending: false,
+    shopAttentionPending: false,
+    ladderAttentionPending: false,
+    newInventoryChipIds: [],
+    newShopChipIds: [],
+    pendingBanners: [],
+    dismissedBanners: [...ALL_ONBOARDING_BANNER_IDS],
   };
 }
 
@@ -141,6 +218,8 @@ export function createDefaultPlayerState(): PlayerState {
     unlockedChipIds: [...STARTER_UNLOCKED_CHIP_IDS],
     completedAchievements: [],
     stats: createDefaultPlayerStats(),
+    onboarding: createDefaultOnboardingState(),
+    enemyLadder: createDefaultEnemyLadderState(),
   };
 }
 
@@ -183,6 +262,20 @@ export function clonePlayerState(player: PlayerState): PlayerState {
     unlockedChipIds: [...player.unlockedChipIds],
     completedAchievements: [...player.completedAchievements],
     stats: { ...player.stats },
+    onboarding: {
+      ...player.onboarding,
+      newInventoryChipIds: [...player.onboarding.newInventoryChipIds],
+      newShopChipIds: [...player.onboarding.newShopChipIds],
+      pendingBanners: [...player.onboarding.pendingBanners],
+      dismissedBanners: [...player.onboarding.dismissedBanners],
+    },
+    enemyLadder: {
+      stepIndex: player.enemyLadder.stepIndex,
+      highestStepIndex: player.enemyLadder.highestStepIndex,
+      botVariantIndex: player.enemyLadder.botVariantIndex,
+      variantPool: [...player.enemyLadder.variantPool],
+      recentResults: [...player.enemyLadder.recentResults],
+    },
   };
 }
 
@@ -376,6 +469,66 @@ export function canMoveChipBetweenSlots(
 }
 
 /**
+ * Returns true if `chipId` cannot currently fit into `target` because the target
+ * socket's grade is lower than `chipId`'s grade, AND would become compatible once
+ * that socket is upgraded to `chipId`'s grade.
+ */
+export function canEquipChipAfterSlotUpgrade(
+  loadout: BrainLoadout,
+  target: SlotAddress,
+  chipId: string,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  const def = registry[chipId];
+  if (!def) return false;
+  const slot = getLeafSlotConfig(loadout, target);
+  if (!slot || slot.kind !== def.kind) return false;
+  const socketIndex = target.socketIndex ?? 0;
+  if (socketIndex < 0 || socketIndex >= slot.chipIds.length) return false;
+  if (getSocketGrade(slot, socketIndex) >= def.grade) return false;
+
+  const sim = cloneBrainLoadout(loadout);
+  const simSlot = getLeafSlotConfig(sim, target);
+  if (!simSlot) return false;
+  const grades = ensureSocketGrades(simSlot);
+  grades[socketIndex] = def.grade;
+  simSlot.grade = Math.max(simSlot.grade, def.grade);
+  return canEquipChipInSlot(sim, target, chipId, registry);
+}
+
+/**
+ * Returns true if moving/swapping a chip from `from` to `to` fails due to `to`'s
+ * socket grade being lower than the moved chip's grade, AND succeeds once `to`'s
+ * socket is upgraded to that chip's grade.
+ */
+export function canMoveChipAfterSlotUpgrade(
+  loadout: BrainLoadout,
+  from: SlotAddress,
+  to: SlotAddress,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): boolean {
+  if (isSameSlotAddress(from, to)) return false;
+  const fromSlot = getLeafSlotConfig(loadout, from);
+  const toSlot = getLeafSlotConfig(loadout, to);
+  if (!fromSlot || !toSlot || fromSlot.kind !== toSlot.kind) return false;
+  const fromIdx = from.socketIndex ?? 0;
+  const toIdx = to.socketIndex ?? 0;
+  const fromChipId = fromSlot.chipIds[fromIdx] ?? null;
+  if (!fromChipId) return false;
+  const def = registry[fromChipId];
+  if (!def) return false;
+  if (getSocketGrade(toSlot, toIdx) >= def.grade) return false;
+
+  const sim = cloneBrainLoadout(loadout);
+  const simTo = getLeafSlotConfig(sim, to);
+  if (!simTo) return false;
+  const grades = ensureSocketGrades(simTo);
+  grades[toIdx] = def.grade;
+  simTo.grade = Math.max(simTo.grade, def.grade);
+  return canMoveChipBetweenSlots(sim, from, to, registry);
+}
+
+/**
  * Atomically moves or swaps an equipped chip from `from` to `to`.
  * If `to` holds another chip that is also compatible with `from`, they swap places;
  * otherwise the displaced chip returns to free inventory.
@@ -434,6 +587,12 @@ export function buyChip(
 
   player.credits -= price;
   player.inventory[chipId] = (player.inventory[chipId] ?? 0) + 1;
+  player.stats.chipsBought = Math.max(0, Math.floor(player.stats.chipsBought)) + 1;
+  if (player.onboarding?.newShopChipIds) {
+    player.onboarding.newShopChipIds = player.onboarding.newShopChipIds.filter(
+      (id) => id !== chipId,
+    );
+  }
   return true;
 }
 
@@ -452,6 +611,16 @@ export function unlockAllChips(
       added += 1;
     }
   }
+  return added;
+}
+
+export function unlockAllDebug(
+  player: PlayerState,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): number {
+  const added = unlockAllChips(player, registry);
+  player.onboarding = createUnlockedOnboardingState();
+  player.enemyLadder.highestStepIndex = ENEMY_LADDER_STEP_COUNT - 1;
   return added;
 }
 
@@ -746,6 +915,62 @@ export function sanitizeBrainLoadout(
   return loadout;
 }
 
+function sanitizeStringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.length > 0 && !result.includes(item)) {
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+function sanitizeBannerArray(raw: unknown): OnboardingBannerId[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set<string>(ALL_ONBOARDING_BANNER_IDS);
+  const result: OnboardingBannerId[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && valid.has(item) && !result.includes(item as OnboardingBannerId)) {
+      result.push(item as OnboardingBannerId);
+    }
+  }
+  return result;
+}
+
+export function sanitizeOnboardingState(raw: unknown): OnboardingState {
+  const defaults = createDefaultOnboardingState();
+  if (!isRecord(raw)) return defaults;
+  const bool = (key: keyof OnboardingState, fallback = false): boolean =>
+    typeof raw[key] === 'boolean' ? (raw[key] as boolean) : fallback;
+
+  return {
+    brainUnlocked: bool('brainUnlocked'),
+    speedControlUnlocked: bool('speedControlUnlocked'),
+    firstChipEquipped: bool('firstChipEquipped'),
+    creditsUnlocked: bool('creditsUnlocked'),
+    shopUnlocked: bool('shopUnlocked'),
+    achievementsUnlocked: bool('achievementsUnlocked'),
+    multiSocketsUnlocked: bool('multiSocketsUnlocked'),
+    cellReorderUnlocked: bool('cellReorderUnlocked'),
+    firstG1GrantedFree: bool('firstG1GrantedFree'),
+    slotUpgradesUnlocked: bool('slotUpgradesUnlocked'),
+    chipUpgradesUnlocked: bool('chipUpgradesUnlocked'),
+    movementUnlocked: bool('movementUnlocked'),
+    cellExpansionUnlocked: bool('cellExpansionUnlocked'),
+    enemyInspectUnlocked: bool('enemyInspectUnlocked'),
+    ladderPanelUnlocked: bool('ladderPanelUnlocked'),
+    brainAttentionPending: bool('brainAttentionPending'),
+    inventoryAttentionPending: bool('inventoryAttentionPending'),
+    shopAttentionPending: bool('shopAttentionPending'),
+    ladderAttentionPending: bool('ladderAttentionPending'),
+    newInventoryChipIds: sanitizeStringArray(raw.newInventoryChipIds),
+    newShopChipIds: sanitizeStringArray(raw.newShopChipIds),
+    pendingBanners: sanitizeBannerArray(raw.pendingBanners),
+    dismissedBanners: sanitizeBannerArray(raw.dismissedBanners),
+  };
+}
+
 export function sanitizePlayerState(
   raw: Record<string, unknown>,
   registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
@@ -816,7 +1041,23 @@ export function sanitizePlayerState(
   const stats: PlayerStats = {
     godModeActivations: sanitizeGrade(rawStats.godModeActivations, 0),
     godModeKills: sanitizeGrade(rawStats.godModeKills, 0),
+    totalKills: sanitizeGrade(rawStats.totalKills, 0),
+    ringOuts: sanitizeGrade(rawStats.ringOuts, 0),
+    koKills: sanitizeGrade(rawStats.koKills, 0),
+    jabHits: sanitizeGrade(rawStats.jabHits, 0),
+    pushHits: sanitizeGrade(rawStats.pushHits, 0),
+    stunHits: sanitizeGrade(rawStats.stunHits, 0),
+    parries: sanitizeGrade(rawStats.parries, 0),
+    dashes: sanitizeGrade(rawStats.dashes, 0),
+    lowHpWins: sanitizeGrade(rawStats.lowHpWins, 0),
+    slotsUpgraded: sanitizeGrade(rawStats.slotsUpgraded, 0),
+    chipsBought: sanitizeGrade(rawStats.chipsBought, 0),
+    roundWins: sanitizeGrade(rawStats.roundWins, 0),
+    roundLosses: sanitizeGrade(rawStats.roundLosses, 0),
   };
+
+  const onboarding = sanitizeOnboardingState(raw.onboarding);
+  const enemyLadder = sanitizeEnemyLadderState(raw.enemyLadder);
 
   const brain = sanitizeBrainLoadout(raw.brain, inventory, registry);
 
@@ -829,5 +1070,7 @@ export function sanitizePlayerState(
     unlockedChipIds: [...unlockedSet],
     completedAchievements,
     stats,
+    onboarding,
+    enemyLadder,
   };
 }

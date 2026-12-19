@@ -13,14 +13,9 @@ function isAbilityType(val: string | undefined): val is AbilityType {
 }
 
 /**
- * Browser input controller binding keyboard, mobile joystick, and on-screen keycaps.
+ * Browser input controller binding keyboard and on-screen keycaps.
  */
 export class InputController extends InputLogic {
-  private joystickZone: HTMLElement | null = null;
-  private joystickBase: HTMLElement | null = null;
-  private joystickKnob: HTMLElement | null = null;
-  private joystickPointerId: number | null = null;
-
   private activeButtonPointers = new Map<
     number,
     { value: AbilityType; el: HTMLElement }
@@ -34,7 +29,6 @@ export class InputController extends InputLogic {
   constructor() {
     super();
     this.bindEvents();
-    this.bindMobileControls();
     this.bindTouchAndKeycapButtons();
   }
 
@@ -53,73 +47,6 @@ export class InputController extends InputLogic {
     window.addEventListener('blur', () => {
       this.handleBlur();
     });
-  }
-
-  private bindMobileControls(): void {
-    this.joystickZone = document.querySelector<HTMLElement>('#mobile-joystick');
-    this.joystickBase = this.joystickZone?.querySelector<HTMLElement>('.joystick-base') ?? null;
-    this.joystickKnob = document.querySelector<HTMLElement>('#mobile-joystick-knob');
-
-    if (!this.joystickZone) return;
-
-    const updateStickFromEvent = (e: PointerEvent): void => {
-      const refEl = this.joystickBase ?? this.joystickZone;
-      if (!refEl) return;
-      const rect = refEl.getBoundingClientRect();
-      const cx = rect.left + rect.width * 0.5;
-      const cy = rect.top + rect.height * 0.5;
-      const maxRadius = Math.max(24, rect.width * 0.36);
-
-      const dx = e.clientX - cx;
-      const dy = e.clientY - cy;
-      const dist = Math.hypot(dx, dy);
-
-      const clampedDist = Math.min(dist, maxRadius);
-      const nx = dist > 1e-4 ? dx / dist : 0;
-      const ny = dist > 1e-4 ? dy / dist : 0;
-
-      if (this.joystickKnob) {
-        this.joystickKnob.style.transform = `translate3d(${(nx * clampedDist).toFixed(1)}px, ${(ny * clampedDist).toFixed(1)}px, 0)`;
-      }
-
-      const norm = dist / maxRadius;
-      if (norm < 0.14) {
-        this.setJoystick(true, 0, 0);
-      } else {
-        const strength = Math.min(1, (norm - 0.14) / 0.86);
-        this.setJoystick(true, nx * strength, ny * strength);
-      }
-    };
-
-    const releaseStick = (pointerId: number): void => {
-      if (this.joystickPointerId !== pointerId) return;
-      this.joystickPointerId = null;
-      this.setJoystick(false, 0, 0);
-      this.joystickZone?.classList.remove('active');
-      if (this.joystickKnob) {
-        this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
-      }
-    };
-
-    this.joystickZone.addEventListener('pointerdown', (e) => {
-      if (this.joystickPointerId !== null) return;
-      e.preventDefault();
-      this.joystickPointerId = e.pointerId;
-      this.joystickZone?.setPointerCapture(e.pointerId);
-      this.joystickZone?.classList.add('active');
-      this.setJoystick(true, 0, 0);
-      updateStickFromEvent(e);
-    });
-
-    this.joystickZone.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this.joystickPointerId) return;
-      e.preventDefault();
-      updateStickFromEvent(e);
-    });
-
-    this.joystickZone.addEventListener('pointerup', (e) => releaseStick(e.pointerId));
-    this.joystickZone.addEventListener('pointercancel', (e) => releaseStick(e.pointerId));
-    this.joystickZone.addEventListener('lostpointercapture', (e) => releaseStick(e.pointerId));
   }
 
   private bindHoldPointerButton<T>(
@@ -209,11 +136,6 @@ export class InputController extends InputLogic {
 
   protected override resetPointers(): void {
     super.resetPointers();
-    this.joystickPointerId = null;
-    this.joystickZone?.classList.remove('active');
-    if (this.joystickKnob) {
-      this.joystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
-    }
     for (const entry of this.activeButtonPointers.values()) {
       entry.el.classList.remove('pressed');
     }

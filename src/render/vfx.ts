@@ -90,9 +90,11 @@ interface CrowdChant {
 }
 
 interface CreditPopup {
-  x: number;
-  y: number;
-  vy: number;
+  startX: number;
+  startY: number;
+  peakY: number;
+  targetX: number | null;
+  targetY: number | null;
   text: string;
   age: number;
   life: number;
@@ -284,15 +286,22 @@ export class VfxSystem implements CrowdVfxEmitter {
     this.chants.push({ x, y, vy: -13, text, color, age: 0, life: 1.55 });
   }
 
-  spawnCreditPopup(x: number, y: number, amount: number): void {
+  spawnCreditPopup(
+    screenX: number,
+    screenY: number,
+    amount: number,
+    target?: { x: number; y: number } | null,
+  ): void {
     if (amount <= 0) return;
     this.creditPopups.push({
-      x,
-      y: y - 22,
-      vy: -34,
+      startX: screenX,
+      startY: screenY,
+      peakY: screenY - 38,
+      targetX: target ? target.x : null,
+      targetY: target ? target.y : null,
       text: `+${amount} CR`,
       age: 0,
-      life: 1.25,
+      life: target ? 1.08 : 1.15,
     });
   }
 
@@ -370,8 +379,6 @@ export class VfxSystem implements CrowdVfxEmitter {
     for (let i = this.creditPopups.length - 1; i >= 0; i--) {
       const cp = this.creditPopups[i];
       cp.age += dt;
-      cp.y += cp.vy * dt;
-      cp.vy *= Math.exp(-2.2 * dt);
       if (cp.age >= cp.life) this.creditPopups.splice(i, 1);
     }
   }
@@ -538,25 +545,51 @@ export class VfxSystem implements CrowdVfxEmitter {
       ctx.fillRect(-sz * 0.5, -sz * 0.5, sz, sz);
       ctx.restore();
     }
+  }
 
-    // Floating golden credit reward popups
+  drawScreenCreditPopups(ctx: CanvasRenderingContext2D): void {
     for (const cp of this.creditPopups) {
       const p = clamp(cp.age / cp.life, 0, 1);
-      const fadeIn = clamp(p / 0.14, 0, 1);
-      const fadeOut = p > 0.65 ? clamp((1 - p) / 0.35, 0, 1) : 1;
-      const scale = 0.85 + 0.25 * Math.sin(Math.min(1, p / 0.22) * Math.PI * 0.5);
+      const fadeIn = clamp(p / 0.12, 0, 1);
+      const riseSplit = 0.36;
+
+      let x = cp.startX;
+      let y = cp.peakY;
+      let scale = 1;
+      let fadeOut = 1;
+
+      if (p < riseSplit || cp.targetX === null || cp.targetY === null) {
+        const riseT = clamp(p / riseSplit, 0, 1);
+        const easedRise = 1 - Math.pow(1 - riseT, 3);
+        y = cp.startY + (cp.peakY - cp.startY) * easedRise;
+        scale = 0.78 + 0.34 * Math.sin(riseT * Math.PI * 0.5);
+        if (cp.targetX === null && p > 0.65) {
+          fadeOut = clamp((1 - p) / 0.35, 0, 1);
+        }
+      } else {
+        const flyT = clamp((p - riseSplit) / (1 - riseSplit), 0, 1);
+        const easedFly = flyT * flyT * (3 - 2 * flyT);
+        const ctrlX = (cp.startX + cp.targetX) * 0.5;
+        const ctrlY = Math.min(cp.peakY, cp.targetY) - 48;
+        const inv = 1 - easedFly;
+        x = inv * inv * cp.startX + 2 * inv * easedFly * ctrlX + easedFly * easedFly * cp.targetX;
+        y = inv * inv * cp.peakY + 2 * inv * easedFly * ctrlY + easedFly * easedFly * cp.targetY;
+        scale = 1.12 - 0.42 * easedFly;
+        fadeOut = flyT > 0.72 ? clamp((1 - flyT) / 0.28, 0, 1) : 1;
+      }
+
       ctx.save();
-      ctx.translate(cp.x, cp.y);
+      ctx.translate(x, y);
       ctx.scale(scale, scale);
       ctx.globalAlpha = fadeIn * fadeOut;
-      ctx.font = '800 13px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = '800 15px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3.2;
-      ctx.strokeStyle = 'rgba(5, 8, 15, 0.92)';
+      ctx.lineWidth = 3.6;
+      ctx.strokeStyle = 'rgba(5, 8, 15, 0.94)';
       ctx.strokeText(cp.text, 0, 0);
-      ctx.shadowColor = 'rgba(245, 158, 11, 0.85)';
-      ctx.shadowBlur = 8;
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.9)';
+      ctx.shadowBlur = 10;
       ctx.fillStyle = '#FDE047';
       ctx.fillText(cp.text, 0, 0);
       ctx.restore();

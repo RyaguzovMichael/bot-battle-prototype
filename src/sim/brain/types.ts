@@ -17,7 +17,6 @@ export const ChipId = {
   MoveDefault: 'move_default',
   MoveBrawler: 'move_brawler',
   MoveSumo: 'move_sumo',
-  MoveDefensive: 'move_defensive',
   CondNearEdge: 'cond_near_edge',
   CondEnemyNearEdge: 'cond_enemy_near_edge',
   CondEnemyWindup: 'cond_enemy_windup',
@@ -50,8 +49,26 @@ export type KnownChipId = (typeof ChipId)[keyof typeof ChipId];
 
 export const AchievementId = {
   FirstGodModeUsed: 'first_god_mode_used',
+  JabHits15: 'jab_hits_15',
+  PushHits10: 'push_hits_10',
+  RingOuts3: 'ring_outs_3',
+  Dashes12: 'dashes_12',
+  KoKills3: 'ko_kills_3',
+  LowHpWin1: 'low_hp_win_1',
+  EnemyKills8: 'enemy_kills_8',
+  RingOuts8: 'ring_outs_8',
+  SlotUpgraded1: 'slot_upgraded_1',
   GodModeActivations5: 'god_mode_activations_5',
+  Parries15: 'parries_15',
+  BrainCells5: 'brain_cells_5',
+  EnemyKills25: 'enemy_kills_25',
+  StunHits15: 'stun_hits_15',
+  BrainCells6: 'brain_cells_6',
   GodModeKills50: 'god_mode_kills_50',
+  GodModeActivations10: 'god_mode_activations_10',
+  ReachTier5: 'reach_tier_5',
+  ReachTier10: 'reach_tier_10',
+  ReachTier15: 'reach_tier_15',
 } as const;
 
 export type KnownAchievementId = (typeof AchievementId)[keyof typeof AchievementId];
@@ -213,6 +230,62 @@ export interface BrainLoadout {
 export interface PlayerStats {
   godModeActivations: number;
   godModeKills: number;
+  totalKills: number;
+  ringOuts: number;
+  koKills: number;
+  jabHits: number;
+  pushHits: number;
+  stunHits: number;
+  parries: number;
+  dashes: number;
+  lowHpWins: number;
+  slotsUpgraded: number;
+  chipsBought: number;
+  roundWins: number;
+  roundLosses: number;
+}
+
+export type OnboardingBannerId =
+  | 'chips_intro'
+  | 'multi_sockets'
+  | 'cell_reorder'
+  | 'slot_upgrades'
+  | 'chip_upgrades'
+  | 'movement'
+  | 'cell_expansion';
+
+export interface OnboardingState {
+  brainUnlocked: boolean;
+  speedControlUnlocked: boolean;
+  firstChipEquipped: boolean;
+  creditsUnlocked: boolean;
+  shopUnlocked: boolean;
+  achievementsUnlocked: boolean;
+  multiSocketsUnlocked: boolean;
+  cellReorderUnlocked: boolean;
+  firstG1GrantedFree: boolean;
+  slotUpgradesUnlocked: boolean;
+  chipUpgradesUnlocked: boolean;
+  movementUnlocked: boolean;
+  cellExpansionUnlocked: boolean;
+  enemyInspectUnlocked: boolean;
+  ladderPanelUnlocked: boolean;
+  brainAttentionPending: boolean;
+  inventoryAttentionPending: boolean;
+  shopAttentionPending: boolean;
+  ladderAttentionPending: boolean;
+  newInventoryChipIds: string[];
+  newShopChipIds: string[];
+  pendingBanners: OnboardingBannerId[];
+  dismissedBanners: OnboardingBannerId[];
+}
+
+export interface EnemyLadderState {
+  stepIndex: number;
+  highestStepIndex: number;
+  botVariantIndex: number;
+  variantPool: number[];
+  recentResults: ('W' | 'L')[];
 }
 
 export interface PlayerState {
@@ -223,6 +296,8 @@ export interface PlayerState {
   unlockedChipIds: string[];
   completedAchievements: string[];
   stats: PlayerStats;
+  onboarding: OnboardingState;
+  enemyLadder: EnemyLadderState;
   [key: string]: unknown;
 }
 

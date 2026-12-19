@@ -450,6 +450,10 @@ test('changing cell action unequips now-incompatible modifier back to free inven
 
 test('cond_prev_cell_on_cooldown cannot be equipped in topmost cell 0', () => {
   const loadout = createDefaultBrainLoadout();
+  loadout.cells[0].conditionSlot.grade = 2;
+  loadout.cells[0].conditionSlot.socketGrades = [2];
+  loadout.cells[1].conditionSlot.grade = 2;
+  loadout.cells[1].conditionSlot.socketGrades = [2];
 
   assert.equal(
     canEquipChipInSlot(loadout, { kind: 'condition', cellIndex: 0 }, ChipId.CondPrevCellOnCooldown),
@@ -680,6 +684,10 @@ test('moveOrSwapBrainChip unlinks incompatible modifier when swapping dash onto 
 
 test('moveOrSwapBrainChip returns displaced chip to inventory if it cannot equip in the source slot', () => {
   const player = createDefaultPlayerState();
+  player.brain.cells[0].conditionSlot.grade = 2;
+  player.brain.cells[0].conditionSlot.socketGrades = [2];
+  player.brain.cells[1].conditionSlot.grade = 2;
+  player.brain.cells[1].conditionSlot.socketGrades = [2];
   player.unlockedChipIds.push(ChipId.CondPrevCellOnCooldown);
   player.inventory[ChipId.CondPrevCellOnCooldown] = 1;
   assert.equal(
@@ -823,6 +831,8 @@ test('reorderBrainCell moves cell to target priority index', () => {
 
 test('reorderBrainCell unequips cond_prev_cell_on_cooldown when moved to top cell 0', () => {
   const player = createDefaultPlayerState();
+  player.brain.cells[1].conditionSlot.grade = 2;
+  player.brain.cells[1].conditionSlot.socketGrades = [2];
   player.unlockedChipIds.push(ChipId.CondPrevCellOnCooldown);
   player.inventory[ChipId.CondPrevCellOnCooldown] = 1;
   assert.equal(
@@ -837,11 +847,11 @@ test('reorderBrainCell unequips cond_prev_cell_on_cooldown when moved to top cel
 
 test('act_god_mode can only be equipped in a cell that has cond_god_ready', () => {
   const player = createDefaultPlayerState();
-  player.credits = 500;
+  player.credits = 1000;
   player.brain.cells[0].conditionSlot.grade = 1;
   player.brain.cells[0].conditionSlot.socketGrades = [1];
-  player.brain.cells[0].actionSlot.grade = 1;
-  player.brain.cells[0].actionSlot.socketGrades = [1];
+  player.brain.cells[0].actionSlot.grade = 2;
+  player.brain.cells[0].actionSlot.socketGrades = [2];
   unlockAllChips(player);
   buyChip(player, ChipId.CondGodReady);
   buyChip(player, ChipId.ActGodMode);
@@ -873,11 +883,11 @@ test('act_god_mode can only be equipped in a cell that has cond_god_ready', () =
 
 test('removing cond_god_ready cascades and unequips act_god_mode back to inventory', () => {
   const player = createDefaultPlayerState();
-  player.credits = 500;
+  player.credits = 1000;
   player.brain.cells[0].conditionSlot.grade = 1;
   player.brain.cells[0].conditionSlot.socketGrades = [1];
-  player.brain.cells[0].actionSlot.grade = 1;
-  player.brain.cells[0].actionSlot.socketGrades = [1];
+  player.brain.cells[0].actionSlot.grade = 2;
+  player.brain.cells[0].actionSlot.socketGrades = [2];
   unlockAllChips(player);
   buyChip(player, ChipId.CondGodReady);
   buyChip(player, ChipId.ActGodMode);
@@ -896,16 +906,17 @@ test('removing cond_god_ready cascades and unequips act_god_mode back to invento
   assert.equal(getFreeChipCount(player, ChipId.ActGodMode), 1);
 });
 
-test('cond_god_ready and act_god_mode are grade-1 base chips rejected in grade-0 slots', () => {
+test('cond_god_ready is grade-1 and act_god_mode is grade-2 base chip rejected in lower slots', () => {
   const condDef = getChipById(ChipId.CondGodReady);
   const actDef = getChipById(ChipId.ActGodMode);
   assert.equal(condDef?.grade, 1);
-  assert.equal(actDef?.grade, 1);
+  assert.equal(actDef?.grade, 2);
   assert.equal(getChipById(`${ChipId.CondGodReady}_g1`), null);
   assert.equal(getChipById(`${ChipId.ActGodMode}_g1`), null);
+  assert.equal(getChipById(`${ChipId.ActGodMode}_g2`), null);
 
   const player = createDefaultPlayerState();
-  player.credits = 500;
+  player.credits = 1000;
   unlockAllChips(player);
   buyChip(player, ChipId.CondGodReady);
   buyChip(player, ChipId.ActGodMode);
@@ -920,9 +931,17 @@ test('cond_god_ready and act_god_mode are grade-1 base chips rejected in grade-0
     equipChipInSlot(player, { kind: 'condition', cellIndex: 0 }, ChipId.CondGodReady),
     true,
   );
+  player.brain.cells[0].actionSlot.grade = 1;
+  player.brain.cells[0].actionSlot.socketGrades = [1];
   assert.equal(
     canEquipChipInSlot(player.brain, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
     false,
+  );
+  player.brain.cells[0].actionSlot.grade = 2;
+  player.brain.cells[0].actionSlot.socketGrades = [2];
+  assert.equal(
+    canEquipChipInSlot(player.brain, { kind: 'action', cellIndex: 0 }, ChipId.ActGodMode),
+    true,
   );
 });
 
@@ -1194,7 +1213,7 @@ test('OR condition slot with one 100% chip always triggers regardless of rng', (
   assert.equal(engine.decide(state.blue, state.red, true).ability, 'jab');
 });
 
-test('AND condition slot with 100% and 80% chips has 80% combined chance', () => {
+test('AND condition slot with 100% and 80% chips uses highest chip chance (100%) without penalty', () => {
   const registry: Record<string, ChipDefinition> = {
     ...CHIP_REGISTRY,
     cond_100: makeAlwaysTrueCond('cond_100', 0, 0.25, 0, 1.0),
@@ -1212,17 +1231,14 @@ test('AND condition slot with 100% and 80% chips has 80% combined chance', () =>
   positionCloseForDuel(state, 55);
 
   const events: SimEvent[] = [];
-  const passEngine = new BrainEngine(loadout, { registry, rng: () => 0.79 });
-  assert.equal(passEngine.decide(state.blue, state.red, true, events).ability, 'jab');
+  const engine = new BrainEngine(loadout, { registry, rng: () => 0.99 });
+  assert.equal(engine.decide(state.blue, state.red, true, events).ability, 'jab');
   const trigger = events.find((e) => e.type === 'brain_cell_triggered');
   assert.ok(trigger && trigger.type === 'brain_cell_triggered');
-  assert.ok(Math.abs(trigger.effectiveChance - 0.8) < 1e-6);
-
-  const failEngine = new BrainEngine(loadout, { registry, rng: () => 0.81 });
-  assert.equal(failEngine.decide(state.blue, state.red, true).ability, null);
+  assert.ok(Math.abs(trigger.effectiveChance - 1.0) < 1e-6);
 });
 
-test('AND condition slot with two 80% chips rolls each chip independently', () => {
+test('AND condition slot with two 80% chips preserves 80% trigger chance without multiplying penalty', () => {
   const registry: Record<string, ChipDefinition> = {
     ...CHIP_REGISTRY,
     cond_a: makeAlwaysTrueCond('cond_a', 0, 0.25, 0, 0.8),
@@ -1239,27 +1255,15 @@ test('AND condition slot with two 80% chips rolls each chip independently', () =
   groundFighters(state);
   positionCloseForDuel(state, 55);
 
-  // First chip passes (0.5 < 0.8), second chip fails (0.85 >= 0.8) -> does not trigger
-  const failRolls = [0.5, 0.85];
-  let failIdx = 0;
-  const failEngine = new BrainEngine(loadout, {
-    registry,
-    rng: () => failRolls[failIdx++],
-  });
+  const failEngine = new BrainEngine(loadout, { registry, rng: () => 0.85 });
   assert.equal(failEngine.decide(state.blue, state.red, true).ability, null);
 
-  // Both chips pass (0.5 < 0.8 and 0.7 < 0.8) -> triggers with combined 0.64 probability
-  const passRolls = [0.5, 0.7];
-  let passIdx = 0;
   const events: SimEvent[] = [];
-  const passEngine = new BrainEngine(loadout, {
-    registry,
-    rng: () => passRolls[passIdx++],
-  });
+  const passEngine = new BrainEngine(loadout, { registry, rng: () => 0.79 });
   assert.equal(passEngine.decide(state.blue, state.red, true, events).ability, 'jab');
   const trigger = events.find((e) => e.type === 'brain_cell_triggered');
   assert.ok(trigger && trigger.type === 'brain_cell_triggered');
-  assert.ok(Math.abs(trigger.effectiveChance - 0.64) < 1e-6);
+  assert.ok(Math.abs(trigger.effectiveChance - 0.8) < 1e-6);
 });
 
 test('mod_overclock unconditionally cuts cell cooldown and ability cooldown', () => {
@@ -1379,9 +1383,9 @@ test('mod_heavy_impact, mod_extended_reach, and mod_shock_capacitor boost attack
   assert.ok(shockSpec.hitstun > baseJab.hitstun);
 });
 
-test('act_quick_jab and act_heavy_smash are Tier-1 actions with distinct windup, damage, and knockback', () => {
-  assert.equal(CHIP_REGISTRY[ChipId.ActQuickJab].grade, 1);
-  assert.equal(CHIP_REGISTRY[ChipId.ActHeavySmash].grade, 1);
+test('act_quick_jab (G2) and act_heavy_smash (G2) have distinct windup, damage, and knockback', () => {
+  assert.equal(CHIP_REGISTRY[ChipId.ActQuickJab].grade, 2);
+  assert.equal(CHIP_REGISTRY[ChipId.ActHeavySmash].grade, 2);
 
   const quickSpec = resolveAbilitySpecWithModifiers('jab', false, [], CHIP_REGISTRY, ChipId.ActQuickJab);
   assert.ok(quickSpec.windup < ABILITY_SPECS.jab.windup);

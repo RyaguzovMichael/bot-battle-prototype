@@ -58,8 +58,14 @@ export class Renderer {
     this.audioCallbacks = callbacks;
   }
 
-  spawnCreditPopup(x: number, y: number, amount: number): void {
-    this.vfx.spawnCreditPopup(x, y, amount);
+  spawnCreditPopup(
+    x: number,
+    y: number,
+    amount: number,
+    targetScreen?: { x: number; y: number } | null,
+  ): void {
+    const screen = this.camera.worldToScreen(x, y - 22);
+    this.vfx.spawnCreditPopup(screen.x, screen.y, amount, targetScreen);
   }
 
   get hitstopTimer(): number {
@@ -68,10 +74,6 @@ export class Renderer {
 
   set hitstopTimer(val: number) {
     this.camera.hitstopTimer = val;
-  }
-
-  setMobileMode(enabled: boolean): void {
-    this.camera.setMobileMode(enabled);
   }
 
   setViewportInsets(insets: Partial<ViewportInsets>): void {
@@ -711,10 +713,11 @@ export class Renderer {
 
     this.camera.endWorld(ctx);
 
-    // 7. Screen-space God Mode vignette
+    // 7. Screen-space God Mode vignette & flying credit popups
     if (godMode) {
       this.vfx.drawGodVignette(ctx, viewport.width, viewport.height, this.totalTime);
     }
+    this.vfx.drawScreenCreditPopups(ctx);
 
     this.camera.endFrame(ctx);
   }

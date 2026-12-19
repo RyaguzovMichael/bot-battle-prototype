@@ -1,5 +1,7 @@
 import { HP_BLOCKS, HP_PER_BLOCK, MAX_ENERGY } from '../config';
 import type { InputController, MoveDir } from '../input/inputController';
+import { LADDER_WINDOW_SIZE } from '../sim/brain/enemies';
+import type { EnemyLadderState } from '../sim/brain/types';
 import {
   AbilityType,
   DebugSettings,
@@ -49,20 +51,15 @@ function createCrackSvg(): SVGSVGElement {
   return svg;
 }
 
-function createLightningSvg(orientation: 'horiz' | 'vert'): SVGSVGElement {
+function createLightningSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', `hp-lightning-svg ${orientation}`);
-  svg.setAttribute(
-    'viewBox',
-    orientation === 'horiz' ? '0 0 320 26' : '0 0 26 220',
-  );
+  svg.setAttribute('class', 'hp-lightning-svg horiz');
+  svg.setAttribute('viewBox', '0 0 320 26');
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
 
   const pathData =
-    orientation === 'horiz'
-      ? 'M 0 13 L 24 6 L 44 19 L 70 7 L 94 18 L 122 5 L 148 20 L 176 8 L 204 19 L 232 6 L 260 18 L 288 7 L 320 14'
-      : 'M 13 220 L 6 196 L 19 174 L 7 150 L 18 126 L 5 100 L 20 76 L 8 52 L 19 28 L 12 0';
+    'M 0 13 L 24 6 L 44 19 L 70 7 L 94 18 L 122 5 L 148 20 L 176 8 L 204 19 L 232 6 L 260 18 L 288 7 L 320 14';
 
   const glow = document.createElementNS(SVG_NS, 'path');
   glow.setAttribute('class', 'hp-lightning-glow');
@@ -94,8 +91,9 @@ export class Hud {
   private btnUnlockPower: HTMLButtonElement;
   private moveKeys: Record<MoveDir, HTMLButtonElement>;
   private timerEl: HTMLElement;
-  private scoreBlueEl: HTMLElement;
-  private scoreRedEl: HTMLElement;
+  private ladderDotsEl: HTMLElement;
+  private ladderDotEls: HTMLElement[];
+  private playerBrainCostLabelEl: HTMLElement;
   private centerHudEl: HTMLElement;
   private resultTitleEl: HTMLElement;
   private resultSubEl: HTMLElement;
@@ -104,6 +102,7 @@ export class Hud {
     AbilityType,
     Array<{ el: HTMLElement; cdFill: HTMLElement; syncPressed: boolean }>
   >;
+  private speedSwitcherEl: HTMLElement;
   private userSpeedBtns: HTMLButtonElement[];
 
   private debugPanel: HTMLElement | null;
@@ -130,15 +129,15 @@ export class Hud {
       right: this.q('#key-d') as HTMLButtonElement,
     };
     this.timerEl = this.q('#round-timer');
-    this.scoreBlueEl = this.q('#score-blue');
-    this.scoreRedEl = this.q('#score-red');
+    this.ladderDotsEl = this.q('#hud-ladder-dots');
+    this.ladderDotEls = this.buildLadderDots(this.ladderDotsEl);
+    this.playerBrainCostLabelEl = this.q('#player-brain-cost-label');
     this.centerHudEl = this.q('.center-hud');
     this.resultTitleEl = this.q('#result-title');
     this.resultSubEl = this.q('#result-sub');
 
     const makeCards = (ab: AbilityType) => [
       { el: this.q(`#ab-${ab}`), cdFill: this.q(`#ab-${ab} .ab-cd`), syncPressed: true },
-      { el: this.q(`#mab-${ab}`), cdFill: this.q(`#mab-${ab} .ab-cd`), syncPressed: false },
     ];
     this.abilityCards = {
       jab: makeCards('jab'),
@@ -147,6 +146,7 @@ export class Hud {
       dash: makeCards('dash'),
     };
 
+    this.speedSwitcherEl = this.q('.speed-switcher');
     this.userSpeedBtns = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.speed-btn[data-user-speed]'),
     );
@@ -188,12 +188,34 @@ export class Hud {
     });
   }
 
-  setMobileMode(isMobile: boolean): void {
-    if (!this.debugBody || !this.debugToggleBtn) return;
-    if (isMobile) {
-      this.debugBody.classList.add('collapsed');
-      this.debugToggleBtn.textContent = '+';
+  setSpeedSwitcherVisible(visible: boolean): void {
+    this.speedSwitcherEl.hidden = !visible;
+  }
+
+  private buildLadderDots(container: HTMLElement): HTMLElement[] {
+    container.innerHTML = '';
+    const dots: HTMLElement[] = [];
+    for (let i = 0; i < LADDER_WINDOW_SIZE; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'enemy-ladder-dot is-pending';
+      dot.textContent = '·';
+      container.append(dot);
+      dots.push(dot);
     }
+    return dots;
+  }
+
+  updateLadderResults(recentResults: EnemyLadderState['recentResults']): void {
+    for (let i = 0; i < this.ladderDotEls.length; i++) {
+      const dot = this.ladderDotEls[i];
+      const r = recentResults[i];
+      dot.className = `enemy-ladder-dot ${r === 'W' ? 'is-win' : r === 'L' ? 'is-loss' : 'is-pending'}`;
+      dot.textContent = r ?? '·';
+    }
+  }
+
+  updatePlayerBrainCost(cost: number): void {
+    this.playerBrainCostLabelEl.textContent = `${Math.max(0, Math.round(cost))} CR`;
   }
 
   private buildHpBar(container: HTMLElement): HpBarHandle {
@@ -233,7 +255,7 @@ export class Hud {
       states.push('intact');
     }
 
-    container.append(createLightningSvg('horiz'), createLightningSvg('vert'));
+    container.append(createLightningSvg());
 
     return { container, blocks, states, lightningTimer: null };
   }
@@ -367,8 +389,6 @@ export class Hud {
 
     this.timerEl.textContent = sim.timeLeft.toFixed(1);
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
-    this.scoreBlueEl.textContent = String(sim.scores.blue);
-    this.scoreRedEl.textContent = String(sim.scores.red);
 
     for (const dir of ['up', 'down', 'left', 'right'] as const) {
       this.moveKeys[dir].classList.toggle('pressed', input.isMoveDirActive(dir));

@@ -175,6 +175,22 @@ export function getSlotUpgradePrice(
     : null;
 }
 
+export function getSlotUpgradeCostToGrade(
+  kind: LeafSlotKind,
+  fromGrade: number,
+  toGrade: number,
+): number | null {
+  if (toGrade <= fromGrade) return 0;
+  if (fromGrade < 0 || toGrade > ECONOMY_CONFIG.maxGrade) return null;
+  let total = 0;
+  for (let g = fromGrade; g < toGrade; g++) {
+    const stepPrice = getSlotUpgradePrice(kind, g);
+    if (stepPrice === null) return null;
+    total += stepPrice;
+  }
+  return total;
+}
+
 export function getUnlockSocketPrice(
   kind: 'condition' | 'modifier',
   currentSocketCount: number,
@@ -288,6 +304,7 @@ export function upgradeBrainSlot(
   }
 
   player.credits -= info.price;
+  player.stats.slotsUpgraded = Math.max(0, Math.floor(player.stats.slotsUpgraded)) + 1;
   const grades = ensureSocketGrades(slot);
   grades[socketIndex] = info.nextGrade;
   slot.grade = grades.reduce((max, g) => Math.max(max, g), 0);
@@ -307,6 +324,49 @@ export function upgradeBrainSlot(
     ok: true,
     spent: info.price,
     newGrade: info.nextGrade,
+  };
+}
+
+export function upgradeBrainSlotToGrade(
+  player: PlayerState,
+  target: SlotAddress,
+  targetGrade: number,
+): EconomyActionResult {
+  const slot = getLeafSlotConfig(player.brain, target);
+  if (!slot) {
+    return { ok: false, reason: 'invalid_target' };
+  }
+  const socketIndex = target.socketIndex ?? 0;
+  if (socketIndex < 0 || socketIndex >= slot.chipIds.length) {
+    return { ok: false, reason: 'invalid_target' };
+  }
+
+  const currentGrade = getSocketGrade(slot, socketIndex);
+  if (targetGrade <= currentGrade) {
+    return { ok: true, spent: 0, newGrade: currentGrade };
+  }
+
+  const totalCost = getSlotUpgradeCostToGrade(slot.kind, currentGrade, targetGrade);
+  if (totalCost === null) {
+    return { ok: false, reason: 'max_grade' };
+  }
+  if (player.credits < totalCost) {
+    return { ok: false, reason: 'insufficient_credits' };
+  }
+
+  let spent = 0;
+  for (let g = currentGrade; g < targetGrade; g++) {
+    const step = upgradeBrainSlot(player, target);
+    if (!step.ok) {
+      return step;
+    }
+    spent += step.spent ?? 0;
+  }
+
+  return {
+    ok: true,
+    spent,
+    newGrade: targetGrade,
   };
 }
 
@@ -416,4 +476,74 @@ export function upgradeChip(
     nextChipId: info.nextChipId,
     newGrade: info.nextGrade,
   };
+}
+
+/**
+ * Computes the invested credit value of the *active* (non-empty) parts of a BrainLoadout:
+ * - extra active cells beyond the 4 starter cells (completely empty cells are ignored),
+ * - extra leaf sockets that are actually occupied by chips,
+ * - socket grade upgrades on occupied sockets,
+ * - the full invested value of every equipped chip.
+ */
+export function computeBrainLoadoutCost(
+  loadout: BrainLoadout,
+  registry: Record<string, ChipDefinition> = CHIP_REGISTRY,
+): number {
+  let total = 0;
+
+  const isCellUsed = (cell: BrainLoadout['cells'][number]): boolean =>
+    cell.conditionSlot.chipIds.some((id) => id !== null) ||
+    cell.actionSlot.chipIds.some((id) => id !== null) ||
+    cell.modifierSlot.chipIds.some((id) => id !== null);
+
+  // Extra active brain cells beyond the 4 starter cells
+  const usedCellsCount = loadout.cells.filter(isCellUsed).length;
+  const cellPrices = ECONOMY_CONFIG.brainCells.buyPrices;
+  for (let i = 4; i < usedCellsCount; i++) {
+    const idx = Math.min(i - 4, cellPrices.length - 1);
+    if (idx >= 0 && typeof cellPrices[idx] === 'number') {
+      total += Math.max(0, Math.round(cellPrices[idx]));
+    }
+  }
+
+  const addSlotCost = (slot: {
+    kind: LeafSlotKind;
+    grade: number;
+    chipIds: (string | null)[];
+    socketGrades?: number[];
+  }): void => {
+    let occupiedCount = 0;
+
+    // Per-socket grade upgrades + equipped chips (only for occupied sockets)
+    for (let s = 0; s < slot.chipIds.length; s++) {
+      const chipId = slot.chipIds[s];
+      if (!chipId) continue;
+
+      occupiedCount++;
+      const sockGrade = getSocketGrade(slot as Parameters<typeof getSocketGrade>[0], s);
+      for (let g = 0; g < sockGrade; g++) {
+        const upgPrice = getSlotUpgradePrice(slot.kind, g);
+        if (upgPrice !== null) total += upgPrice;
+      }
+      total += getChipTotalInvestedValue(chipId, registry);
+    }
+
+    // Extra leaf sockets (2nd, 3rd) only when occupied by chips
+    if (slot.kind === 'condition' || slot.kind === 'modifier') {
+      for (let s = 1; s < occupiedCount; s++) {
+        const sockPrice = getUnlockSocketPrice(slot.kind, s);
+        if (sockPrice !== null) total += sockPrice;
+      }
+    }
+  };
+
+  addSlotCost(loadout.movementSlot);
+  for (const cell of loadout.cells) {
+    if (!isCellUsed(cell)) continue;
+    addSlotCost(cell.conditionSlot);
+    addSlotCost(cell.actionSlot);
+    addSlotCost(cell.modifierSlot);
+  }
+
+  return total;
 }

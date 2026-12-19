@@ -299,6 +299,7 @@ export function evaluateAttackHit(
     y: hitY,
     heavy: activeAction === 'push',
     godMode: attacker.godMode,
+    targetWasStunned: target.hitstun > 0,
   });
 
   return {

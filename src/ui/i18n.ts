@@ -99,7 +99,88 @@ export interface TranslationStrings {
   'nav.inventory': string;
   'nav.inventoryShort': string;
   'nav.shop': string;
+  'nav.achievements': string;
+  'nav.ladder': string;
+  'ladder.tab': string;
+  'ladder.yourBrainCost': string;
+  'ladder.tierEnemyCost': string;
+  'ladder.currentTier': string;
+  'ladder.peakTier': string;
+  'ladder.tiersListTitle': string;
+  'ladder.inspectEnemyBtn': string;
+  'ladder.strengthShort.weak': string;
+  'ladder.strengthShort.medium': string;
+  'ladder.strengthShort.strong': string;
+  'badge.new': string;
+  'achievements.tab': string;
+  'achievements.completed': string;
+  'achievements.rewardInventory': string;
+  'achievements.rewardShop': string;
+  'achievements.rewardTier1': string;
+  'achievements.rewardTier2': string;
+  'achievements.rewardTier3': string;
+  'brain.gradeLockedTier': string;
+  'achievements.toastTitle': string;
+  'onboarding.gotIt': string;
+  'onboarding.arrowHint': string;
+  'onboarding.banner.chips_intro': string;
+  'onboarding.banner.multi_sockets': string;
+  'onboarding.banner.cell_reorder': string;
+  'onboarding.banner.slot_upgrades': string;
+  'onboarding.banner.chip_upgrades': string;
+  'onboarding.banner.movement': string;
+  'onboarding.banner.cell_expansion': string;
+  'ach.first_god_mode_used.title': string;
+  'ach.first_god_mode_used.desc': string;
+  'ach.jab_hits_15.title': string;
+  'ach.jab_hits_15.desc': string;
+  'ach.push_hits_10.title': string;
+  'ach.push_hits_10.desc': string;
+  'ach.ring_outs_3.title': string;
+  'ach.ring_outs_3.desc': string;
+  'ach.dashes_12.title': string;
+  'ach.dashes_12.desc': string;
+  'ach.ko_kills_3.title': string;
+  'ach.ko_kills_3.desc': string;
+  'ach.low_hp_win_1.title': string;
+  'ach.low_hp_win_1.desc': string;
+  'ach.enemy_kills_8.title': string;
+  'ach.enemy_kills_8.desc': string;
+  'ach.ring_outs_8.title': string;
+  'ach.ring_outs_8.desc': string;
+  'ach.slot_upgraded_1.title': string;
+  'ach.slot_upgraded_1.desc': string;
+  'ach.god_mode_activations_5.title': string;
+  'ach.god_mode_activations_5.desc': string;
+  'ach.parries_15.title': string;
+  'ach.parries_15.desc': string;
+  'ach.brain_cells_5.title': string;
+  'ach.brain_cells_5.desc': string;
+  'ach.enemy_kills_25.title': string;
+  'ach.enemy_kills_25.desc': string;
+  'ach.stun_hits_15.title': string;
+  'ach.stun_hits_15.desc': string;
+  'ach.brain_cells_6.title': string;
+  'ach.brain_cells_6.desc': string;
+  'ach.god_mode_kills_50.title': string;
+  'ach.god_mode_kills_50.desc': string;
+  'ach.god_mode_activations_10.title': string;
+  'ach.god_mode_activations_10.desc': string;
+  'ach.reach_tier_5.title': string;
+  'ach.reach_tier_5.desc': string;
+  'ach.reach_tier_10.title': string;
+  'ach.reach_tier_10.desc': string;
+  'ach.reach_tier_15.title': string;
+  'ach.reach_tier_15.desc': string;
   'brain.title': string;
+  'enemy.inspectBtn': string;
+  'enemy.modalTitle': string;
+  'enemy.tierLabel': string;
+  'enemy.strength.weak': string;
+  'enemy.strength.medium': string;
+  'enemy.strength.strong': string;
+  'enemy.ladderProgress': string;
+  'enemy.chipHint': string;
   'brain.close': string;
   'brain.movement': string;
   'brain.colCond': string;
@@ -116,6 +197,11 @@ export interface TranslationStrings {
   'brain.moveCellUp': string;
   'brain.moveCellDown': string;
   'brain.dragCell': string;
+  'brain.stats.prefix': string;
+  'brain.stats.pending': string;
+  'brain.stats.triggers': string;
+  'brain.stats.successes': string;
+  'brain.stats.tooltip': string;
   'inventory.tab': string;
   'inventory.empty': string;
   'inventory.dropToUnequip': string;
@@ -125,6 +211,14 @@ export interface TranslationStrings {
   'shop.buyAndEquipTitle': string;
   'shop.buyAndEquipPrompt': string;
   'shop.buyAndEquipBtn': string;
+  'shop.upgradeAndEquipTitle': string;
+  'shop.upgradeAndEquipPrompt': string;
+  'shop.buyUpgradeAndEquipPrompt': string;
+  'shop.slotUpgradeCostLabel': string;
+  'shop.chipCostLabel': string;
+  'shop.totalCostLabel': string;
+  'shop.upgradeAndEquipBtn': string;
+  'shop.buyUpgradeAndEquipBtn': string;
   'shop.priceLabel': string;
   'shop.cat.movement': string;
   'shop.cat.condition': string;
@@ -169,9 +263,6 @@ export interface TranslationStrings {
   'chip.move_sumo.name': string;
   'chip.move_sumo.short': string;
   'chip.move_sumo.detail': string;
-  'chip.move_defensive.name': string;
-  'chip.move_defensive.short': string;
-  'chip.move_defensive.detail': string;
   'chip.cond_near_edge.name': string;
   'chip.cond_near_edge.short': string;
   'chip.cond_near_edge.detail': string;
@@ -282,10 +373,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'confirm.cancel': 'Отмена',
       'confirm.reset': 'Сбросить',
       'lang.switchAria': 'Выбор языка',
-      'fighter.blue.full': 'UNIT-01 // УТИЛИЗАТОР',
-      'fighter.blue.short': 'U-01',
-      'fighter.red.full': 'UNIT-02 // СВАРЩИК',
-      'fighter.red.short': 'U-02',
+      'fighter.blue.full': 'Blue Team',
+      'fighter.blue.short': 'Blue',
+      'fighter.red.full': 'Red Team',
+      'fighter.red.short': 'Red',
       'hp.blueAria': 'Блоки HP синего дрона',
       'hp.redAria': 'Блоки HP красного дрона',
       'speed.groupAria': 'Скорость игры',
@@ -297,8 +388,8 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'result.ringOut': 'РИНГ-АУТ!',
       'result.ko': 'НОКАУТ!',
       'result.timeout': 'ВРЕМЯ ВЫШЛО!',
-      'result.blueWins': 'УТИЛИЗАТОР ПОБЕДИЛ',
-      'result.redWins': 'СВАРЩИК ПОБЕДИЛ',
+      'result.blueWins': 'ПОБЕДА',
+      'result.redWins': 'ПОРАЖЕНИЕ',
       'result.draw': 'НИЧЬЯ',
       'energy.label': 'ЭНЕРГИЯ',
       'power.unlock': 'ВЫСВОБОДИТЬ СИЛУ',
@@ -361,7 +452,88 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'nav.inventory': 'ИНВЕНТАРЬ',
       'nav.inventoryShort': 'ИНВ',
       'nav.shop': 'МАГАЗИН',
-      'brain.title': 'МОЗГ // UNIT-01',
+      'nav.achievements': 'ДОСТИЖЕНИЯ',
+      'nav.ladder': 'ТИРЫ',
+      'ladder.tab': 'ТИРЫ',
+      'ladder.yourBrainCost': 'Твой мозг',
+      'ladder.tierEnemyCost': 'Враги тира',
+      'ladder.currentTier': 'Текущий тир',
+      'ladder.peakTier': 'Рекорд',
+      'ladder.tiersListTitle': 'Прогресс по 20 весовым категориям',
+      'ladder.inspectEnemyBtn': 'Мозг врага',
+      'ladder.strengthShort.weak': 'Сл',
+      'ladder.strengthShort.medium': 'Ср',
+      'ladder.strengthShort.strong': 'Сил',
+      'badge.new': 'NEW',
+      'achievements.tab': 'ДОСТИЖЕНИЯ',
+      'achievements.completed': 'ГОТОВО',
+      'achievements.rewardInventory': 'В Инвентарь',
+      'achievements.rewardShop': 'В Магазин',
+      'achievements.rewardTier1': 'Открывает чипы и апгрейды T1 (G1)',
+      'achievements.rewardTier2': 'Открывает чипы и апгрейды T2 (G2)',
+      'achievements.rewardTier3': 'Открывает апгрейды T3 (G3)',
+      'brain.gradeLockedTier': 'Откроется на тире',
+      'achievements.toastTitle': 'ДОСТИЖЕНИЕ!',
+      'onboarding.gotIt': 'Понятно',
+      'onboarding.arrowHint': 'Перетащи чип в слот МОД в Мозге',
+      'onboarding.banner.chips_intro': 'Чипы управляют дроном сверху вниз: УСЛОВИЕ запускает ДЕЙСТВИЕ, а МОДИФИКАТОР усиливает его (например, заряжает энергию).',
+      'onboarding.banner.multi_sockets': 'Открыты мульти-сокеты! Докупай доп. слоты условий (И / ИЛИ) и модификаторов.',
+      'onboarding.banner.cell_reorder': 'Открыта сортировка приоритетов! Перетаскивай ячейки (⋮⋮) — верхние срабатывают раньше.',
+      'onboarding.banner.slot_upgrades': 'Ты получил первый G1-чип в Инвентарь! Улучшай слоты кнопкой ▲, чтобы ставить G1+.',
+      'onboarding.banner.chip_upgrades': 'Слот улучшен! Теперь в меню чипа и окне «Инфо» доступна прокачка самих чипов (G0→G3).',
+      'onboarding.banner.movement': 'Открыта строка ДВИЖЕНИЯ! Меняй стиль поведения дрона вверху Мозга и докупай чипы в Магазине.',
+      'onboarding.banner.cell_expansion': 'Хватает кредитов на новую ячейку Мозга! Кнопка «+ Новая ячейка» появилась внизу списка.',
+      'ach.first_god_mode_used.title': 'Пробуждение',
+      'ach.first_god_mode_used.desc': 'Активируйте и завершите Режим Бога 1 раз.',
+      'ach.jab_hits_15.title': 'Серия ударов',
+      'ach.jab_hits_15.desc': 'Попадите Джебом 30 раз.',
+      'ach.push_hits_10.title': 'Сила сумо',
+      'ach.push_hits_10.desc': 'Попадите Толчком 3 раза.',
+      'ach.ring_outs_3.title': 'Вышибала',
+      'ach.ring_outs_3.desc': 'Вытолкните врага за край арены 1 раз.',
+      'ach.dashes_12.title': 'Реактивные сопла',
+      'ach.dashes_12.desc': 'Совершите Рывок 4 раза.',
+      'ach.ko_kills_3.title': 'Добивание',
+      'ach.ko_kills_3.desc': 'Уничтожьте врага нокаутом (KO) 8 раз.',
+      'ach.low_hp_win_1.title': 'На грани',
+      'ach.low_hp_win_1.desc': 'Победите в 4 раундах, имея 2 блока HP или меньше.',
+      'ach.enemy_kills_8.title': 'Утилизатор',
+      'ach.enemy_kills_8.desc': 'Уничтожьте 15 врагов.',
+      'ach.ring_outs_8.title': 'Мастер ринг-аута',
+      'ach.ring_outs_8.desc': 'Вытолкните врага за край арены 3 раза.',
+      'ach.slot_upgraded_1.title': 'Разгон платы',
+      'ach.slot_upgraded_1.desc': 'Улучшите любой слот Мозга до G1.',
+      'ach.god_mode_activations_5.title': 'Всплеск силы',
+      'ach.god_mode_activations_5.desc': 'Активируйте Режим Бога 4 раза.',
+      'ach.parries_15.title': 'Крепость',
+      'ach.parries_15.desc': 'Успешно парируйте удар 7 раз.',
+      'ach.brain_cells_5.title': 'Пятое ядро',
+      'ach.brain_cells_5.desc': 'Расширьте Мозг до 5 ячеек.',
+      'ach.enemy_kills_25.title': 'Ликвидатор',
+      'ach.enemy_kills_25.desc': 'Уничтожьте 45 врагов.',
+      'ach.stun_hits_15.title': 'Высокое напряжение',
+      'ach.stun_hits_15.desc': 'Попадите по оглушённому врагу 3 раза.',
+      'ach.brain_cells_6.title': 'Каскадная сеть',
+      'ach.brain_cells_6.desc': 'Расширьте Мозг до 6 ячеек.',
+      'ach.god_mode_kills_50.title': 'Машина Бога',
+      'ach.god_mode_kills_50.desc': 'Уничтожьте 14 ботов в Режиме Бога.',
+      'ach.god_mode_activations_10.title': 'Апофеоз',
+      'ach.god_mode_activations_10.desc': 'Активируйте Режим Бога 6 раз.',
+      'ach.reach_tier_5.title': 'Выход в лигу T1',
+      'ach.reach_tier_5.desc': 'Доберитесь до 5-го тира противников.',
+      'ach.reach_tier_10.title': 'Выход в лигу T2',
+      'ach.reach_tier_10.desc': 'Доберитесь до 10-го тира противников.',
+      'ach.reach_tier_15.title': 'Выход в лигу T3',
+      'ach.reach_tier_15.desc': 'Доберитесь до 15-го тира противников.',
+      'brain.title': 'МОЗГ',
+      'enemy.inspectBtn': 'Посмотреть мозг текущего противника',
+      'enemy.modalTitle': 'МОЗГ ПРОТИВНИКА',
+      'enemy.tierLabel': 'ТИР',
+      'enemy.strength.weak': 'Слабый',
+      'enemy.strength.medium': 'Средний',
+      'enemy.strength.strong': 'Сильный',
+      'enemy.ladderProgress': 'Серия:',
+      'enemy.chipHint': 'Нажмите на любой чип противника, чтобы посмотреть его описание.',
       'brain.close': 'Закрыть',
       'brain.movement': 'ДВИЖЕНИЕ',
       'brain.colCond': 'УСЛ',
@@ -378,6 +550,12 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'brain.moveCellUp': 'Поднять ячейку выше',
       'brain.moveCellDown': 'Опустить ячейку ниже',
       'brain.dragCell': 'Перетащить ячейку для смены приоритета',
+      'brain.stats.prefix': 'Прошлый бой:',
+      'brain.stats.pending': '—',
+      'brain.stats.triggers': 'сраб.',
+      'brain.stats.successes': 'усп.',
+      'brain.stats.tooltip':
+        'Статистика ячейки за прошлый бой: сколько раз сработала и сколько раз успешно (попадания, блоки, рывки)',
       'inventory.tab': 'ИНВЕНТАРЬ',
       'inventory.empty': 'Нет свободных чипов',
       'inventory.dropToUnequip': 'Сюда — снять чип',
@@ -387,6 +565,15 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'shop.buyAndEquipTitle': 'ПОКУПКА ЧИПА',
       'shop.buyAndEquipPrompt': 'Нет свободных копий. Купить чип и установить в мозг?',
       'shop.buyAndEquipBtn': 'Купить и установить',
+      'shop.upgradeAndEquipTitle': 'УЛУЧШЕНИЕ СЛОТА',
+      'shop.upgradeAndEquipPrompt': 'Слот ниже грейда чипа. Улучшить слот и установить чип?',
+      'shop.buyUpgradeAndEquipPrompt':
+        'Слот ниже грейда чипа, а свободных копий нет. Улучшить слот, купить чип и установить?',
+      'shop.slotUpgradeCostLabel': 'Апгрейд слота',
+      'shop.chipCostLabel': 'Чип',
+      'shop.totalCostLabel': 'Итого',
+      'shop.upgradeAndEquipBtn': 'Улучшить и установить',
+      'shop.buyUpgradeAndEquipBtn': 'Купить, улучшить и установить',
       'shop.priceLabel': 'Цена',
       'shop.cat.movement': 'ДВИЖЕНИЕ',
       'shop.cat.condition': 'УСЛОВИЯ',
@@ -433,10 +620,6 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.move_sumo.short': 'Занимает центр арены и выдавливает врага к краю.',
       'chip.move_sumo.detail':
         'Стремится держаться на линии между центром арены и соперником, постоянно вытесняя врага ближе к электрифицированному краю.',
-      'chip.move_defensive.name': 'Осторожный',
-      'chip.move_defensive.short': 'Держит дистанцию и рано уходит от края.',
-      'chip.move_defensive.detail':
-        'Удерживает увеличенную дистанцию, разрывает контакт после своих ударов и заранее отходит от опасного края арены.',
       'chip.cond_near_edge.name': 'У края арены',
       'chip.cond_near_edge.short': 'Срабатывает рядом с опасным краем арены.',
       'chip.cond_near_edge.detail':
@@ -486,7 +669,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_god_ready.short': 'Шкала режима Бога полностью заряжена.',
       'chip.cond_god_ready.detail':
         'Возвращает true, когда энергия достигла 100% и режим Бога ещё не активен. Необходим для установки чипа активации режима Бога.',
-      'chip.cond_god_ready.unlock': 'Активируйте режим Бога 5 раз.',
+      'chip.cond_god_ready.unlock': 'Активируйте режим Бога 4 раза.',
       'chip.act_dash.name': 'Рывок',
       'chip.act_dash.short': 'Быстрый рывок от края или в сторону.',
       'chip.act_dash.detail':
@@ -515,7 +698,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_god_mode.short': 'Автоматически активирует режим Бога при 100% заряде.',
       'chip.act_god_mode.detail':
         'Запускает God Mode без участия игрока: полностью восстанавливает HP, отбрасывает врага импульсом и включает усиленные атаки. Ставится только в ячейку с условием «Заряд Бога 100%».',
-      'chip.act_god_mode.unlock': 'Уничтожьте 50 ботов в режиме Бога.',
+      'chip.act_god_mode.unlock': 'Уничтожьте 14 ботов в режиме Бога.',
       'chip.mod_energy_siphon.name': 'Сифон энергии',
       'chip.mod_energy_siphon.short': '+Энергия ульты при успешном действии.',
       'chip.mod_energy_siphon.detail':
@@ -570,10 +753,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'confirm.cancel': 'Cancel',
       'confirm.reset': 'Reset',
       'lang.switchAria': 'Select language',
-      'fighter.blue.full': 'UNIT-01 // SCRAPPER',
-      'fighter.blue.short': 'U-01',
-      'fighter.red.full': 'UNIT-02 // WELDER',
-      'fighter.red.short': 'U-02',
+      'fighter.blue.full': 'Blue Team',
+      'fighter.blue.short': 'Blue',
+      'fighter.red.full': 'Red Team',
+      'fighter.red.short': 'Red',
       'hp.blueAria': 'Blue drone HP blocks',
       'hp.redAria': 'Red drone HP blocks',
       'speed.groupAria': 'Game speed',
@@ -585,8 +768,8 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'result.ringOut': 'RING OUT!',
       'result.ko': 'KNOCKOUT!',
       'result.timeout': 'TIME OVER!',
-      'result.blueWins': 'SCRAPPER WINS',
-      'result.redWins': 'WELDER WINS',
+      'result.blueWins': 'VICTORY',
+      'result.redWins': 'DEFEAT',
       'result.draw': 'DRAW',
       'energy.label': 'ENERGY',
       'power.unlock': 'UNLOCK POWER',
@@ -649,7 +832,88 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'nav.inventory': 'INVENTORY',
       'nav.inventoryShort': 'INV',
       'nav.shop': 'SHOP',
-      'brain.title': 'BRAIN // UNIT-01',
+      'nav.achievements': 'ACHIEV.',
+      'nav.ladder': 'TIERS',
+      'ladder.tab': 'TIERS',
+      'ladder.yourBrainCost': 'Your Brain',
+      'ladder.tierEnemyCost': 'Tier Enemies',
+      'ladder.currentTier': 'Current Tier',
+      'ladder.peakTier': 'Best',
+      'ladder.tiersListTitle': '20 Weight Categories Progress',
+      'ladder.inspectEnemyBtn': 'Enemy Brain',
+      'ladder.strengthShort.weak': 'Wk',
+      'ladder.strengthShort.medium': 'Md',
+      'ladder.strengthShort.strong': 'St',
+      'badge.new': 'NEW',
+      'achievements.tab': 'ACHIEVEMENTS',
+      'achievements.completed': 'DONE',
+      'achievements.rewardInventory': 'To Inventory',
+      'achievements.rewardShop': 'To Shop',
+      'achievements.rewardTier1': 'Unlocks T1 (G1) chips & upgrades',
+      'achievements.rewardTier2': 'Unlocks T2 (G2) chips & upgrades',
+      'achievements.rewardTier3': 'Unlocks T3 (G3) upgrades',
+      'brain.gradeLockedTier': 'Unlocks at Tier',
+      'achievements.toastTitle': 'ACHIEVEMENT!',
+      'onboarding.gotIt': 'Got it',
+      'onboarding.arrowHint': 'Drag this chip into a MOD slot in Brain',
+      'onboarding.banner.chips_intro': 'Chips drive the drone top-to-bottom: CONDITION triggers ACTION, and MODIFIER enhances it (e.g. charges energy).',
+      'onboarding.banner.multi_sockets': 'Multi-sockets unlocked! Buy extra condition (AND / OR) and modifier sockets.',
+      'onboarding.banner.cell_reorder': 'Cell priority unlocked! Drag cells (⋮⋮) — top cells execute first.',
+      'onboarding.banner.slot_upgrades': 'You received your first G1 chip in Inventory! Upgrade slots with ▲ to equip G1+.',
+      'onboarding.banner.chip_upgrades': 'Slot upgraded! Chip upgrades (G0→G3) are now unlocked in the chip menu and Info.',
+      'onboarding.banner.movement': 'Movement row unlocked! Swap your drone movement style and buy new drives in Shop.',
+      'onboarding.banner.cell_expansion': 'Enough credits for a new Brain cell! Use "+ New Brain Cell" at the bottom.',
+      'ach.first_god_mode_used.title': 'Awakening',
+      'ach.first_god_mode_used.desc': 'Activate and finish God Mode once.',
+      'ach.jab_hits_15.title': 'Combo Striker',
+      'ach.jab_hits_15.desc': 'Land 30 Jabs.',
+      'ach.push_hits_10.title': 'Sumo Force',
+      'ach.push_hits_10.desc': 'Land 3 Pushes.',
+      'ach.ring_outs_3.title': 'Bouncer',
+      'ach.ring_outs_3.desc': 'Score 1 ring-out.',
+      'ach.dashes_12.title': 'Thruster Burn',
+      'ach.dashes_12.desc': 'Perform 4 Dashes.',
+      'ach.ko_kills_3.title': 'Finisher',
+      'ach.ko_kills_3.desc': 'Defeat 8 enemies by KO.',
+      'ach.low_hp_win_1.title': 'Clutch Circuit',
+      'ach.low_hp_win_1.desc': 'Win 4 rounds with 2 or fewer HP blocks left.',
+      'ach.enemy_kills_8.title': 'Scrapper',
+      'ach.enemy_kills_8.desc': 'Destroy 15 enemies.',
+      'ach.ring_outs_8.title': 'Edge Master',
+      'ach.ring_outs_8.desc': 'Score 3 ring-outs.',
+      'ach.slot_upgraded_1.title': 'Board Overdrive',
+      'ach.slot_upgraded_1.desc': 'Upgrade any Brain slot to G1.',
+      'ach.god_mode_activations_5.title': 'Power Surge',
+      'ach.god_mode_activations_5.desc': 'Activate God Mode 4 times.',
+      'ach.parries_15.title': 'Iron Bastion',
+      'ach.parries_15.desc': 'Successfully parry 7 attacks.',
+      'ach.brain_cells_5.title': 'Fifth Core',
+      'ach.brain_cells_5.desc': 'Expand Brain to 5 cells.',
+      'ach.enemy_kills_25.title': 'Terminator',
+      'ach.enemy_kills_25.desc': 'Destroy 45 enemies.',
+      'ach.stun_hits_15.title': 'High Voltage',
+      'ach.stun_hits_15.desc': 'Hit a stunned enemy 3 times.',
+      'ach.brain_cells_6.title': 'Cascade Net',
+      'ach.brain_cells_6.desc': 'Expand Brain to 6 cells.',
+      'ach.god_mode_kills_50.title': 'God Machine',
+      'ach.god_mode_kills_50.desc': 'Destroy 14 bots during God Mode.',
+      'ach.god_mode_activations_10.title': 'Apotheosis',
+      'ach.god_mode_activations_10.desc': 'Activate God Mode 6 times.',
+      'ach.reach_tier_5.title': 'Tier 1 Clearance',
+      'ach.reach_tier_5.desc': 'Reach Enemy Tier 5.',
+      'ach.reach_tier_10.title': 'Tier 2 Clearance',
+      'ach.reach_tier_10.desc': 'Reach Enemy Tier 10.',
+      'ach.reach_tier_15.title': 'Tier 3 Clearance',
+      'ach.reach_tier_15.desc': 'Reach Enemy Tier 15.',
+      'brain.title': 'BRAIN',
+      'enemy.inspectBtn': 'Inspect current enemy Brain',
+      'enemy.modalTitle': 'ENEMY BRAIN',
+      'enemy.tierLabel': 'TIER',
+      'enemy.strength.weak': 'Weak',
+      'enemy.strength.medium': 'Medium',
+      'enemy.strength.strong': 'Strong',
+      'enemy.ladderProgress': 'Streak:',
+      'enemy.chipHint': 'Click any enemy chip to inspect its details.',
       'brain.close': 'Close',
       'brain.movement': 'MOVEMENT',
       'brain.colCond': 'COND',
@@ -666,6 +930,12 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'brain.moveCellUp': 'Move cell up',
       'brain.moveCellDown': 'Move cell down',
       'brain.dragCell': 'Drag cell to reorder priority',
+      'brain.stats.prefix': 'Last round:',
+      'brain.stats.pending': '—',
+      'brain.stats.triggers': 'trig',
+      'brain.stats.successes': 'ok',
+      'brain.stats.tooltip':
+        'Cell stats from the previous round: total triggers and successful executions (hits, blocks, dashes)',
       'inventory.tab': 'INVENTORY',
       'inventory.empty': 'No free chips',
       'inventory.dropToUnequip': 'Drop here to unequip',
@@ -675,6 +945,15 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'shop.buyAndEquipTitle': 'BUY CHIP',
       'shop.buyAndEquipPrompt': 'No free copies. Buy this chip and equip it?',
       'shop.buyAndEquipBtn': 'Buy & Equip',
+      'shop.upgradeAndEquipTitle': 'UPGRADE SLOT',
+      'shop.upgradeAndEquipPrompt': 'Slot grade is too low. Upgrade the slot and equip this chip?',
+      'shop.buyUpgradeAndEquipPrompt':
+        'Slot grade is too low and you have no free copies. Upgrade slot, buy chip, and equip?',
+      'shop.slotUpgradeCostLabel': 'Slot upgrade',
+      'shop.chipCostLabel': 'Chip',
+      'shop.totalCostLabel': 'Total',
+      'shop.upgradeAndEquipBtn': 'Upgrade & Equip',
+      'shop.buyUpgradeAndEquipBtn': 'Buy, Upgrade & Equip',
       'shop.priceLabel': 'Price',
       'shop.cat.movement': 'MOVEMENT',
       'shop.cat.condition': 'CONDITIONS',
@@ -721,10 +1000,6 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.move_sumo.short': 'Holds the arena center and forces the enemy outward.',
       'chip.move_sumo.detail':
         'Positions between the arena center and the opponent to steadily herd them toward the electrified rim.',
-      'chip.move_defensive.name': 'Defensive',
-      'chip.move_defensive.short': 'Keeps extra spacing and leaves the edge early.',
-      'chip.move_defensive.detail':
-        'Holds wider spacing, disengages cleanly after attacks, and pulls back from the arena rim well ahead of danger.',
       'chip.cond_near_edge.name': 'Near Rim',
       'chip.cond_near_edge.short': 'Triggers close to the electrified arena edge.',
       'chip.cond_near_edge.detail':
@@ -774,7 +1049,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.cond_god_ready.short': 'God Mode energy bar is at 100%.',
       'chip.cond_god_ready.detail':
         'Returns true when Ultimate Energy is full (100%) and God Mode is not currently active. Required to equip the God Mode activation chip.',
-      'chip.cond_god_ready.unlock': 'Activate God Mode 5 times.',
+      'chip.cond_god_ready.unlock': 'Activate God Mode 4 times.',
       'chip.act_dash.name': 'Dash',
       'chip.act_dash.short': 'Quick thruster burst from edge or windup.',
       'chip.act_dash.detail':
@@ -803,7 +1078,7 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'chip.act_god_mode.short': 'Automatically activates God Mode at full energy.',
       'chip.act_god_mode.detail':
         'Triggers God Mode automatically: restores full HP, blasts the opponent back, and enables empowered combat. Can only be installed alongside the "God Charge Full" condition chip.',
-      'chip.act_god_mode.unlock': 'Destroy 50 bots during God Mode.',
+      'chip.act_god_mode.unlock': 'Destroy 14 bots during God Mode.',
       'chip.mod_energy_siphon.name': 'Energy Siphon',
       'chip.mod_energy_siphon.short': '+Ultimate Energy on success.',
       'chip.mod_energy_siphon.detail':

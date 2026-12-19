@@ -145,10 +145,6 @@
   overflow: visible;
 }
 
-.hp-lightning-svg.vert {
-  display: none;
-}
-
 .hp-lightning-glow {
   fill: none;
   stroke: #38bdf8;

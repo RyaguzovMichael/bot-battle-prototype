@@ -34,7 +34,6 @@ const CATALOG_ORDER: readonly string[] = [
   ChipId.MoveDefault,
   ChipId.MoveBrawler,
   ChipId.MoveSumo,
-  ChipId.MoveDefensive,
   ChipId.CondNearEdge,
   ChipId.CondEnemyNearEdge,
   ChipId.CondEnemyWindup,
@@ -97,16 +96,6 @@ const CHIP_META_MAP: Record<string, ChipUiMeta> = {
     price: 0,
     svgInner:
       '<circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/>',
-  },
-  [ChipId.MoveDefensive]: {
-    id: ChipId.MoveDefensive,
-    nameKey: 'chip.move_defensive.name',
-    shortDescKey: 'chip.move_defensive.short',
-    detailDescKey: 'chip.move_defensive.detail',
-    compatKey: 'info.compat.movement',
-    price: 0,
-    svgInner:
-      '<path d="M18 7l-5 5 5 5M11 7l-5 5 5 5"/><path d="M4 5v14" opacity="0.6"/>',
   },
   [ChipId.CondNearEdge]: {
     id: ChipId.CondNearEdge,
@@ -477,8 +466,7 @@ export function getChipUpgradeStatDiffs(
 
   if (
     baseId === ChipId.MoveDefault ||
-    baseId === ChipId.MoveSumo ||
-    baseId === ChipId.MoveDefensive
+    baseId === ChipId.MoveSumo
   ) {
     pushIfChanged(
       'stat.moveSpeed',

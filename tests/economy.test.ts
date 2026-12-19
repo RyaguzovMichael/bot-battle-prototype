@@ -444,13 +444,13 @@ test('Tier-1 cond_god_ready sells for 50% of its base price and upgrades directl
   assert.equal(res.newGrade, 2);
 });
 
-test('Tier-1 act_god_mode sells for 50% of its base price and upgrades directly from grade 1 to grade 2', () => {
+test('Tier-2 act_god_mode sells for 50% of its base price and upgrades directly from grade 2 to grade 3', () => {
   const basePrice = getChipBuyPrice(ChipId.ActGodMode);
   assert.equal(getChipSellPrice(ChipId.ActGodMode), Math.round(basePrice * 0.5));
 
   const upgradeInfo = getChipUpgradeInfo(ChipId.ActGodMode);
   assert.ok(upgradeInfo);
-  assert.equal(upgradeInfo.currentGrade, 1);
-  assert.equal(upgradeInfo.nextGrade, 2);
-  assert.equal(upgradeInfo.nextChipId, `${ChipId.ActGodMode}_g2`);
+  assert.equal(upgradeInfo.currentGrade, 2);
+  assert.equal(upgradeInfo.nextGrade, 3);
+  assert.equal(upgradeInfo.nextChipId, `${ChipId.ActGodMode}_g3`);
 });

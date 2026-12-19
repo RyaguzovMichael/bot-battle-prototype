@@ -79,6 +79,7 @@ export type SimEvent =
       y: number;
       heavy: boolean;
       godMode?: boolean;
+      targetWasStunned?: boolean;
     }
   | {
       type: 'blocked_hit';

@@ -30,7 +30,6 @@ export class CameraController {
   public hitstopTimer = 0;
 
   private canvas: HTMLCanvasElement;
-  private isMobile = false;
   private insets: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private viewport: ViewportTransform = {
     width: 1280,
@@ -71,11 +70,12 @@ export class CameraController {
     return this.viewport.scale / this.camDist;
   }
 
-  setMobileMode(enabled: boolean): void {
-    if (this.isMobile !== enabled) {
-      this.isMobile = enabled;
-      this.resize();
-    }
+  worldToScreen(wx: number, wy: number): { x: number; y: number } {
+    const scale = this.getEffectiveScale();
+    return {
+      x: this.viewport.centerX + (wx - this.camX) * scale,
+      y: this.viewport.centerY + (wy - this.camY) * scale,
+    };
   }
 
   setViewportInsets(insets: Partial<ViewportInsets>): void {
@@ -149,39 +149,7 @@ export class CameraController {
     let centerX: number;
     let centerY: number;
 
-    if (this.isMobile) {
-      const isPortrait = height >= width;
-      const sideReserve = isPortrait ? 82 : 90;
-      const baseTopReserve = (isPortrait ? 84 : 68) + Math.round(height * 0.05);
-      const baseBottomReserve = isPortrait ? 198 + Math.round(height * 0.06) : 34;
-
-      const leftReserve = Math.max(sideReserve * 0.5, this.insets.left);
-      const rightReserve = Math.max(sideReserve * 0.5, this.insets.right);
-      const topReserve = hasInsets
-        ? Math.max(baseTopReserve, this.insets.top + 8)
-        : baseTopReserve;
-      const bottomReserve = hasInsets
-        ? Math.max(this.insets.bottom + 46, isPortrait ? 110 : 34)
-        : baseBottomReserve;
-
-      const availW = Math.max(180, width - leftReserve - rightReserve);
-      const availH = Math.max(180, height - topReserve - bottomReserve);
-      if (hasInsets) {
-        // Keep arena zoom from shrinking further when mobile drawers are taller
-        const scaleTopReserve = Math.min(topReserve, Math.max(baseTopReserve, Math.round(height * 0.25) + 14));
-        const scaleBottomReserve = Math.min(
-          bottomReserve,
-          Math.max(Math.min(260, Math.round(height * 0.29)) + 54, isPortrait ? 110 : 34),
-        );
-        const scaleAvailH = Math.max(180, height - scaleTopReserve - scaleBottomReserve);
-        const fitEffScale = Math.min(availW / 475, scaleAvailH / 475);
-        scale = clamp(fitEffScale * CAMERA_CONFIG.maxDist, 0.28, 1.15);
-      } else {
-        scale = clamp(Math.min(availW / 510, availH / 510), 0.42, 1.25);
-      }
-      centerX = leftReserve + availW * 0.5;
-      centerY = topReserve + availH * 0.5;
-    } else if (hasInsets) {
+    if (hasInsets) {
       const topReserve = Math.max(78, this.insets.top);
       const bottomReserve = Math.max(108, this.insets.bottom);
       const leftReserve = this.insets.left;

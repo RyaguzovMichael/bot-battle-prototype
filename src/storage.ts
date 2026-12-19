@@ -1,9 +1,14 @@
 import { ECONOMY_CONFIG, MAX_ENERGY } from './config';
 import {
+  STARTER_CHIP_IDS,
   STARTER_UNLOCKED_CHIP_IDS,
+  createDefaultOnboardingState,
   createDefaultPlayerState,
+  createUnlockedOnboardingState,
   sanitizePlayerState,
 } from './sim/brain/loadout';
+import { createDefaultEnemyLadderState } from './sim/brain/enemies';
+import { getPromotedLegacyChipRemap } from './sim/brain/onboarding';
 import { AchievementId, ChipId, type PlayerState } from './sim/brain/types';
 import { clamp } from './types';
 
@@ -11,7 +16,7 @@ export type { PlayerState };
 export type GameSaveData = PlayerState;
 
 export const GAME_DATA_STORAGE_KEY = 'game_data';
-export const CURRENT_SAVE_VERSION = 7;
+export const CURRENT_SAVE_VERSION = 10;
 export const AUTO_SAVE_INTERVAL_MS = 5000;
 
 export interface StoredGameData {
@@ -205,6 +210,169 @@ export const MIGRATIONS: Record<number, MigrationFn> = {
     return {
       ...data,
       unlockedChipIds: unlocked,
+    };
+  },
+  // v7 -> v8: remap promoted G1/G2 base chip IDs, gate non-starter chips behind achievements,
+  // initialize expanded stats, and infer onboarding state for veteran vs untouched saves
+  7: (data) => {
+    const remap = getPromotedLegacyChipRemap();
+    const remapChipId = (id: unknown): unknown =>
+      typeof id === 'string' && Object.prototype.hasOwnProperty.call(remap, id)
+        ? remap[id]
+        : id;
+
+    let inventory: Record<string, number> = {};
+    if (data.inventory && typeof data.inventory === 'object' && !Array.isArray(data.inventory)) {
+      for (const [chipId, rawCount] of Object.entries(data.inventory as Record<string, unknown>)) {
+        if (typeof rawCount !== 'number' || !Number.isFinite(rawCount) || rawCount <= 0) {
+          continue;
+        }
+        const mappedId = String(remapChipId(chipId));
+        inventory[mappedId] = (inventory[mappedId] ?? 0) + Math.floor(rawCount);
+      }
+    }
+
+    let brain = data.brain;
+    if (brain && typeof brain === 'object' && !Array.isArray(brain)) {
+      const rawBrain = brain as Record<string, unknown>;
+      const remapSlot = (slot: unknown): unknown => {
+        if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return slot;
+        const s = slot as Record<string, unknown>;
+        return {
+          ...s,
+          chipIds: Array.isArray(s.chipIds) ? s.chipIds.map(remapChipId) : s.chipIds,
+        };
+      };
+      brain = {
+        ...rawBrain,
+        movementSlot: remapSlot(rawBrain.movementSlot),
+        cells: Array.isArray(rawBrain.cells)
+          ? rawBrain.cells.map((cell) => {
+              if (!cell || typeof cell !== 'object' || Array.isArray(cell)) return cell;
+              const c = cell as Record<string, unknown>;
+              return {
+                ...c,
+                conditionSlot: remapSlot(c.conditionSlot),
+                actionSlot: remapSlot(c.actionSlot),
+                modifierSlot: remapSlot(c.modifierSlot),
+              };
+            })
+          : rawBrain.cells,
+      };
+    }
+
+    const completed = Array.isArray(data.completedAchievements)
+      ? (data.completedAchievements.filter((id): id is string => typeof id === 'string'))
+      : [];
+
+    const unlockedSet = new Set<string>(STARTER_UNLOCKED_CHIP_IDS);
+    for (const invId of Object.keys(inventory)) {
+      unlockedSet.add(invId.replace(/_g[1-9]\d*$/, ''));
+    }
+    if (completed.includes(AchievementId.FirstGodModeUsed)) {
+      unlockedSet.add(ChipId.ModEnergySiphon);
+    }
+    if (completed.includes(AchievementId.GodModeActivations5)) {
+      unlockedSet.add(ChipId.CondGodReady);
+    }
+    if (completed.includes(AchievementId.GodModeKills50)) {
+      unlockedSet.add(ChipId.ActGodMode);
+    }
+
+    const rawStats =
+      data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats)
+        ? (data.stats as Record<string, unknown>)
+        : {};
+    const numStat = (k: string): number =>
+      typeof rawStats[k] === 'number' && Number.isFinite(rawStats[k])
+        ? Math.max(0, Math.floor(rawStats[k] as number))
+        : 0;
+    const stats = {
+      godModeActivations: numStat('godModeActivations'),
+      godModeKills: numStat('godModeKills'),
+      totalKills: numStat('totalKills'),
+      ringOuts: numStat('ringOuts'),
+      koKills: numStat('koKills'),
+      jabHits: numStat('jabHits'),
+      pushHits: numStat('pushHits'),
+      stunHits: numStat('stunHits'),
+      parries: numStat('parries'),
+      dashes: numStat('dashes'),
+      lowHpWins: numStat('lowHpWins'),
+      slotsUpgraded: numStat('slotsUpgraded'),
+      chipsBought: numStat('chipsBought'),
+    };
+
+    const credits =
+      typeof data.credits === 'number' && Number.isFinite(data.credits)
+        ? Math.max(0, Math.floor(data.credits))
+        : 0;
+    const starterSet = new Set<string>(STARTER_CHIP_IDS);
+    const hasExtraChips = Object.entries(inventory).some(
+      ([id, count]) => !starterSet.has(id) || count > 1,
+    );
+    const isVeteranSave =
+      credits > 0 ||
+      stats.godModeActivations > 0 ||
+      completed.includes(AchievementId.FirstGodModeUsed) ||
+      hasExtraChips;
+
+    const onboarding = isVeteranSave
+      ? createUnlockedOnboardingState()
+      : createDefaultOnboardingState();
+
+    return {
+      ...data,
+      inventory,
+      brain,
+      unlockedChipIds: [...unlockedSet],
+      stats,
+      onboarding,
+    };
+  },
+  // v8 -> v9: initialize adaptive 20-tier enemy ladder state
+  8: (data) => ({
+    ...data,
+    enemyLadder: createDefaultEnemyLadderState(),
+  }),
+  // v9 -> v10: initialize roundWins/roundLosses, enemyInspectUnlocked, ladderPanelUnlocked, highestStepIndex
+  9: (data) => {
+    const rawStats =
+      data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats)
+        ? (data.stats as Record<string, unknown>)
+        : {};
+    const rawOnboarding =
+      data.onboarding && typeof data.onboarding === 'object' && !Array.isArray(data.onboarding)
+        ? (data.onboarding as Record<string, unknown>)
+        : {};
+    const rawLadder =
+      data.enemyLadder && typeof data.enemyLadder === 'object' && !Array.isArray(data.enemyLadder)
+        ? (data.enemyLadder as Record<string, unknown>)
+        : {};
+    const stepIndex =
+      typeof rawLadder.stepIndex === 'number' && Number.isFinite(rawLadder.stepIndex)
+        ? Math.max(0, Math.floor(rawLadder.stepIndex))
+        : 0;
+    return {
+      ...data,
+      stats: {
+        ...rawStats,
+        roundWins: typeof rawStats.roundWins === 'number' ? rawStats.roundWins : 0,
+        roundLosses: typeof rawStats.roundLosses === 'number' ? rawStats.roundLosses : 0,
+      },
+      onboarding: {
+        ...rawOnboarding,
+        enemyInspectUnlocked: Boolean(rawOnboarding.enemyInspectUnlocked),
+        ladderPanelUnlocked: Boolean(rawOnboarding.ladderPanelUnlocked),
+        ladderAttentionPending: Boolean(rawOnboarding.ladderAttentionPending),
+      },
+      enemyLadder: {
+        ...rawLadder,
+        highestStepIndex:
+          typeof rawLadder.highestStepIndex === 'number'
+            ? Math.max(stepIndex, Math.floor(rawLadder.highestStepIndex))
+            : stepIndex,
+      },
     };
   },
 };

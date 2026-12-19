@@ -194,18 +194,19 @@ test('v3 to v4 migration initializes stats and seeds godModeActivations from fir
   );
 
   const loaded = loadGameData(storage);
-  assert.deepEqual(loaded.stats, { godModeActivations: 1, godModeKills: 0 });
+  assert.equal(loaded.stats.godModeActivations, 1);
+  assert.equal(loaded.stats.godModeKills, 0);
   const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
   assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
 });
 
-test('v3 to v4 migration remaps legacy cond_god_ready_g1 and act_god_mode_g1 IDs to base Tier-1 IDs', () => {
+test('v3 to v4 migration remaps legacy cond_god_ready_g1 and act_god_mode_g1 IDs to base IDs', () => {
   const storage = createMemoryStorage();
   const v3Payload = createDefaultPlayerState();
   v3Payload.inventory[`${ChipId.CondGodReady}_g1`] = 1;
   v3Payload.inventory[`${ChipId.ActGodMode}_g1`] = 1;
   v3Payload.brain.cells[0].conditionSlot.grade = 1;
-  v3Payload.brain.cells[0].actionSlot.grade = 1;
+  v3Payload.brain.cells[0].actionSlot.grade = 2;
   delete v3Payload.brain.cells[0].conditionSlot.socketGrades;
   delete v3Payload.brain.cells[0].actionSlot.socketGrades;
   v3Payload.brain.cells[0].conditionSlot.chipIds = [`${ChipId.CondGodReady}_g1`, null];
@@ -258,7 +259,7 @@ test('v5 to v6 migration populates per-socket grades from legacy slot grade', ()
   assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
 });
 
-test('v6 to v7 migration unlocks newly added movement, condition, action, and modifier chips in shop', () => {
+test('v6 to v7 migration preserves starter unlocked chips after v7 to v8 tier gating', () => {
   const storage = createMemoryStorage();
   const v6Payload = createDefaultPlayerState();
   v6Payload.unlockedChipIds = [ChipId.MoveDefault, ChipId.ActJab];
@@ -268,11 +269,10 @@ test('v6 to v7 migration unlocks newly added movement, condition, action, and mo
   );
 
   const loaded = loadGameData(storage);
-  assert.equal(loaded.unlockedChipIds.includes(ChipId.MoveBrawler), true);
-  assert.equal(loaded.unlockedChipIds.includes(ChipId.CondEnemyNearEdge), true);
-  assert.equal(loaded.unlockedChipIds.includes(ChipId.ActQuickJab), true);
-  assert.equal(loaded.unlockedChipIds.includes(ChipId.ModOverclock), true);
-  assert.equal(loaded.unlockedChipIds.includes(ChipId.ModGodResonance), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.CondEnemyNotBlocking), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.ModExtendedReach), true);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.MoveBrawler), false);
+  assert.equal(loaded.unlockedChipIds.includes(ChipId.ActQuickJab), false);
   const persisted = JSON.parse(storage.getItem(GAME_DATA_STORAGE_KEY) ?? '{}');
   assert.equal(persisted.ver, CURRENT_SAVE_VERSION);
 });
@@ -382,7 +382,10 @@ test('resetGameData resets player unlock stats to zero', () => {
   saveGameData(modified, storage);
 
   const fresh = resetGameData(storage);
-  assert.deepEqual(fresh.stats, { godModeActivations: 0, godModeKills: 0 });
+  assert.equal(fresh.stats.godModeActivations, 0);
+  assert.equal(fresh.stats.godModeKills, 0);
+  assert.equal(fresh.stats.totalKills, 0);
+  assert.equal(fresh.onboarding.brainUnlocked, false);
 });
 
 test('parseYaml parses nested maps, numbers, booleans, strings, and inline arrays', () => {

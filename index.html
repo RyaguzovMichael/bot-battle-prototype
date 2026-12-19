@@ -23,29 +23,6 @@
     <canvas id="arena-canvas"></canvas>
 
     <div id="hud">
-      <button
-        id="btn-fullscreen"
-        class="corner-btn fullscreen-btn"
-        type="button"
-        title="На весь экран"
-        aria-label="На весь экран"
-        data-i18n-title="fullscreen.enter"
-        data-i18n-aria-label="fullscreen.enter"
-      >
-        <svg class="icon-expand" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-          <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
-          <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-        </svg>
-        <svg class="icon-compress" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 14h6v6" />
-          <path d="M20 10h-6V4" />
-          <path d="M14 10l7-7" />
-          <path d="M3 21l7-7" />
-        </svg>
-      </button>
-
       <div class="mobile-menu">
         <button
           id="btn-mobile-menu"
@@ -108,8 +85,19 @@
         <div class="fighter-hud left">
           <div class="fighter-label">
             <span class="dot blue"></span>
-            <span class="fighter-name-full" data-i18n="fighter.blue.full">UNIT-01 // УТИЛИЗАТОР</span>
-            <span class="fighter-name-short" data-i18n="fighter.blue.short">U-01</span>
+            <span class="fighter-name-full" data-i18n="fighter.blue.full">Blue Team</span>
+            <span
+              id="player-brain-cost"
+              class="player-brain-cost-badge"
+              title="Стоимость мозга"
+              data-i18n-title="ladder.yourBrainCost"
+            >
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="7" y="7" width="10" height="10" rx="2" />
+                <path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3" />
+              </svg>
+              <span id="player-brain-cost-label">425 CR</span>
+            </span>
           </div>
           <div class="fighter-bars">
             <div
@@ -121,85 +109,122 @@
           </div>
         </div>
 
-        <div class="center-hud">
-          <div id="score-blue" class="score blue">0</div>
-          <div class="center-mid">
-            <div
-              class="speed-switcher"
-              role="group"
-              aria-label="Скорость игры"
-              data-i18n-aria-label="speed.groupAria"
-            >
-              <button
-                type="button"
-                class="speed-btn speed-pause"
-                data-user-speed="0"
-                title="Пауза"
-                aria-label="Пауза"
-                data-i18n-title="speed.pause"
-                data-i18n-aria-label="speed.pause"
+        <div class="center-hud-stack">
+          <div class="center-hud">
+            <div class="center-mid">
+              <div
+                class="speed-switcher"
+                role="group"
+                aria-label="Скорость игры"
+                data-i18n-aria-label="speed.groupAria"
               >
-                <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
-                  <rect x="4" y="2" width="4" height="12" rx="1" />
-                  <rect x="12" y="2" width="4" height="12" rx="1" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="speed-btn is-active"
-                data-user-speed="1"
-                title="Обычная скорость (1x)"
-                aria-label="Обычная скорость"
-                data-i18n-title="speed.normal"
-                data-i18n-aria-label="speed.normalAria"
-              >
-                <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
-                  <polygon points="5,2 16,8 5,14" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="speed-btn"
-                data-user-speed="2"
-                title="Скорость x2"
-                aria-label="Скорость x2"
-                data-i18n-title="speed.x2"
-                data-i18n-aria-label="speed.x2"
-              >
-                <svg viewBox="0 0 22 16" width="16" height="12" fill="currentColor" aria-hidden="true">
-                  <polygon points="2,2.5 11,8 2,13.5" />
-                  <polygon points="11,2.5 20,8 11,13.5" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="speed-btn"
-                data-user-speed="3"
-                title="Скорость x3"
-                aria-label="Скорость x3"
-                data-i18n-title="speed.x3"
-                data-i18n-aria-label="speed.x3"
-              >
-                <svg viewBox="0 0 28 16" width="20" height="12" fill="currentColor" aria-hidden="true">
-                  <polygon points="1,3 9.5,8 1,13" />
-                  <polygon points="9.5,3 18,8 9.5,13" />
-                  <polygon points="18,3 26.5,8 18,13" />
-                </svg>
-              </button>
-            </div>
-            <div id="round-timer" class="timer">30.0</div>
-            <div id="round-result" class="round-result">
-              <div id="result-title" class="result-title">RING OUT!</div>
-              <div id="result-sub" class="result-sub">УТИЛИЗАТОР ПОБЕДИЛ</div>
+                <button
+                  type="button"
+                  class="speed-btn speed-pause"
+                  data-user-speed="0"
+                  title="Пауза"
+                  aria-label="Пауза"
+                  data-i18n-title="speed.pause"
+                  data-i18n-aria-label="speed.pause"
+                >
+                  <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
+                    <rect x="4" y="2" width="4" height="12" rx="1" />
+                    <rect x="12" y="2" width="4" height="12" rx="1" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="speed-btn is-active"
+                  data-user-speed="1"
+                  title="Обычная скорость (1x)"
+                  aria-label="Обычная скорость"
+                  data-i18n-title="speed.normal"
+                  data-i18n-aria-label="speed.normalAria"
+                >
+                  <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
+                    <polygon points="5,2 16,8 5,14" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="speed-btn"
+                  data-user-speed="2"
+                  title="Скорость x2"
+                  aria-label="Скорость x2"
+                  data-i18n-title="speed.x2"
+                  data-i18n-aria-label="speed.x2"
+                >
+                  <svg viewBox="0 0 22 16" width="16" height="12" fill="currentColor" aria-hidden="true">
+                    <polygon points="2,2.5 11,8 2,13.5" />
+                    <polygon points="11,2.5 20,8 11,13.5" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="speed-btn"
+                  data-user-speed="3"
+                  title="Скорость x3"
+                  aria-label="Скорость x3"
+                  data-i18n-title="speed.x3"
+                  data-i18n-aria-label="speed.x3"
+                >
+                  <svg viewBox="0 0 28 16" width="20" height="12" fill="currentColor" aria-hidden="true">
+                    <polygon points="1,3 9.5,8 1,13" />
+                    <polygon points="9.5,3 18,8 9.5,13" />
+                    <polygon points="18,3 26.5,8 18,13" />
+                  </svg>
+                </button>
+              </div>
+              <div id="round-timer" class="timer">30.0</div>
+              <div id="round-result" class="round-result">
+                <div id="result-title" class="result-title">RING OUT!</div>
+                <div id="result-sub" class="result-sub">ПОБЕДА</div>
+              </div>
+              <div
+                id="hud-ladder-dots"
+                class="enemy-ladder-dots hud-ladder-dots"
+                title="Серия раундов"
+                aria-label="Серия раундов"
+                data-i18n-title="enemy.ladderProgress"
+                data-i18n-aria-label="enemy.ladderProgress"
+              ></div>
             </div>
           </div>
-          <div id="score-red" class="score red">0</div>
+
+          <div
+            id="hud-credits"
+            class="hud-credits-pill"
+            title="Кредиты"
+            data-i18n-title="credits.label"
+            hidden
+          >
+            <svg class="credits-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
+              <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+            </svg>
+            <span id="hud-credits-value" class="hud-credits-value">0</span>
+            <span id="hud-credits-delta" class="hud-credits-delta" aria-hidden="true"></span>
+          </div>
         </div>
 
         <div class="fighter-hud right">
           <div class="fighter-label right-align">
-            <span class="fighter-name-full" data-i18n="fighter.red.full">UNIT-02 // СВАРЩИК</span>
-            <span class="fighter-name-short" data-i18n="fighter.red.short">U-02</span>
+            <button
+              id="btn-enemy-brain"
+              class="enemy-brain-btn"
+              type="button"
+              aria-expanded="false"
+              title="Посмотреть мозг противника"
+              data-i18n-title="enemy.inspectBtn"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="7" y="7" width="10" height="10" rx="2" />
+                <path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3" />
+              </svg>
+              <span id="enemy-brain-btn-label">T1 · 420 CR</span>
+            </button>
+            <span class="fighter-name-full" data-i18n="fighter.red.full">Red Team</span>
             <span class="dot red"></span>
           </div>
           <div class="fighter-bars">
@@ -213,28 +238,16 @@
         </div>
       </header>
 
-      <!-- Brain / Inventory / Shop Navigation Rail (Left Edge) -->
-      <nav id="brain-nav-rail" class="brain-nav-rail" aria-label="Brain & Chip panels">
-        <div
-          id="hud-credits"
-          class="hud-credits-pill"
-          title="Кредиты"
-          data-i18n-title="credits.label"
-        >
-          <svg class="credits-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
-            <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
-          </svg>
-          <span id="hud-credits-value" class="hud-credits-value">0</span>
-          <span id="hud-credits-delta" class="hud-credits-delta" aria-hidden="true"></span>
-        </div>
-
+      <!-- Left Navigation Rail (Brain / Achievements) -->
+      <nav id="brain-nav-rail" class="brain-nav-rail" aria-label="Brain & Achievements panels">
         <button
           id="nav-btn-brain"
           class="nav-rail-btn"
           type="button"
           aria-pressed="false"
+          hidden
         >
+          <span id="nav-brain-badge" class="nav-badge-dot" hidden></span>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="7" y="7" width="10" height="10" rx="2" />
             <path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3" />
@@ -243,11 +256,63 @@
           <span class="nav-rail-label" data-i18n="nav.brain">МОЗГ</span>
         </button>
 
+        <div class="nav-ach-anchor">
+          <button
+            id="nav-btn-achievements"
+            class="nav-rail-btn"
+            type="button"
+            aria-pressed="false"
+            hidden
+          >
+            <span id="nav-achievements-badge" class="nav-badge-dot" hidden></span>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+              <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" />
+            </svg>
+            <span class="nav-rail-label" data-i18n="nav.achievements">ДОСТИЖЕНИЯ</span>
+          </button>
+          <div id="achievement-flyout" class="achievement-flyout" hidden></div>
+        </div>
+
+        <button
+          id="nav-btn-ladder"
+          class="nav-rail-btn"
+          type="button"
+          aria-pressed="false"
+          hidden
+        >
+          <span id="nav-ladder-badge" class="nav-badge-dot" hidden></span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19h4v-4h4v-4h4V7h4" />
+            <path d="M4 19h16" />
+          </svg>
+          <span class="nav-rail-label" data-i18n="nav.ladder">ТИРЫ</span>
+        </button>
+      </nav>
+
+      <!-- Right Navigation Rail (Inventory / Shop) -->
+      <nav id="right-nav-rail" class="brain-nav-rail right-nav-rail" aria-label="Inventory & Shop panels">
+        <button
+          id="nav-btn-inventory"
+          class="nav-rail-btn"
+          type="button"
+          aria-pressed="false"
+          hidden
+        >
+          <span id="nav-inventory-badge" class="nav-badge-dot" hidden></span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 8.5 12 4 3 8.5v7L12 20l9-4.5v-7Z" />
+            <path d="M3 8.5 12 13l9-4.5M12 13v7" />
+          </svg>
+          <span class="nav-rail-label" data-i18n="nav.inventory">ИНВЕНТАРЬ</span>
+        </button>
+
         <button
           id="nav-btn-shop"
           class="nav-rail-btn"
           type="button"
           aria-pressed="false"
+          hidden
         >
           <span id="nav-shop-badge" class="nav-badge-dot" hidden></span>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -259,56 +324,117 @@
         </button>
       </nav>
 
-      <!-- Left Drawer: Brain Loadout -->
+      <!-- Left Tabbed Drawer: Brain Loadout & Achievements -->
       <aside id="brain-drawer" class="side-drawer brain-drawer" hidden>
-        <div class="drawer-header">
-          <span class="drawer-title" data-i18n="brain.title">МОЗГ // UNIT-01</span>
-          <button
-            id="btn-close-brain"
-            class="drawer-close-btn"
-            type="button"
-            aria-label="Закрыть"
-            data-i18n-aria-label="brain.close"
-          >×</button>
-        </div>
-
-        <div class="brain-movement-row">
-          <div class="brain-movement-meta">
-            <span class="brain-section-label" data-i18n="brain.movement">ДВИЖЕНИЕ</span>
-            <div id="brain-movement-upgrade" class="brain-movement-upgrade"></div>
+        <div class="drawer-tabs-header">
+          <div class="drawer-tabs" role="tablist">
+            <button
+              id="tab-btn-brain"
+              class="drawer-tab-btn is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-left-tab="brain"
+              data-i18n="nav.brain"
+            >МОЗГ</button>
+            <button
+              id="tab-btn-achievements"
+              class="drawer-tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-left-tab="achievements"
+              data-i18n="achievements.tab"
+              hidden
+            >ДОСТИЖЕНИЯ</button>
+            <button
+              id="tab-btn-ladder"
+              class="drawer-tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-left-tab="ladder"
+              data-i18n="ladder.tab"
+              hidden
+            >ТИРЫ</button>
           </div>
-          <div id="brain-movement-slot" class="brain-movement-slot-wrap"></div>
         </div>
 
-        <div class="brain-col-headers" aria-hidden="true">
-          <span data-i18n="brain.colCondFull">УСЛОВИЕ</span>
-          <span data-i18n="brain.colActFull">ДЕЙСТВИЕ</span>
-          <span data-i18n="brain.colModFull">МОДИФИКАТОР</span>
+        <div id="brain-panel" class="drawer-tab-panel brain-panel">
+          <div id="brain-onboarding-banner" class="brain-onboarding-banner" hidden></div>
+
+          <div id="brain-movement-row" class="brain-movement-row" hidden>
+            <div class="brain-movement-meta">
+              <span class="brain-section-label" data-i18n="brain.movement">ДВИЖЕНИЕ</span>
+              <div id="brain-movement-upgrade" class="brain-movement-upgrade"></div>
+            </div>
+            <div id="brain-movement-slot" class="brain-movement-slot-wrap"></div>
+          </div>
+
+          <div id="brain-col-headers" class="brain-col-headers" aria-hidden="true">
+            <span data-i18n="brain.colCondFull">УСЛОВИЕ</span>
+            <span data-i18n="brain.colActFull">ДЕЙСТВИЕ</span>
+            <span data-i18n="brain.colModFull">МОДИФИКАТОР</span>
+          </div>
+
+          <div id="brain-cells-list" class="brain-cells-list"></div>
         </div>
 
-        <div id="brain-cells-list" class="brain-cells-list"></div>
+        <div id="achievements-panel" class="drawer-tab-panel achievements-panel" hidden>
+          <div id="achievements-list" class="achievements-list"></div>
+        </div>
+
+        <div id="ladder-panel" class="drawer-tab-panel ladder-panel" hidden>
+          <div id="ladder-content" class="ladder-content"></div>
+        </div>
       </aside>
 
-      <!-- Right Drawer: Shop -->
+      <!-- Right Tabbed Drawer: Inventory & Shop -->
       <aside id="right-drawer" class="side-drawer right-drawer" hidden>
-        <div class="drawer-header">
-          <span class="drawer-title" data-i18n="shop.tab">МАГАЗИН</span>
-          <button
-            id="btn-close-right"
-            class="drawer-close-btn"
-            type="button"
-            aria-label="Закрыть"
-            data-i18n-aria-label="brain.close"
-          >×</button>
+        <div class="drawer-tabs-header">
+          <div class="drawer-tabs" role="tablist">
+            <button
+              id="tab-btn-inventory"
+              class="drawer-tab-btn is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-right-tab="inventory"
+              data-i18n="inventory.tab"
+            >ИНВЕНТАРЬ</button>
+            <button
+              id="tab-btn-shop"
+              class="drawer-tab-btn"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-right-tab="shop"
+              data-i18n="shop.tab"
+              hidden
+            >МАГАЗИН</button>
+          </div>
         </div>
 
-        <div id="shop-panel" class="drawer-tab-panel shop-panel">
+        <div id="inventory-panel" class="drawer-tab-panel inventory-panel">
+          <div id="inventory-arrow-hint" class="onboarding-inline-hint" hidden data-i18n="onboarding.arrowHint">
+            Перетащи чип в слот МОД в Мозге
+          </div>
+          <div id="inventory-unequip-hint" class="shop-unequip-hint" hidden data-i18n="inventory.dropToUnequip">
+            Сюда — снять чип
+          </div>
+          <div id="inventory-grid" class="inventory-grid"></div>
+        </div>
+
+        <div id="shop-panel" class="drawer-tab-panel shop-panel" hidden>
           <div id="shop-unequip-hint" class="shop-unequip-hint" hidden data-i18n="inventory.dropToUnequip">
             Сюда — снять чип
           </div>
           <div id="shop-catalog" class="shop-catalog"></div>
         </div>
       </aside>
+
+      <!-- Onboarding Running Arrow Overlay -->
+      <svg id="onboarding-arrow-svg" class="onboarding-arrow-svg" aria-hidden="true" hidden></svg>
 
       <!-- Floating Chip Tooltip, Context Menu, Drag Ghost & Info Modal -->
       <div id="chip-tooltip" class="chip-tooltip" hidden></div>
@@ -570,78 +696,59 @@
             </button>
           </div>
         </div>
+      </footer>
 
-        <div
-          class="mobile-controls"
-          aria-label="Мобильное управление"
-          data-i18n-aria-label="mobile.controlsAria"
-        >
-          <div id="mobile-joystick" class="joystick-zone">
-            <div class="joystick-base">
-              <div id="mobile-joystick-knob" class="joystick-knob"></div>
+      <!-- Enemy Brain Read-Only Inspector Modal -->
+      <div
+        id="enemy-brain-modal"
+        class="enemy-brain-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="enemy-modal-title"
+        hidden
+      >
+        <div class="enemy-brain-modal">
+          <div class="enemy-modal-header">
+            <div class="enemy-modal-title-wrap">
+              <span class="dot red"></span>
+              <h2 id="enemy-modal-title" class="enemy-modal-title" data-i18n="enemy.modalTitle">МОЗГ ПРОТИВНИКА</h2>
+            </div>
+            <button
+              id="btn-enemy-brain-close"
+              class="enemy-modal-close"
+              type="button"
+              aria-label="Закрыть"
+              data-i18n-aria-label="brain.close"
+            >×</button>
+          </div>
+
+          <div class="enemy-modal-meta-bar">
+            <span id="enemy-modal-tier" class="enemy-meta-badge is-tier">ТИР 1/20</span>
+            <span id="enemy-modal-strength" class="enemy-meta-badge is-weak">Слабый</span>
+            <span id="enemy-modal-cost" class="enemy-meta-badge is-cost">420 CR</span>
+            <div class="enemy-ladder-wrap" title="Последние бои на ступени" data-i18n-title="enemy.ladderProgress">
+              <span class="enemy-ladder-label" data-i18n="enemy.ladderProgress">Серия:</span>
+              <div id="enemy-modal-ladder" class="enemy-ladder-dots"></div>
             </div>
           </div>
 
-          <div class="mobile-abilities">
-            <button
-              id="mab-jab"
-              class="mobile-ab-btn ready"
-              data-ability="jab"
-              type="button"
-            >
-              <div class="ab-cd"></div>
-              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
-                <path class="bolt-a" pathLength="100" d="M 8 2.2 L 26 4.2 L 46 1.8 L 64 2.5 L 69.8 9 L 67.8 28 L 70.2 48 L 69.5 64 L 63 69.8 L 44 67.8 L 24 70.2 L 8 69.5 L 2.2 63 L 4.2 44 L 1.8 24 L 2.5 8 Z" />
-                <path class="bolt-b" pathLength="100" d="M 10 3.8 L 32 1.8 L 54 4.2 L 68.5 7 L 70 26 L 67.5 46 L 69 63 L 61 69.5 L 39 70.2 L 18 67.5 L 6 69 L 2.2 54 L 4.5 34 L 2.2 14 Z" />
-              </svg>
-              <span class="mab-tag" data-i18n="mobile.tag.jab">ATK</span>
-              <span class="mab-name" data-i18n="ability.jab.name">Джеб</span>
-            </button>
-            <button
-              id="mab-push"
-              class="mobile-ab-btn ready"
-              data-ability="push"
-              type="button"
-            >
-              <div class="ab-cd"></div>
-              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
-                <path class="bolt-a" pathLength="100" d="M 8 2.2 L 26 4.2 L 46 1.8 L 64 2.5 L 69.8 9 L 67.8 28 L 70.2 48 L 69.5 64 L 63 69.8 L 44 67.8 L 24 70.2 L 8 69.5 L 2.2 63 L 4.2 44 L 1.8 24 L 2.5 8 Z" />
-                <path class="bolt-b" pathLength="100" d="M 10 3.8 L 32 1.8 L 54 4.2 L 68.5 7 L 70 26 L 67.5 46 L 69 63 L 61 69.5 L 39 70.2 L 18 67.5 L 6 69 L 2.2 54 L 4.5 34 L 2.2 14 Z" />
-              </svg>
-              <span class="mab-tag" data-i18n="mobile.tag.push">SUMO</span>
-              <span class="mab-name" data-i18n="ability.push.name">Толчок</span>
-            </button>
-            <button
-              id="mab-block"
-              class="mobile-ab-btn ready"
-              data-ability="block"
-              type="button"
-            >
-              <div class="ab-cd"></div>
-              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
-                <path class="bolt-a" pathLength="100" d="M 8 2.2 L 26 4.2 L 46 1.8 L 64 2.5 L 69.8 9 L 67.8 28 L 70.2 48 L 69.5 64 L 63 69.8 L 44 67.8 L 24 70.2 L 8 69.5 L 2.2 63 L 4.2 44 L 1.8 24 L 2.5 8 Z" />
-                <path class="bolt-b" pathLength="100" d="M 10 3.8 L 32 1.8 L 54 4.2 L 68.5 7 L 70 26 L 67.5 46 L 69 63 L 61 69.5 L 39 70.2 L 18 67.5 L 6 69 L 2.2 54 L 4.5 34 L 2.2 14 Z" />
-              </svg>
-              <span class="mab-tag" data-i18n="mobile.tag.block">DEF</span>
-              <span class="mab-name" data-i18n="ability.block.name">Щит</span>
-            </button>
-            <button
-              id="mab-dash"
-              class="mobile-ab-btn ready"
-              data-ability="dash"
-              type="button"
-            >
-              <div class="ab-cd"></div>
-              <svg class="btn-lightning-overlay" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
-                <path class="bolt-a" pathLength="100" d="M 8 2.2 L 26 4.2 L 46 1.8 L 64 2.5 L 69.8 9 L 67.8 28 L 70.2 48 L 69.5 64 L 63 69.8 L 44 67.8 L 24 70.2 L 8 69.5 L 2.2 63 L 4.2 44 L 1.8 24 L 2.5 8 Z" />
-                <path class="bolt-b" pathLength="100" d="M 10 3.8 L 32 1.8 L 54 4.2 L 68.5 7 L 70 26 L 67.5 46 L 69 63 L 61 69.5 L 39 70.2 L 18 67.5 L 6 69 L 2.2 54 L 4.5 34 L 2.2 14 Z" />
-              </svg>
-              <span class="mab-tag" data-i18n="mobile.tag.dash">EVA</span>
-              <span class="mab-name" data-i18n="ability.dash.name">Рывок</span>
-            </button>
+          <div class="enemy-modal-movement-row">
+            <span class="enemy-section-label" data-i18n="brain.movement">ДВИЖЕНИЕ</span>
+            <div id="enemy-modal-movement" class="enemy-movement-slot"></div>
           </div>
+
+          <div class="enemy-cells-head">
+            <span class="enemy-col-idx">#</span>
+            <span data-i18n="brain.colCondFull">УСЛОВИЕ</span>
+            <span data-i18n="brain.colActFull">ДЕЙСТВИЕ</span>
+            <span data-i18n="brain.colModFull">МОДИФИКАТОР</span>
+          </div>
+
+          <div id="enemy-modal-cells" class="enemy-cells-list"></div>
+
+          <div id="enemy-modal-detail" class="enemy-modal-detail"></div>
         </div>
-      </footer>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
