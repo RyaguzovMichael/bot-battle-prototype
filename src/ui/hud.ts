@@ -91,6 +91,8 @@ export class Hud {
   private btnUnlockPower: HTMLButtonElement;
   private moveKeys: Record<MoveDir, HTMLButtonElement>;
   private timerEl: HTMLElement;
+  private nixieDigitEls: HTMLElement[] = [];
+  private lastTimerDigits = '';
   private ladderDotsEl: HTMLElement;
   private ladderDotEls: HTMLElement[];
   private playerBrainCostLabelEl: HTMLElement;
@@ -103,6 +105,9 @@ export class Hud {
     Array<{ el: HTMLElement; cdFill: HTMLElement; syncPressed: boolean }>
   >;
   private speedSwitcherEl: HTMLElement;
+  private speedCoverEl: HTMLElement | null;
+  private speedCoverInitialized = false;
+  private speedCoverVisible = false;
   private userSpeedBtns: HTMLButtonElement[];
 
   private debugPanel: HTMLElement | null;
@@ -129,6 +134,7 @@ export class Hud {
       right: this.q('#key-d') as HTMLButtonElement,
     };
     this.timerEl = this.q('#round-timer');
+    this.buildNixieTimer(this.timerEl);
     this.ladderDotsEl = this.q('#hud-ladder-dots');
     this.ladderDotEls = this.buildLadderDots(this.ladderDotsEl);
     this.playerBrainCostLabelEl = this.q('#player-brain-cost-label');
@@ -147,6 +153,7 @@ export class Hud {
     };
 
     this.speedSwitcherEl = this.q('.speed-switcher');
+    this.speedCoverEl = document.querySelector<HTMLElement>('#speed-cover-plate');
     this.userSpeedBtns = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.speed-btn[data-user-speed]'),
     );
@@ -190,6 +197,27 @@ export class Hud {
 
   setSpeedSwitcherVisible(visible: boolean): void {
     this.speedSwitcherEl.hidden = !visible;
+    if (!this.speedCoverEl) return;
+
+    if (!this.speedCoverInitialized) {
+      this.speedCoverInitialized = true;
+      this.speedCoverVisible = visible;
+      this.speedCoverEl.classList.remove('is-falling');
+      this.speedCoverEl.classList.toggle('is-gone', visible);
+      return;
+    }
+
+    if (visible && !this.speedCoverVisible) {
+      // Unlocked live: rattle & tumble the bolted steel cover plate off!
+      this.speedCoverVisible = true;
+      this.speedCoverEl.classList.remove('is-gone', 'is-falling');
+      void this.speedCoverEl.offsetWidth;
+      this.speedCoverEl.classList.add('is-falling');
+    } else if (!visible && this.speedCoverVisible) {
+      // Reset progress: bolt the cover plate back on
+      this.speedCoverVisible = false;
+      this.speedCoverEl.classList.remove('is-falling', 'is-gone');
+    }
   }
 
   private buildLadderDots(container: HTMLElement): HTMLElement[] {
@@ -206,16 +234,72 @@ export class Hud {
   }
 
   updateLadderResults(recentResults: EnemyLadderState['recentResults']): void {
+    const latestIdx = Math.max(0, recentResults.length - 1);
     for (let i = 0; i < this.ladderDotEls.length; i++) {
       const dot = this.ladderDotEls[i];
       const r = recentResults[i];
-      dot.className = `enemy-ladder-dot ${r === 'W' ? 'is-win' : r === 'L' ? 'is-loss' : 'is-pending'}`;
+      const isLatest = recentResults.length > 0 && i === latestIdx;
+      dot.className = `enemy-ladder-dot ${r === 'W' ? 'is-win' : r === 'L' ? 'is-loss' : 'is-pending'}${isLatest ? ' is-latest' : ''}`;
       dot.textContent = r ?? '·';
     }
   }
 
   updatePlayerBrainCost(cost: number): void {
     this.playerBrainCostLabelEl.textContent = `${Math.max(0, Math.round(cost))} CR`;
+  }
+
+  private buildNixieTimer(container: HTMLElement): void {
+    container.innerHTML = '';
+    container.classList.add('nixie-timer');
+    this.nixieDigitEls = [];
+
+    const makeTube = (initial: string): HTMLElement => {
+      const tube = document.createElement('span');
+      tube.className = 'nixie-tube';
+
+      const backImg = document.createElement('img');
+      backImg.className = 'nixie-bulb-back';
+      backImg.src = './assets/ui/nixie-bulb-back.png';
+      backImg.alt = '';
+      backImg.draggable = false;
+      backImg.setAttribute('aria-hidden', 'true');
+
+      const digit = document.createElement('span');
+      digit.className = 'nixie-digit';
+      digit.textContent = initial;
+
+      const glassImg = document.createElement('img');
+      glassImg.className = 'nixie-bulb-glass';
+      glassImg.src = './assets/ui/nixie-bulb-glass.png';
+      glassImg.alt = '';
+      glassImg.draggable = false;
+      glassImg.setAttribute('aria-hidden', 'true');
+
+      tube.append(backImg, digit, glassImg);
+      this.nixieDigitEls.push(digit);
+      return tube;
+    };
+
+    const dot = document.createElement('span');
+    dot.className = 'nixie-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    container.append(makeTube('3'), makeTube('0'), dot, makeTube('0'));
+    this.lastTimerDigits = '300';
+  }
+
+  private updateNixieTimer(timeLeft: number): void {
+    const clamped = Math.max(0, Math.min(99.9, timeLeft));
+    const tenthsTotal = Math.round(clamped * 10);
+    const d0 = String(Math.floor(tenthsTotal / 100) % 10);
+    const d1 = String(Math.floor(tenthsTotal / 10) % 10);
+    const d2 = String(tenthsTotal % 10);
+    const digits = d0 + d1 + d2;
+    if (digits === this.lastTimerDigits) return;
+    this.lastTimerDigits = digits;
+    this.nixieDigitEls[0].textContent = d0;
+    this.nixieDigitEls[1].textContent = d1;
+    this.nixieDigitEls[2].textContent = d2;
   }
 
   private buildHpBar(container: HTMLElement): HpBarHandle {
@@ -237,6 +321,11 @@ export class Hud {
 
       const body = document.createElement('div');
       body.className = 'hp-block-body';
+
+      const filament = document.createElement('span');
+      filament.className = 'hp-tube-filament';
+      filament.setAttribute('aria-hidden', 'true');
+      body.append(filament);
 
       const crack = createCrackSvg();
 
@@ -387,7 +476,7 @@ export class Hud {
     this.btnUnlockPower.disabled = !powerReady;
     this.btnUnlockPower.classList.toggle('is-ready', powerReady);
 
-    this.timerEl.textContent = sim.timeLeft.toFixed(1);
+    this.updateNixieTimer(sim.timeLeft);
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
 
     for (const dir of ['up', 'down', 'left', 'right'] as const) {

@@ -723,6 +723,10 @@ export function getChipUpgradeStatDiffs(
 }
 
 export function buildChipIconMarkup(chipId: string): string {
+  const baseId = getBaseChipId(chipId);
+  if (CHIP_META_MAP[baseId]) {
+    return `<img class="chip-plate-img" src="./assets/chips/${baseId}.png" alt="" draggable="false" aria-hidden="true" />`;
+  }
   const meta = getChipUiMeta(chipId);
   const inner =
     meta?.svgInner ??

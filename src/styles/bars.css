@@ -1,12 +1,12 @@
-/* Segmented 5-block Parallelogram HP Bar */
+/* Compact 5-Tube Glass Vacuum/Filament HP Bar */
 .hp-blocks {
   position: relative;
   display: flex;
   flex-direction: row;
-  gap: 5px;
+  gap: 6px;
   width: 100%;
-  height: 18px;
-  padding: 0 4px;
+  height: 38px;
+  padding: 2px 3px;
   overflow: visible;
 }
 
@@ -25,69 +25,150 @@
   position: relative;
   width: 100%;
   height: 100%;
-  transform: skewX(-20deg);
-  transform-origin: center;
 }
 
-.red-blocks .hp-block-shell {
-  transform: skewX(20deg);
-}
-
+/* Recessed dark iron tube socket */
 .hp-block-socket {
   position: absolute;
   inset: 0;
-  border-radius: 2px;
-  background: rgba(11, 14, 20, 0.82);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+  border-radius: 7px;
+  background: radial-gradient(ellipse at 50% 50%, #15171b 0%, #090a0d 100%);
+  border: 1px solid #3c3732;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 224, 190, 0.1);
 }
 
+/* Top & bottom metal end-caps of the glass tube */
+.hp-block-socket::before,
+.hp-block-socket::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 4px;
+  background: linear-gradient(90deg, #322f2c 0%, #696057 45%, #2b2724 100%);
+  border: 1px solid #161412;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.hp-block-socket::before {
+  top: -1px;
+  border-radius: 3px 3px 1px 1px;
+}
+
+.hp-block-socket::after {
+  bottom: -1px;
+  border-radius: 1px 1px 3px 3px;
+}
+
+/* Glowing Glass Vacuum Bulb Body */
 .hp-block-body {
   position: absolute;
-  inset: 0;
-  border-radius: 2px;
+  inset: 2px 1px;
+  border-radius: 6px;
+  overflow: hidden;
   transition: opacity 90ms ease, filter 120ms ease;
+}
+
+/* Specular glass tube reflection */
+.hp-block-body::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 3px;
+  width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.14) 70%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Glowing vertical filament core inside bulb */
+.hp-tube-filament {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  pointer-events: none;
 }
 
 .blue-blocks .hp-block-body,
 .blue-blocks .hp-shard {
-  background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 55%, #0284c7 100%);
-  border: 1px solid rgba(125, 211, 252, 0.68);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(165, 236, 255, 0.92) 0%, rgba(20, 158, 232, 0.85) 52%, rgba(7, 64, 108, 0.92) 100%);
+  border: 1px solid rgba(135, 224, 255, 0.72);
   box-shadow:
-    0 0 8px rgba(14, 165, 233, 0.42),
-    inset 0 1px 0 rgba(224, 242, 254, 0.55);
+    0 0 10px rgba(34, 184, 255, 0.52),
+    inset 0 0 6px rgba(224, 248, 255, 0.5);
+}
+
+.blue-blocks .hp-tube-filament {
+  background: repeating-linear-gradient(
+    180deg,
+    #ffffff 0 2px,
+    rgba(125, 211, 252, 0.65) 2px 4px
+  );
+  box-shadow: 0 0 6px #ffffff, 0 0 10px #38bdf8;
 }
 
 .red-blocks .hp-block-body,
 .red-blocks .hp-shard {
-  background: linear-gradient(180deg, #fb7185 0%, #f43f5e 55%, #be123c 100%);
-  border: 1px solid rgba(253, 164, 175, 0.68);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(255, 190, 198, 0.92) 0%, rgba(235, 48, 70, 0.86) 52%, rgba(105, 14, 28, 0.94) 100%);
+  border: 1px solid rgba(255, 156, 168, 0.72);
   box-shadow:
-    0 0 8px rgba(244, 63, 94, 0.42),
-    inset 0 1px 0 rgba(255, 228, 230, 0.55);
+    0 0 10px rgba(255, 59, 79, 0.52),
+    inset 0 0 6px rgba(255, 224, 228, 0.45);
+}
+
+.red-blocks .hp-tube-filament {
+  background: repeating-linear-gradient(
+    180deg,
+    #fff5f5 0 2px,
+    rgba(255, 130, 145, 0.65) 2px 4px
+  );
+  box-shadow: 0 0 6px #ffffff, 0 0 10px #ff3b4f;
 }
 
 .hp-block[data-state='cracked'] .hp-block-body {
-  filter: saturate(0.84) brightness(0.82);
-  border-color: rgba(255, 255, 255, 0.55);
+  filter: saturate(0.75) brightness(0.72);
+  border-color: rgba(255, 255, 255, 0.48);
 }
 
 .hp-block[data-state='broken'] .hp-block-body {
   opacity: 0;
 }
 
-.hp-block-crack {
-  position: absolute;
-  inset: -1px;
-  width: calc(100% + 2px);
-  height: calc(100% + 2px);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 2;
+/* Dark jagged broken-bulb look when shattered */
+.hp-block[data-state='broken'] .hp-block-socket {
+  background:
+    radial-gradient(ellipse at 50% 50%, #0d0e11 0%, #050608 100%);
+  border-color: #2f2a26;
 }
 
-.hp-block[data-state='cracked'] .hp-block-crack {
-  opacity: 1;
+.hp-block-crack {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.hp-block[data-state='cracked'] .hp-block-crack,
+.hp-block[data-state='broken'] .hp-block-crack {
+  opacity: 0.95;
+}
+
+.hp-block[data-state='broken'] .hp-block-crack {
+  opacity: 0.55;
 }
 
 .hp-block.just-cracked .hp-block-shell {
@@ -101,11 +182,11 @@
 /* Shatter shards on 2nd hit */
 .hp-shard {
   position: absolute;
-  inset: 0;
-  border-radius: 2px;
+  inset: 2px 1px;
+  border-radius: 5px;
   opacity: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
   will-change: transform, opacity;
 }
 
@@ -188,35 +269,16 @@
 
 @keyframes hp-crack-jolt {
   0% {
-    transform: skewX(-20deg) translate(0, 0) scale(1);
+    transform: translate(0, 0) scale(1);
   }
   25% {
-    transform: skewX(-20deg) translate(0, -3px) scale(1.08);
+    transform: translate(0, -3px) scale(1.06);
   }
   55% {
-    transform: skewX(-20deg) translate(0, 2px) scale(0.97);
+    transform: translate(0, 2px) scale(0.97);
   }
   100% {
-    transform: skewX(-20deg) translate(0, 0) scale(1);
-  }
-}
-
-.red-blocks .hp-block.just-cracked .hp-block-shell {
-  animation-name: hp-crack-jolt-red;
-}
-
-@keyframes hp-crack-jolt-red {
-  0% {
-    transform: skewX(20deg) translate(0, 0) scale(1);
-  }
-  25% {
-    transform: skewX(20deg) translate(0, -3px) scale(1.08);
-  }
-  55% {
-    transform: skewX(20deg) translate(0, 2px) scale(0.97);
-  }
-  100% {
-    transform: skewX(20deg) translate(0, 0) scale(1);
+    transform: translate(0, 0) scale(1);
   }
 }
 
@@ -225,7 +287,7 @@
     filter: brightness(2.5) saturate(0.2);
   }
   100% {
-    filter: saturate(0.84) brightness(0.82);
+    filter: saturate(0.75) brightness(0.72);
   }
 }
 
@@ -316,8 +378,8 @@
 @keyframes hp-socket-zap {
   0%,
   100% {
-    border-color: rgba(148, 163, 184, 0.22);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+    border-color: #2f2a26;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95);
   }
   40% {
     border-color: rgba(125, 211, 252, 0.95);
@@ -327,39 +389,70 @@
   }
 }
 
+/* Armored Glass Plasma Energy Capacitor Tube */
 .energy-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 398px;
+  width: 344px;
   max-width: calc(100vw - 36px);
   padding: 5px 10px;
-  border-radius: 6px;
-  background: var(--panel);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  backdrop-filter: blur(8px);
+  border-radius: 4px;
+  border: 1.5px solid #594b40;
+  background:
+    linear-gradient(180deg, rgba(48, 44, 40, 0.82) 0%, rgba(20, 22, 25, 0.94) 100%),
+    var(--rust-tex) center / 200px repeat;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 224, 190, 0.14),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.75);
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .energy-label {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #7dd3fc;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 
 .energy-track {
+  position: relative;
   flex: 1;
-  height: 9px;
-  border-color: rgba(56, 189, 248, 0.36);
+  height: 13px;
+  border-radius: 6px;
+  border: 1px solid #554c44;
+  background: linear-gradient(180deg, #070a0f 0%, #101722 50%, #070a0f 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(255, 232, 200, 0.12);
+}
+
+/* Glass specular streak across capacitor tube */
+.energy-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.2));
+  pointer-events: none;
+  z-index: 3;
 }
 
 .energy-fill {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(90deg, #0284c7, #38bdf8);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  background: linear-gradient(180deg, #9be7ff 0%, #1ea7f0 42%, #075985 100%);
+  box-shadow:
+    0 0 12px rgba(34, 184, 255, 0.72),
+    inset 0 0 4px rgba(255, 255, 255, 0.5);
 }
 
 .energy-surge-pulse,
@@ -410,10 +503,10 @@
 }
 
 .energy-row.is-surging {
-  border-color: rgba(125, 211, 252, 0.92);
+  border-color: rgba(125, 211, 252, 0.85);
   box-shadow:
-    0 0 12px rgba(56, 189, 248, 0.52),
-    0 0 22px rgba(14, 165, 233, 0.3);
+    0 5px 14px rgba(0, 0, 0, 0.65),
+    0 0 14px rgba(56, 189, 248, 0.5);
 }
 
 .energy-row.is-surging .energy-surge-pulse {
@@ -505,7 +598,7 @@
 }
 
 .energy-row.is-full .energy-fill {
-  background: linear-gradient(90deg, #0ea5e9 0%, #38bdf8 52%, #e0f2fe 100%);
+  background: linear-gradient(180deg, #e0f7ff 0%, #38bdf8 45%, #0284c7 100%);
   box-shadow:
     0 0 12px rgba(56, 189, 248, 0.85),
     0 0 18px rgba(125, 211, 252, 0.65);
@@ -520,7 +613,7 @@
 }
 
 .energy-row.is-burning .energy-fill {
-  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 48%, #ffffff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #38bdf8 48%, #0284c7 100%);
   animation: energy-fill-burning 0.65s ease-in-out infinite alternate;
 }
 
@@ -528,13 +621,13 @@
   0%,
   100% {
     box-shadow:
-      0 0 10px rgba(56, 189, 248, 0.38),
-      0 0 18px rgba(14, 165, 233, 0.25);
+      0 5px 14px rgba(0, 0, 0, 0.65),
+      0 0 12px rgba(56, 189, 248, 0.42);
   }
   50% {
     box-shadow:
-      0 0 18px rgba(56, 189, 248, 0.8),
-      0 0 28px rgba(125, 211, 252, 0.55);
+      0 5px 14px rgba(0, 0, 0, 0.65),
+      0 0 22px rgba(56, 189, 248, 0.85);
   }
 }
 
@@ -567,14 +660,15 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 4;
 }
 
 .energy-ticks span {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 1px;
-  background: rgba(5, 8, 15, 0.72);
+  width: 2px;
+  background: linear-gradient(90deg, rgba(8, 9, 12, 0.9), rgba(110, 102, 94, 0.55));
 }
 
 .energy-ticks span:nth-child(1) {
@@ -592,4 +686,3 @@
 .energy-ticks span:nth-child(4) {
   left: 80%;
 }
-

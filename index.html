@@ -18,6 +18,12 @@
       content="black-translucent"
     />
     <meta name="apple-mobile-web-app-title" content="POLYGON" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Nixie+One&family=Russo+One&family=Tektur:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <canvas id="arena-canvas"></canvas>
@@ -113,74 +119,6 @@
           <div class="center-hud">
             <div class="center-mid">
               <div
-                class="speed-switcher"
-                role="group"
-                aria-label="Скорость игры"
-                data-i18n-aria-label="speed.groupAria"
-              >
-                <button
-                  type="button"
-                  class="speed-btn speed-pause"
-                  data-user-speed="0"
-                  title="Пауза"
-                  aria-label="Пауза"
-                  data-i18n-title="speed.pause"
-                  data-i18n-aria-label="speed.pause"
-                >
-                  <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
-                    <rect x="4" y="2" width="4" height="12" rx="1" />
-                    <rect x="12" y="2" width="4" height="12" rx="1" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="speed-btn is-active"
-                  data-user-speed="1"
-                  title="Обычная скорость (1x)"
-                  aria-label="Обычная скорость"
-                  data-i18n-title="speed.normal"
-                  data-i18n-aria-label="speed.normalAria"
-                >
-                  <svg viewBox="0 0 20 16" width="14" height="12" fill="currentColor" aria-hidden="true">
-                    <polygon points="5,2 16,8 5,14" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="speed-btn"
-                  data-user-speed="2"
-                  title="Скорость x2"
-                  aria-label="Скорость x2"
-                  data-i18n-title="speed.x2"
-                  data-i18n-aria-label="speed.x2"
-                >
-                  <svg viewBox="0 0 22 16" width="16" height="12" fill="currentColor" aria-hidden="true">
-                    <polygon points="2,2.5 11,8 2,13.5" />
-                    <polygon points="11,2.5 20,8 11,13.5" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  class="speed-btn"
-                  data-user-speed="3"
-                  title="Скорость x3"
-                  aria-label="Скорость x3"
-                  data-i18n-title="speed.x3"
-                  data-i18n-aria-label="speed.x3"
-                >
-                  <svg viewBox="0 0 28 16" width="20" height="12" fill="currentColor" aria-hidden="true">
-                    <polygon points="1,3 9.5,8 1,13" />
-                    <polygon points="9.5,3 18,8 9.5,13" />
-                    <polygon points="18,3 26.5,8 18,13" />
-                  </svg>
-                </button>
-              </div>
-              <div id="round-timer" class="timer">30.0</div>
-              <div id="round-result" class="round-result">
-                <div id="result-title" class="result-title">RING OUT!</div>
-                <div id="result-sub" class="result-sub">ПОБЕДА</div>
-              </div>
-              <div
                 id="hud-ladder-dots"
                 class="enemy-ladder-dots hud-ladder-dots"
                 title="Серия раундов"
@@ -188,22 +126,96 @@
                 data-i18n-title="enemy.ladderProgress"
                 data-i18n-aria-label="enemy.ladderProgress"
               ></div>
+              <div class="center-nixie-bay">
+                <div id="round-timer" class="timer">30.0</div>
+                <div id="round-result" class="round-result" hidden>
+                  <div id="result-title" class="result-title">RING OUT!</div>
+                  <div id="result-sub" class="result-sub">ПОБЕДА</div>
+                </div>
+              </div>
+              <div class="center-control-tray">
+                <div
+                  class="speed-switcher"
+                  role="group"
+                  aria-label="Скорость игры"
+                  data-i18n-aria-label="speed.groupAria"
+                >
+                  <button
+                    type="button"
+                    class="speed-btn speed-pause"
+                    data-user-speed="0"
+                    title="Пауза"
+                    aria-label="Пауза"
+                    data-i18n-title="speed.pause"
+                    data-i18n-aria-label="speed.pause"
+                  >
+                    <svg viewBox="0 0 20 16" width="12" height="10" fill="currentColor" aria-hidden="true">
+                      <rect x="4" y="2" width="4" height="12" rx="1" />
+                      <rect x="12" y="2" width="4" height="12" rx="1" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="speed-btn is-active"
+                    data-user-speed="1"
+                    title="Обычная скорость (1x)"
+                    aria-label="Обычная скорость"
+                    data-i18n-title="speed.normal"
+                    data-i18n-aria-label="speed.normalAria"
+                  >
+                    <svg viewBox="0 0 20 16" width="12" height="10" fill="currentColor" aria-hidden="true">
+                      <polygon points="5,2 16,8 5,14" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="speed-btn"
+                    data-user-speed="2"
+                    title="Скорость x2"
+                    aria-label="Скорость x2"
+                    data-i18n-title="speed.x2"
+                    data-i18n-aria-label="speed.x2"
+                  >
+                    <svg viewBox="0 0 22 16" width="14" height="10" fill="currentColor" aria-hidden="true">
+                      <polygon points="2,2.5 11,8 2,13.5" />
+                      <polygon points="11,2.5 20,8 11,13.5" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="speed-btn"
+                    data-user-speed="3"
+                    title="Скорость x3"
+                    aria-label="Скорость x3"
+                    data-i18n-title="speed.x3"
+                    data-i18n-aria-label="speed.x3"
+                  >
+                    <svg viewBox="0 0 28 16" width="17" height="10" fill="currentColor" aria-hidden="true">
+                      <polygon points="1,3 9.5,8 1,13" />
+                      <polygon points="9.5,3 18,8 9.5,13" />
+                      <polygon points="18,3 26.5,8 18,13" />
+                    </svg>
+                  </button>
+                </div>
+                <div id="speed-cover-plate" class="speed-cover-plate" aria-hidden="true"></div>
+              </div>
             </div>
           </div>
-
-          <div
-            id="hud-credits"
-            class="hud-credits-pill"
-            title="Кредиты"
-            data-i18n-title="credits.label"
-            hidden
-          >
-            <svg class="credits-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
-              <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
-            </svg>
-            <span id="hud-credits-value" class="hud-credits-value">0</span>
-            <span id="hud-credits-delta" class="hud-credits-delta" aria-hidden="true"></span>
+          <div class="center-credits-pod">
+            <div
+              id="hud-credits"
+              class="hud-credits-pill"
+              title="Кредиты"
+              data-i18n-title="credits.label"
+              hidden
+            >
+              <svg class="credits-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2" />
+                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+              </svg>
+              <span id="hud-credits-value" class="hud-credits-value">0</span>
+              <span id="hud-credits-delta" class="hud-credits-delta" aria-hidden="true"></span>
+            </div>
           </div>
         </div>
 

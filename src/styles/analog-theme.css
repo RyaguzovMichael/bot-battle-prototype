@@ -1,0 +1,471 @@
+/* ============================================================================
+   Heavy Rusty Analog Console Theme — Side Rails, Relay Cabinets, Chips, Modals
+   ============================================================================ */
+
+/* Top Bar Badges & Credits seated inside sliding pod slot (y=37.63%..79.57%, x=25.83%..69.72%) */
+.center-credits-pod .hud-credits-pill {
+  position: absolute;
+  top: 37.63%;
+  left: 25.83%;
+  width: 43.89%;
+  height: 41.94%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 6px;
+  border-radius: 2px;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--nixie-hot);
+  z-index: 6;
+}
+
+.hud-credits-value {
+  font-size: 11px;
+  color: var(--nixie-hot);
+  text-shadow: 0 0 8px rgba(255, 138, 36, 0.55);
+}
+
+.credits-icon {
+  color: var(--nixie);
+}
+
+.player-brain-cost-badge,
+.enemy-brain-btn {
+  border-radius: 3px;
+  border: 1px solid #594b40;
+  background:
+    linear-gradient(180deg, rgba(46, 44, 42, 0.92), rgba(22, 23, 25, 0.96)),
+    var(--metal-tex) center / 140px repeat;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 230, 195, 0.12);
+  color: var(--text);
+}
+
+.player-brain-cost-badge svg {
+  color: #5cd3ff;
+}
+
+.enemy-brain-btn:hover {
+  border-color: #a87b54;
+  background:
+    linear-gradient(180deg, rgba(64, 46, 42, 0.95), rgba(30, 22, 22, 0.98)),
+    var(--rust-tex) center / 140px repeat;
+}
+
+/* Ladder Indicator Bulbs — Realistic Glass Dome even when Unlit (Blue = Win, Red = Loss) */
+.enemy-ladder-dot {
+  border-radius: 50% !important;
+  border: 1px solid #59524a !important;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 252, 245, 0.72) 0%, rgba(255, 252, 245, 0.18) 20%, transparent 38%),
+    radial-gradient(circle at 58% 66%, rgba(168, 152, 132, 0.24) 0%, transparent 45%),
+    radial-gradient(circle at 50% 50%, #4b4743 0%, #2b2927 56%, #141312 100%) !important;
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 248, 235, 0.28),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.85),
+    0 1px 2px rgba(0, 0, 0, 0.8);
+  color: transparent !important;
+  width: 11px !important;
+  height: 11px !important;
+  min-width: 11px !important;
+  font-size: 0 !important;
+}
+
+.hud-ladder-dots .enemy-ladder-dot {
+  width: 3.9% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+}
+
+.enemy-ladder-dot.is-win {
+  border-color: #7dd3fc !important;
+  background: radial-gradient(circle at 35% 32%, #e0f2fe, #38bdf8 55%, #0369a1 100%) !important;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.65) !important;
+}
+
+.enemy-ladder-dot.is-loss {
+  border-color: #fda4af !important;
+  background: radial-gradient(circle at 35% 32%, #ffe4e6, #f43f5e 55%, #881337 100%) !important;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.82), inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
+}
+
+/* Left & Right Navigation Rails — Riveted Steel Tabs */
+.brain-nav-rail {
+  top: 96px;
+  gap: 7px;
+}
+
+.nav-rail-btn {
+  width: 68px;
+  min-height: 54px;
+  padding: 6px 4px 5px;
+  border-radius: 4px;
+  border: 1.5px solid #594b40;
+  background:
+    linear-gradient(180deg, rgba(50, 46, 42, 0.86) 0%, rgba(22, 23, 26, 0.96) 100%),
+    var(--rust-tex) center / 180px repeat;
+  backdrop-filter: none;
+  color: var(--text-dim);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.62),
+    0 2px 0 #090a0c,
+    inset 0 1px 0 rgba(255, 226, 190, 0.14);
+}
+
+/* Tiny rivets on nav tabs */
+.nav-rail-btn::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  right: 3px;
+  height: 3px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 1.5px 1.5px, var(--rivet-hi) 0%, #3a3430 60%, var(--rivet-lo) 100%) left center / 3px 3px no-repeat,
+    radial-gradient(circle at 1.5px 1.5px, var(--rivet-hi) 0%, #3a3430 60%, var(--rivet-lo) 100%) right center / 3px 3px no-repeat;
+}
+
+.nav-rail-btn:hover {
+  border-color: #9e7552;
+  color: var(--text);
+  background:
+    linear-gradient(180deg, rgba(64, 56, 48, 0.9) 0%, rgba(28, 28, 30, 0.97) 100%),
+    var(--rust-tex) center / 180px repeat;
+}
+
+.nav-rail-btn.is-active,
+.nav-rail-btn[aria-pressed='true'] {
+  border-color: #e69b48;
+  color: var(--nixie-hot);
+  background:
+    linear-gradient(180deg, rgba(96, 62, 32, 0.92) 0%, rgba(36, 26, 18, 0.97) 100%),
+    var(--rust-tex) center / 180px repeat;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.68),
+    0 0 14px rgba(255, 136, 36, 0.32),
+    inset 0 1px 0 rgba(255, 224, 170, 0.35);
+}
+
+.nav-rail-label {
+  font-family: var(--ui-font);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.nav-badge-dot {
+  background: radial-gradient(circle at 35% 35%, #fff0c4, #ff8c24 65%, #9a3d06);
+  box-shadow: 0 0 8px rgba(255, 140, 36, 0.9);
+  border: 1px solid #2b1406;
+}
+
+/* Side Drawers — Riveted Steel Relay Cabinets */
+.side-drawer {
+  top: 118px;
+  border-radius: 5px;
+  border: 2px solid #635143;
+  background:
+    linear-gradient(180deg, rgba(30, 32, 36, 0.94) 0%, rgba(18, 19, 22, 0.97) 100%),
+    var(--metal-tex) center / 280px repeat;
+  backdrop-filter: none;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.78),
+    0 0 0 1px #0a0b0d,
+    inset 0 1px 0 rgba(255, 224, 186, 0.15),
+    inset 0 0 28px rgba(0, 0, 0, 0.65);
+}
+
+.brain-drawer {
+  left: calc(12px + 68px + 8px);
+}
+
+.right-drawer {
+  right: calc(12px + 68px + 8px);
+}
+
+/* Drawer Tabs Header — Riveted Rust Strip */
+.drawer-tabs-header,
+.drawer-header {
+  background:
+    linear-gradient(180deg, rgba(58, 49, 42, 0.88) 0%, rgba(28, 26, 25, 0.96) 100%),
+    var(--rust-tex) center / 220px repeat;
+  border-bottom: 1.5px solid #4d4036;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 186, 0.14);
+}
+
+.drawer-tab-btn {
+  border-radius: 3px 3px 0 0;
+  font-family: var(--ui-font);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.drawer-tab-btn.is-active {
+  position: relative;
+  color: var(--nixie-hot);
+  background:
+    linear-gradient(180deg, rgba(42, 38, 36, 0.96), rgba(22, 23, 26, 0.98)),
+    var(--metal-tex) center / 180px repeat;
+  border-color: #7d624c;
+  box-shadow: inset 0 2px 0 #e69b48;
+}
+
+.drawer-title {
+  font-family: var(--display);
+  font-weight: 400;
+  color: var(--nixie-hot);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.drawer-close-btn,
+.enemy-modal-close {
+  border-radius: 3px;
+  border: 1px solid #594b40;
+  background: linear-gradient(180deg, #3a3836, #202124);
+  color: var(--text-dim);
+}
+
+.drawer-close-btn:hover,
+.enemy-modal-close:hover {
+  border-color: #a87b54;
+  color: var(--nixie-hot);
+}
+
+/* Brain Panel Internals — Relay Backplane & Copper Traces */
+.brain-movement-row {
+  background:
+    linear-gradient(180deg, rgba(24, 25, 28, 0.85), rgba(16, 17, 20, 0.92)),
+    var(--metal-tex) center / 200px repeat;
+  border-bottom: 1.5px solid #3f3832;
+}
+
+.brain-section-label,
+.brain-col-headers,
+.shop-section-title,
+.enemy-section-label,
+.enemy-cells-head {
+  font-family: var(--ui-font);
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.brain-col-headers {
+  border-bottom: 1px solid #3a342e;
+  background: rgba(16, 17, 20, 0.65);
+}
+
+.brain-cell-card {
+  border-radius: 4px;
+  border: 1.5px solid #4d433b;
+  background:
+    linear-gradient(180deg, rgba(34, 35, 39, 0.9) 0%, rgba(20, 21, 24, 0.95) 100%),
+    var(--metal-tex) center / 220px repeat;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 224, 186, 0.1);
+}
+
+.brain-cell-card.is-triggered {
+  border-color: #ff9f38;
+  box-shadow:
+    0 0 16px rgba(255, 138, 36, 0.45),
+    inset 0 0 12px rgba(255, 138, 36, 0.16);
+}
+
+.brain-cell-stats {
+  border-top: 1px solid rgba(110, 96, 84, 0.28);
+  color: var(--muted);
+}
+
+.brain-cell-stats-prefix {
+  color: #7d756c;
+}
+
+/* Copper connector arrows between Condition -> Action -> Modifier */
+.brain-cell-arrow,
+.brain-col-arrow {
+  color: var(--copper);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* Recessed Metal Sockets & Upgrade Buttons */
+.chip-slot {
+  border-radius: 4px;
+  border: 1.5px solid #4c433b;
+  background:
+    radial-gradient(circle at 50% 50%, #141518 0%, #0a0b0d 100%);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.92),
+    0 1px 0 rgba(255, 224, 186, 0.08);
+}
+
+.chip-slot.is-empty {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
+    radial-gradient(circle at 82% 22%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
+    radial-gradient(circle at 18% 78%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
+    radial-gradient(circle at 82% 78%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
+    radial-gradient(circle at 50% 50%, #16171a 0%, #0b0c0e 100%);
+}
+
+.chip-slot-placeholder {
+  color: rgba(182, 175, 163, 0.36);
+}
+
+.brain-slot-buy {
+  border-radius: 4px;
+  border: 1.5px dashed #5d5146;
+  background: rgba(20, 21, 24, 0.8);
+}
+
+.brain-slot-buy.is-affordable {
+  border-color: #e69b48;
+  background: rgba(196, 110, 34, 0.18);
+  color: var(--nixie-hot);
+}
+
+.brain-slot-locked {
+  border-radius: 4px;
+  border: 1.5px dashed #3b3530;
+  background: rgba(12, 13, 15, 0.65);
+}
+
+.slot-side-upgrade-btn,
+.slot-grade-btn {
+  border-radius: 3px;
+  background: linear-gradient(180deg, #2c2a28, #18191c);
+  border-color: #544940;
+}
+
+/* Stamped Metal Chip Plates (Matching Approved Concept #2!) */
+.chip-tile {
+  border-radius: 3px;
+  border: 2px solid var(--chip-grade-color, #6a625a);
+  background:
+    linear-gradient(180deg, var(--chip-cat-top, #6b635a) 0 7px, rgba(14, 14, 16, 0.9) 7px 8.5px, transparent 8.5px),
+    linear-gradient(180deg, rgba(196, 190, 178, 0.56) 0%, rgba(132, 126, 118, 0.52) 100%),
+    var(--rust-tex) center / 120px repeat;
+  background-color: #7c766e;
+  color: #151413;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 228, 0.42),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
+/* Corner rivets on every stamped metal chip plate */
+.chip-tile::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) left top / 4px 4px no-repeat,
+    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) right top / 4px 4px no-repeat,
+    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) left bottom / 4px 4px no-repeat,
+    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) right bottom / 4px 4px no-repeat;
+}
+
+/* Category painted enamel top strip (Condition = amber, Action = steel blue, Modifier = olive, Movement = copper) */
+.chip-tile[data-chip-id^='cond_'] {
+  --chip-cat-top: #d18220;
+}
+
+.chip-tile[data-chip-id^='act_'] {
+  --chip-cat-top: #2f72a6;
+}
+
+.chip-tile[data-chip-id^='mod_'] {
+  --chip-cat-top: #658245;
+}
+
+.chip-tile[data-chip-id^='move_'] {
+  --chip-cat-top: #96603e;
+}
+
+/* Raster stamped chip plate art */
+.chip-tile .chip-plate-img {
+  width: calc(100% - 8px);
+  height: calc(100% - 11px);
+  margin-top: 6px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 0 rgba(255, 246, 228, 0.48));
+}
+
+/* Keep small icon badges in tooltips/modals legible too */
+.chip-tooltip .chip-plate-img,
+.chip-info-modal .chip-plate-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: invert(0.88) sepia(0.12);
+}
+
+.chip-tile .chip-plate-img {
+  filter: drop-shadow(0 1px 0 rgba(255, 246, 228, 0.48));
+}
+
+/* Tooltips, Context Menu, Info Modal & Enemy Brain Modal */
+.chip-tooltip,
+.chip-context-menu,
+.chip-info-modal,
+.enemy-brain-modal {
+  border-radius: 5px;
+  border: 1.5px solid #6b5646;
+  background:
+    linear-gradient(180deg, rgba(36, 36, 39, 0.97) 0%, rgba(20, 21, 24, 0.99) 100%),
+    var(--metal-tex) center / 240px repeat;
+  backdrop-filter: none;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 224, 186, 0.15);
+}
+
+.chip-info-header,
+.enemy-modal-header {
+  border-bottom: 1px solid #4d4036;
+}
+
+.enemy-modal-title {
+  font-family: var(--display);
+  font-weight: 400;
+  color: var(--nixie-hot);
+}
+
+/* Achievements & Ladder Cards */
+.achievement-card,
+.ladder-tier-card,
+.ladder-summary-card,
+.achievement-flyout {
+  border-radius: 4px !important;
+  border-color: #52463d !important;
+  background:
+    linear-gradient(180deg, rgba(38, 37, 38, 0.92), rgba(22, 23, 26, 0.96)),
+    var(--metal-tex) center / 200px repeat !important;
+  backdrop-filter: none !important;
+}
+
+.shop-owned-badge {
+  border-radius: 2px;
+  background: #22201e;
+  border: 1px solid #c87b1e;
+  color: var(--nixie-hot);
+}
+
+.onboarding-inline-hint,
+.brain-onboarding-banner {
+  border-radius: 4px !important;
+  border-color: #c87b1e !important;
+  background: linear-gradient(180deg, rgba(94, 56, 20, 0.85), rgba(46, 28, 12, 0.92)) !important;
+  color: var(--nixie-hot) !important;
+}
