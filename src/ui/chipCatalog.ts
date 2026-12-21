@@ -4,6 +4,7 @@ import { getChipBuyPrice, getChipUpgradeInfo } from '../sim/brain/economy';
 import { ChipId, type ChipDefinition, type LeafSlotKind } from '../sim/brain/types';
 import { clamp } from '../types';
 import type { TranslationKey } from './i18n';
+import { getUiTheme } from './uiTheme';
 
 export interface ChipUiMeta {
   readonly id: string;
@@ -724,7 +725,7 @@ export function getChipUpgradeStatDiffs(
 
 export function buildChipIconMarkup(chipId: string): string {
   const baseId = getBaseChipId(chipId);
-  if (CHIP_META_MAP[baseId]) {
+  if (getUiTheme() === 'analog' && CHIP_META_MAP[baseId]) {
     return `<img class="chip-plate-img" src="./assets/chips/${baseId}.png" alt="" draggable="false" aria-hidden="true" />`;
   }
   const meta = getChipUiMeta(chipId);

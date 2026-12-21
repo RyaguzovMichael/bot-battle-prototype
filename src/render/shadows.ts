@@ -138,11 +138,45 @@ export class ShadowRenderer {
       ctx.scale(bodyScale, bodyScale);
     }
 
-    // Grounding contact shadow directly beneath the chassis
-    ctx.fillStyle = 'rgba(4, 6, 12, 0.34)';
+    // Grounding contact shadow directly beneath the rotated chassis silhouette
+    ctx.save();
+    ctx.translate(2.4, 3.4);
+    ctx.rotate(f.lookAngle + pose.bodyTwist);
+    ctx.scale(pose.scaleX, pose.scaleY);
+    ctx.fillStyle = 'rgba(2, 4, 10, 0.26)';
     ctx.beginPath();
-    ctx.ellipse(0, 1.5, 19, 15, 0, 0, Math.PI * 2);
+    ctx.roundRect(-12.5, -18.5, 25, 37, 9.5);
     ctx.fill();
+    ctx.fillStyle = 'rgba(2, 4, 10, 0.48)';
+    ctx.beginPath();
+    ctx.roundRect(-11, -17, 22, 34, 8);
+    ctx.fill();
+    ctx.restore();
+
+    // Floating hand drop shadows cast onto the arena floor
+    const bounce = v.handBounce * 0.06;
+    const isDash = f.action === 'dash' && f.actionPhase === 'active';
+    const handLag = isDash ? -6 : 0;
+    const handOffX = 3.2 + (celebrating ? 3.0 * pump : 0);
+    const handOffY = 4.4 + (celebrating ? 3.5 * pump : 0);
+    const handRad = celebrating ? 5.6 * (1 + 0.16 * pump) : 5.4;
+    const cosA = Math.cos(f.lookAngle + pose.bodyTwist);
+    const sinA = Math.sin(f.lookAngle + pose.bodyTwist);
+    for (const [lx, ly] of [
+      [v.leftHandX + bounce + handLag, v.leftHandY],
+      [v.rightHandX + bounce + handLag, v.rightHandY],
+    ]) {
+      const wx = lx * cosA - ly * sinA;
+      const wy = lx * sinA + ly * cosA;
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(wx + handOffX, wy + handOffY, handRad + 2.2, handRad + 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(wx + handOffX, wy + handOffY, handRad, handRad * 0.88, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Dynamic directional shadows cast away from each tracking spotlight
     if (spotlights.length > 0) {
@@ -153,15 +187,15 @@ export class ShadowRenderer {
         const shadowAngle = Math.atan2(dy, dx);
 
         const beamDist = Math.hypot(f.x - spot.aimX, f.y - spot.aimY);
-        const strength = clamp(1 - beamDist / 180, 0.14, 1);
+        const strength = clamp(1 - beamDist / 180, 0.18, 1);
         const shadowLen = clamp(14 + dist * 0.055, 16, 36);
 
         ctx.save();
         ctx.rotate(shadowAngle);
 
         const outerGrad = ctx.createLinearGradient(0, 0, shadowLen * 1.45, 0);
-        outerGrad.addColorStop(0, `rgba(3, 5, 10, ${(0.44 * strength).toFixed(3)})`);
-        outerGrad.addColorStop(0.6, `rgba(3, 5, 10, ${(0.24 * strength).toFixed(3)})`);
+        outerGrad.addColorStop(0, `rgba(3, 5, 10, ${(0.54 * strength).toFixed(3)})`);
+        outerGrad.addColorStop(0.6, `rgba(3, 5, 10, ${(0.28 * strength).toFixed(3)})`);
         outerGrad.addColorStop(1, 'rgba(3, 5, 10, 0)');
         ctx.fillStyle = outerGrad;
         ctx.beginPath();

@@ -9,6 +9,10 @@ export interface TranslationStrings {
   'fullscreen.exit': string;
   'menu.label': string;
   'menu.language': string;
+  'menu.uiTheme': string;
+  'menu.uiThemeAria': string;
+  'menu.uiThemeAnalog': string;
+  'menu.uiThemeClassic': string;
   'menu.sound': string;
   'menu.soundOn': string;
   'menu.soundOff': string;
@@ -364,6 +368,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.label': 'Меню',
       'menu.language': 'Язык',
       'menu.sound': 'Звук',
+      'menu.uiTheme': 'Интерфейс',
+      'menu.uiThemeAria': 'Выбор стиля интерфейса',
+      'menu.uiThemeAnalog': 'Аналог',
+      'menu.uiThemeClassic': 'Классик',
       'menu.soundOn': 'ВКЛ',
       'menu.soundOff': 'ВЫКЛ',
       'menu.resetProgress': 'Сбросить прогресс',
@@ -744,6 +752,10 @@ const LOCALE_PACKS: Record<Locale, LocalePack> = {
       'menu.label': 'Menu',
       'menu.language': 'Language',
       'menu.sound': 'Sound',
+      'menu.uiTheme': 'UI Style',
+      'menu.uiThemeAria': 'Select interface style',
+      'menu.uiThemeAnalog': 'Analog',
+      'menu.uiThemeClassic': 'Classic',
       'menu.soundOn': 'ON',
       'menu.soundOff': 'OFF',
       'menu.resetProgress': 'Reset Progress',

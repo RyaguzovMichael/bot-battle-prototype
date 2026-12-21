@@ -8,6 +8,7 @@ import { getSocketGrade } from '../sim/brain/slots';
 import type { ChipSlotConfig, EnemyLadderState } from '../sim/brain/types';
 import { buildChipIconMarkup, getChipKindTranslationKey, getChipUiMeta } from './chipCatalog';
 import { onLocaleChange, t, type TranslationKey } from './i18n';
+import { onUiThemeChange } from './uiTheme';
 
 export class EnemyBrainModal {
   private readonly triggerBtn: HTMLButtonElement;
@@ -64,6 +65,12 @@ export class EnemyBrainModal {
 
     onLocaleChange(() => {
       this.updateTriggerBadge();
+      if (this.isOpen) {
+        this.renderModal();
+      }
+    });
+
+    onUiThemeChange(() => {
       if (this.isOpen) {
         this.renderModal();
       }

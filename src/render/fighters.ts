@@ -20,6 +20,7 @@ import {
 } from '../types';
 import type { DecalLayer } from './decals';
 import type { VfxSystem } from './vfx';
+import { BotSpriteAtlas, type BotSpriteRenderMode } from './botSprites';
 
 export type ScrapPartKind =
   | 'chassis_left'
@@ -28,10 +29,10 @@ export type ScrapPartKind =
   | 'hand_left'
   | 'hand_right'
   | 'foot'
-  | 'antenna'
   | 'bolt'
   | 'plate'
-  | 'shard';
+  | 'shard'
+  | 'gear';
 
 export type ScrapPartStatus = 'arena' | 'carried' | 'dumped' | 'falling';
 
@@ -102,10 +103,10 @@ const SCRAP_PART_KINDS: readonly ScrapPartKind[] = [
   'hand_right',
   'foot',
   'foot',
-  'antenna',
+  'gear',
   'bolt',
   'bolt',
-  'bolt',
+  'plate',
 ];
 
 function createFighterVisual(): FighterVisual {
@@ -191,9 +192,10 @@ function roundRectPath(
  * Shadows, rim lighting, and electricity are rendered by dedicated systems.
  */
 const MAX_DUMPED_SCRAP = 64;
-const COMBAT_DEBRIS_KINDS: readonly ScrapPartKind[] = ['bolt', 'plate', 'shard'];
+const COMBAT_DEBRIS_KINDS: readonly ScrapPartKind[] = ['bolt', 'plate', 'shard', 'gear'];
 
 export class FighterRenderer {
+  private sprites = new BotSpriteAtlas();
   private visuals: Record<FighterId, FighterVisual> = {
     blue: createFighterVisual(),
     red: createFighterVisual(),
@@ -787,6 +789,7 @@ export class FighterRenderer {
     const electroStrobe = electrocuting ? electroQuant % 3 : -1;
     const flash = v.hitFlashTimer > 0 || electroStrobe === 1;
     const darkShock = electroStrobe === 2;
+    const spriteMode: BotSpriteRenderMode = flash ? 'flash' : darkShock ? 'shock' : 'normal';
 
     const bodyColor = flash
       ? '#E0F2FE'
@@ -892,25 +895,30 @@ export class FighterRenderer {
       [leftFootFwd, -9],
       [rightFootFwd, 9],
     ]) {
-      ctx.fillStyle = footColor;
-      ctx.strokeStyle = PALETTE.stroke;
-      ctx.lineWidth = PALETTE.strokeWidth;
-      ctx.beginPath();
-      ctx.arc(fx, fy, 7, -Math.PI / 2, Math.PI / 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      if (!flash) {
-        ctx.strokeStyle = 'rgba(5, 8, 15, 0.55)';
-        ctx.lineWidth = 1.2;
+      ctx.save();
+      ctx.translate(fx, fy);
+      if (!this.sprites.drawPart(ctx, f.id, 'foot', spriteMode)) {
+        ctx.fillStyle = footColor;
+        ctx.strokeStyle = PALETTE.stroke;
+        ctx.lineWidth = PALETTE.strokeWidth;
         ctx.beginPath();
-        ctx.moveTo(fx + 2, fy - 4.5);
-        ctx.lineTo(fx + 2, fy + 4.5);
-        ctx.moveTo(fx + 4.5, fy - 3);
-        ctx.lineTo(fx + 4.5, fy + 3);
+        ctx.arc(0, 0, 7, -Math.PI / 2, Math.PI / 2);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+
+        if (!flash) {
+          ctx.strokeStyle = 'rgba(5, 8, 15, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(2, -4.5);
+          ctx.lineTo(2, 4.5);
+          ctx.moveTo(4.5, -3);
+          ctx.lineTo(4.5, 3);
+          ctx.stroke();
+        }
       }
+      ctx.restore();
     }
     ctx.restore();
 
@@ -923,7 +931,7 @@ export class FighterRenderer {
     }
     ctx.rotate(f.lookAngle + pose.bodyTwist);
 
-    this.drawChassis(ctx, f, pose, isBlue, flash, godActive, bodyColor, totalTime, eyePower);
+    this.drawChassis(ctx, f, pose, isBlue, flash, godActive, bodyColor, totalTime, spriteMode);
 
     if (f.action === 'block' && f.actionPhase === 'active') {
       this.drawEnergyShield(ctx, isBlue, godActive, totalTime);
@@ -933,13 +941,13 @@ export class FighterRenderer {
     const isDash = f.action === 'dash' && f.actionPhase === 'active';
     const handLag = isDash ? -6 : 0;
 
-    this.drawHand(ctx, v.leftHandX + bounce + handLag, v.leftHandY - idleBob * 0.5, isBlue, 'left', f, flash, bodyColor, handScale);
-    this.drawHand(ctx, v.rightHandX + bounce + handLag, v.rightHandY + idleBob * 0.5, isBlue, 'right', f, flash, bodyColor, handScale);
+    this.drawHand(ctx, v.leftHandX + bounce + handLag, v.leftHandY - idleBob * 0.5, isBlue, 'left', f, flash, bodyColor, handScale, spriteMode);
+    this.drawHand(ctx, v.rightHandX + bounce + handLag, v.rightHandY + idleBob * 0.5, isBlue, 'right', f, flash, bodyColor, handScale, spriteMode);
 
     ctx.restore();
 
     // 3. Head + optic lenses (world-space spring displacement)
-    this.drawHead(ctx, f, v, pose, isBlue, isDash, flash, bodyColor, visorColor, eyePower);
+    this.drawHead(ctx, f, v, pose, isBlue, isDash, flash, bodyColor, visorColor, eyePower, spriteMode);
 
     // 4. Darken fighter as they drop into the abyss
     if (f.ringOut && v.ringOutFall > 0) {
@@ -961,48 +969,24 @@ export class FighterRenderer {
     godActive: boolean,
     bodyColor: string,
     totalTime: number,
-    eyePower: number,
+    spriteMode: BotSpriteRenderMode,
   ): void {
     ctx.save();
     ctx.scale(pose.scaleX, pose.scaleY);
 
-    if (isBlue && !flash) {
-      const antWobble = Math.sin(totalTime * 6 + f.stepPhase * 0.5) * 2.5;
-      ctx.strokeStyle = '#64748B';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-10, -10);
-      ctx.lineTo(-19, -13 + antWobble);
-      ctx.stroke();
-
-      const ledR = godActive ? 2.6 : 1.9;
-      ctx.fillStyle = '#1E293B';
-      ctx.beginPath();
-      ctx.arc(-19, -13 + antWobble, ledR, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (eyePower > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = eyePower;
-        ctx.fillStyle = godActive ? '#E0F2FE' : '#38BDF8';
-        if (godActive) {
-          ctx.shadowColor = '#38BDF8';
-          ctx.shadowBlur = 12 * eyePower;
-        }
+    if (this.sprites.drawPart(ctx, f.id, 'chassis', spriteMode)) {
+      if (isBlue && godActive && !flash) {
+        ctx.strokeStyle = '#E0F2FE';
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.78 + 0.22 * Math.sin(totalTime * 24);
         ctx.beginPath();
-        ctx.arc(-19, -13 + antWobble, ledR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.moveTo(-9, 0);
+        ctx.lineTo(9, 0);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
-    } else if (!isBlue && !flash) {
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(-10, -7);
-      ctx.quadraticCurveTo(-17, -10, -15, -3);
-      ctx.moveTo(-10, 7);
-      ctx.quadraticCurveTo(-17, 10, -15, 3);
-      ctx.stroke();
+      ctx.restore();
+      return;
     }
 
     ctx.fillStyle = bodyColor;
@@ -1177,11 +1161,32 @@ export class FighterRenderer {
     flash: boolean,
     bodyColor: string,
     handScale: number,
+    spriteMode: BotSpriteRenderMode,
   ): void {
     ctx.save();
     ctx.translate(hx, hy);
     if (handScale !== 1) {
       ctx.scale(handScale, handScale);
+    }
+
+    const partId = side === 'left' ? 'hand_left' : 'hand_right';
+    if (this.sprites.drawPart(ctx, f.id, partId, spriteMode)) {
+      if (!isBlue && side === 'right' && !flash) {
+        const hot =
+          (f.action === 'push' || (f.action === 'jab' && f.jabSeq % 2 === 1)) &&
+          (f.actionPhase === 'active' || f.actionPhase === 'windup');
+        if (hot) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.55)';
+          ctx.shadowColor = '#F97316';
+          ctx.shadowBlur = 10;
+          roundRectPath(ctx, 2, -4, 5, 8, 1.8);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      return;
     }
 
     if (!flash) {
@@ -1255,39 +1260,64 @@ export class FighterRenderer {
     bodyColor: string,
     visorColor: string,
     eyePower: number,
+    spriteMode: BotSpriteRenderMode,
   ): void {
+    const headLag = isDash ? -4 : 0;
+
+    // Drop shadow cast by the raised head onto the chassis below
+    if (!flash) {
+      ctx.save();
+      ctx.translate(v.headOffX + 2.0, v.headOffY + 2.8);
+      ctx.rotate(f.lookAngle + pose.bodyTwist * 0.65 + v.headRot);
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.24)';
+      roundRectPath(ctx, -10.2 + headLag, -10.2, 20.4, 20.4, 6);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.48)';
+      roundRectPath(ctx, -9 + headLag, -9, 18, 18, 5);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(v.headOffX, v.headOffY);
     ctx.rotate(f.lookAngle + pose.bodyTwist * 0.65 + v.headRot);
 
-    const headLag = isDash ? -4 : 0;
-    ctx.fillStyle = bodyColor;
-    ctx.strokeStyle = PALETTE.stroke;
-    ctx.lineWidth = PALETTE.strokeWidth;
-    roundRectPath(ctx, -9 + headLag, -9, 18, 18, 5);
-    ctx.fill();
-    ctx.stroke();
+    ctx.save();
+    ctx.translate(headLag, 0);
+    const drewSprite = this.sprites.drawPart(ctx, f.id, 'head', spriteMode);
+    ctx.restore();
+
+    if (!drewSprite) {
+      ctx.fillStyle = bodyColor;
+      ctx.strokeStyle = PALETTE.stroke;
+      ctx.lineWidth = PALETTE.strokeWidth;
+      roundRectPath(ctx, -9 + headLag, -9, 18, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     if (flash) {
       ctx.fillStyle = PALETTE.hitFlash;
       roundRectPath(ctx, 4 + headLag, -6, 4, 12, 1.5);
       ctx.fill();
     } else if (isBlue) {
-      ctx.strokeStyle = 'rgba(5, 8, 15, 0.5)';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(-5 + headLag, -5, 7, 10);
+      if (!drewSprite) {
+        ctx.strokeStyle = 'rgba(5, 8, 15, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-5 + headLag, -5, 7, 10);
+
+        ctx.fillStyle = '#05080F';
+        roundRectPath(ctx, 3 + headLag, -7, 6, 14, 2);
+        ctx.fill();
+      }
 
       const squint = f.actionPhase === 'active' || f.action === 'block' ? 0.72 : 1.0;
-
-      ctx.fillStyle = '#05080F';
-      roundRectPath(ctx, 3 + headLag, -7, 6, 14, 2);
-      ctx.fill();
 
       // Unlit dark glass lenses visible when eyes power down in stun
       ctx.fillStyle = '#132236';
       ctx.beginPath();
-      ctx.ellipse(6.2 + headLag, -3.3, 2.3 * squint, 2.6, 0, 0, Math.PI * 2);
-      ctx.ellipse(6.2 + headLag, 3.2, 2.7 * squint, 3.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(5.8 + headLag, -3.1, 2.0 * squint, 2.3, 0, 0, Math.PI * 2);
+      ctx.ellipse(5.8 + headLag, 3.0, 2.3 * squint, 2.7, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (eyePower > 0.01) {
@@ -1297,32 +1327,34 @@ export class FighterRenderer {
         ctx.shadowColor = visorColor;
         ctx.shadowBlur = 10 * eyePower;
         ctx.beginPath();
-        ctx.ellipse(6.2 + headLag, -3.3, 2.3 * squint, 2.6, 0, 0, Math.PI * 2);
-        ctx.ellipse(6.2 + headLag, 3.2, 2.7 * squint, 3.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(5.8 + headLag, -3.1, 2.0 * squint, 2.3, 0, 0, Math.PI * 2);
+        ctx.ellipse(5.8 + headLag, 3.0, 2.3 * squint, 2.7, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     } else {
-      ctx.strokeStyle = '#05080F';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-6 + headLag, -6);
-      ctx.lineTo(-1 + headLag, -2);
-      ctx.lineTo(-3 + headLag, 3);
-      ctx.stroke();
+      if (!drewSprite) {
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-6 + headLag, -6);
+        ctx.lineTo(-1 + headLag, -2);
+        ctx.lineTo(-3 + headLag, 3);
+        ctx.stroke();
 
-      ctx.fillStyle = '#05080F';
-      ctx.beginPath();
-      ctx.arc(5.5 + headLag, 0, 5.2, -Math.PI * 0.6, Math.PI * 0.6);
-      ctx.closePath();
-      ctx.fill();
+        ctx.fillStyle = '#05080F';
+        ctx.beginPath();
+        ctx.arc(5.5 + headLag, 0, 5.2, -Math.PI * 0.6, Math.PI * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       const flare = f.action === 'jab' || f.action === 'push' ? 1.2 : 1.0;
 
       // Unlit dark glass cyclops lens visible when eye powers down in stun
       ctx.fillStyle = '#261017';
       ctx.beginPath();
-      ctx.arc(6.0 + headLag, 0, 3.4 * flare, 0, Math.PI * 2);
+      ctx.arc(5.8 + headLag, 0, 3.0 * flare, 0, Math.PI * 2);
       ctx.fill();
 
       if (eyePower > 0.01) {
@@ -1332,12 +1364,12 @@ export class FighterRenderer {
         ctx.shadowColor = '#F43F5E';
         ctx.shadowBlur = 11 * eyePower;
         ctx.beginPath();
-        ctx.arc(6.0 + headLag, 0, 3.4 * flare, 0, Math.PI * 2);
+        ctx.arc(5.8 + headLag, 0, 3.0 * flare, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = visorColor;
         ctx.beginPath();
-        ctx.arc(6.4 + headLag, 0, 1.8 * flare, 0, Math.PI * 2);
+        ctx.arc(6.1 + headLag, 0, 1.6 * flare, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -1362,6 +1394,20 @@ export class FighterRenderer {
       ctx.rotate(part.angle);
       ctx.scale(part.scale, part.scale);
       ctx.globalAlpha = part.alpha;
+
+      if (this.sprites.drawPart(ctx, part.owner, part.kind, 'normal')) {
+        if (part.kind === 'head') {
+          const flicker = Math.sin(totalTime * 29 + part.x) > 0.25 ? 0.85 : 0.15;
+          ctx.fillStyle = isBlue ? PALETTE.blueVisor : PALETTE.redVisor;
+          ctx.globalAlpha = part.alpha * flicker;
+          ctx.beginPath();
+          ctx.arc(5.6, isBlue ? 2 : 0, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
       ctx.strokeStyle = PALETTE.stroke;
       ctx.lineWidth = 2.2;
 
@@ -1418,16 +1464,15 @@ export class FighterRenderer {
           ctx.fill();
           ctx.stroke();
           break;
-        case 'antenna':
-          ctx.strokeStyle = '#64748B';
-          ctx.lineWidth = 2.4;
+        case 'gear':
+          ctx.fillStyle = '#475569';
           ctx.beginPath();
-          ctx.moveTo(-7, 0);
-          ctx.lineTo(7, 2);
+          ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = isBlue ? '#38BDF8' : '#FB7185';
+          ctx.fillStyle = '#05080F';
           ctx.beginPath();
-          ctx.arc(7, 2, 2.2, 0, Math.PI * 2);
+          ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
           ctx.fill();
           break;
         case 'bolt':

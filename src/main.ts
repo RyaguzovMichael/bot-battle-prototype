@@ -37,12 +37,15 @@ import { Hud } from './ui/hud';
 import { BrainUi } from './ui/brainUi';
 import { EnemyBrainModal } from './ui/enemyBrainModal';
 import { initI18n } from './ui/i18n';
+import { initUiTheme, onUiThemeChange } from './ui/uiTheme';
 import { initWindowControls } from './ui/windowControls';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#arena-canvas');
 if (!canvas) {
   throw new Error('Canvas #arena-canvas not found');
 }
+
+initUiTheme();
 
 const renderer = new Renderer(canvas);
 const input = new InputController();
@@ -223,6 +226,11 @@ const brainUi = new BrainUi(savedGameData, {
   onSellSfx: () => sound.playSell(),
   onAchievementSfx: () => sound.playUpgrade(),
   onInspectEnemyBrain: () => enemyBrainModal.open(),
+});
+
+onUiThemeChange((theme) => {
+  hud.setUiTheme(theme);
+  brainUi.notifyStateUpdated();
 });
 
 initWindowControls({

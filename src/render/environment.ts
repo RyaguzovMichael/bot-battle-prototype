@@ -1,6 +1,8 @@
 import { ARENA_RADIUS, EDGE_DANGER_THRESHOLD, PALETTE, SCENE_CONFIG } from '../config';
 import { FighterState, clamp, lerpAngle, mulberry32, normalizeAngle } from '../types';
 import { getCrowdChants } from '../ui/i18n';
+import { onUiThemeChange } from '../ui/uiTheme';
+import { WorldSpriteAtlas, type WorldClutterSpriteId } from './worldSprites';
 
 export type SpectatorKind = 'boxy' | 'cyclops' | 'spider' | 'welder';
 export type EnvPropKind = 'vending' | 'charger' | 'brazier' | 'terminal';
@@ -29,6 +31,7 @@ export interface SpectatorBot {
   y: number;
   facingAngle: number;
   kind: SpectatorKind;
+  variant: 0 | 1;
   bodyColor: string;
   eyeColor: string;
   phase: number;
@@ -67,6 +70,7 @@ const GENERATOR_Y = SCENE_CONFIG.generatorY;
 export class EnvironmentScene {
   private envCanvas: HTMLCanvasElement;
   private arenaCanvas: HTMLCanvasElement;
+  private worldSprites: WorldSpriteAtlas;
   private envProps: EnvProp[] = [];
   private spectators: SpectatorBot[] = [];
   private rng = mulberry32(90210);
@@ -80,6 +84,16 @@ export class EnvironmentScene {
     this.arenaCanvas = document.createElement('canvas');
     this.arenaCanvas.width = ARENA_WORLD_SIZE * ARENA_TEX_SCALE;
     this.arenaCanvas.height = ARENA_WORLD_SIZE * ARENA_TEX_SCALE;
+
+    this.worldSprites = new WorldSpriteAtlas(
+      () => this.bakeStaticEnvironment(),
+      () => this.bakeStaticArenaFloor(),
+    );
+
+    onUiThemeChange(() => {
+      this.bakeStaticEnvironment();
+      this.bakeStaticArenaFloor();
+    });
 
     this.bakeStaticEnvironment();
     this.bakeStaticArenaFloor();
@@ -118,64 +132,95 @@ export class EnvironmentScene {
     ctx.scale(ENV_TEX_SCALE, ENV_TEX_SCALE);
     ctx.translate(ENV_WORLD_W * 0.5, ENV_WORLD_H * 0.5);
 
-    // 1. Deep scrapyard pit backdrop
+    // 1. Deep scrapyard pit backdrop + tiled industrial steel/grating floor texture
     ctx.fillStyle = '#080A0F';
     ctx.fillRect(-ENV_WORLD_W * 0.5, -ENV_WORLD_H * 0.5, ENV_WORLD_W, ENV_WORLD_H);
 
+    ctx.save();
+    ctx.globalAlpha = 0.52;
+    const drewGround = this.worldSprites.drawGroundTiled(ctx, ENV_WORLD_W, ENV_WORLD_H, 260);
+    ctx.restore();
+
     // Warm soot/rust radial glow around the pit
     const pitGlow = ctx.createRadialGradient(0, 0, ARENA_RADIUS * 0.85, 0, 0, 560);
-    pitGlow.addColorStop(0, 'rgba(30, 22, 18, 0.55)');
-    pitGlow.addColorStop(0.5, 'rgba(20, 17, 19, 0.35)');
-    pitGlow.addColorStop(1, 'rgba(8, 10, 15, 0)');
+    pitGlow.addColorStop(0, 'rgba(30, 22, 18, 0.45)');
+    pitGlow.addColorStop(0.5, 'rgba(16, 14, 18, 0.35)');
+    pitGlow.addColorStop(1, 'rgba(6, 8, 12, 0.55)');
     ctx.fillStyle = pitGlow;
     ctx.fillRect(-ENV_WORLD_W * 0.5, -ENV_WORLD_H * 0.5, ENV_WORLD_W, ENV_WORLD_H);
 
-    // 2. Worn industrial floor grating lines
-    ctx.strokeStyle = '#111620';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = -700; x <= 700; x += 40) {
-      ctx.moveTo(x, -500);
-      ctx.lineTo(x, 500);
+    // 2. Fallback grating lines only before ground sprite loads
+    if (!drewGround) {
+      ctx.strokeStyle = '#111620';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = -700; x <= 700; x += 40) {
+        ctx.moveTo(x, -500);
+        ctx.lineTo(x, 500);
+      }
+      for (let y = -500; y <= 500; y += 40) {
+        ctx.moveTo(-700, y);
+        ctx.lineTo(700, y);
+      }
+      ctx.stroke();
     }
-    for (let y = -500; y <= 500; y += 40) {
-      ctx.moveTo(-700, y);
-      ctx.lineTo(700, y);
+
+    // 3. Half-buried giant broken gears in the scrapyard pit
+    const bigGears = [
+      { x: 295, y: 225, size: 155, ang: 0.3, r: 115, t: 14, f: '#141923', rt: '#231A16' },
+      { x: -315, y: 240, size: 132, ang: 1.7, r: 95, t: 12, f: '#131822', rt: '#261A14' },
+      { x: 345, y: -195, size: 122, ang: 2.5, r: 88, t: 11, f: '#141A24', rt: '#221B17' },
+    ];
+    for (const g of bigGears) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.ang);
+      ctx.globalAlpha = 0.72;
+      if (!this.worldSprites.drawClutter(ctx, 'big_gear', g.size)) {
+        ctx.restore();
+        this.drawBrokenGear(ctx, g.x, g.y, g.r, g.t, g.f, g.rt);
+        continue;
+      }
+      ctx.restore();
     }
-    ctx.stroke();
 
-    // 3. Half-buried giant broken gear segments in the abyss
-    this.drawBrokenGear(ctx, 290, 220, 115, 14, '#141923', '#231A16');
-    this.drawBrokenGear(ctx, -310, 235, 95, 12, '#131822', '#261A14');
-    this.drawBrokenGear(ctx, 340, -195, 88, 11, '#141A24', '#221B17');
-
-    // 4. Rusted shipping containers & crushed metal hulls around outer perimeter
+    // 4. Modular scrapyard wreckage ring (containers, crates, pipes, scrap piles)
     const hullColors = ['#181F2B', '#231915', '#1C222D', '#2A1B14', '#161B24'];
-    for (let i = 0; i < 42; i++) {
-      const ang = (i / 42) * Math.PI * 2 + (rand() - 0.5) * 0.14;
-      const dist = ARENA_RADIUS + 125 + rand() * 210;
+    const outerKinds: readonly WorldClutterSpriteId[] = [
+      'container_a',
+      'container_b',
+      'scrap_pile',
+      'pipe_bundle',
+    ];
+    for (let i = 0; i < 38; i++) {
+      const ang = (i / 38) * Math.PI * 2 + (rand() - 0.5) * 0.14;
+      const dist = ARENA_RADIUS + 132 + rand() * 205;
       const x = Math.cos(ang) * dist;
       const y = Math.sin(ang) * dist;
-      const w = 36 + rand() * 78;
-      const h = 22 + rand() * 44;
+      const w = 52 + rand() * 72;
+      const h = 24 + rand() * 42;
+      const rot = rand() * Math.PI * 2;
+      const clutterKind = outerKinds[Math.floor(rand() * outerKinds.length)];
 
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(rand() * Math.PI);
-      ctx.fillStyle = hullColors[Math.floor(rand() * hullColors.length)];
-      ctx.strokeStyle = '#05080F';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 4);
-      ctx.fill();
-      ctx.stroke();
+      ctx.rotate(rot);
 
-      ctx.strokeStyle = 'rgba(120, 53, 15, 0.28)';
-      ctx.lineWidth = 1.5;
-      for (let rx = -w * 0.35; rx <= w * 0.35; rx += 12) {
+      // Soft dark drop shadow beneath scrap piece
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(4, 6, w * 0.48, w * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.86;
+      if (!this.worldSprites.drawClutter(ctx, clutterKind, w)) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = hullColors[Math.floor(rand() * hullColors.length)];
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(rx, -h * 0.4);
-        ctx.lineTo(rx, h * 0.4);
+        ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 4);
+        ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
@@ -183,45 +228,55 @@ export class EnvironmentScene {
 
     // 5. Diagonal rusty steel I-beams overhanging the scrapyard
     const beams = [
-      { x: -390, y: 260, len: 240, ang: -0.45 },
-      { x: 400, y: -250, len: 250, ang: 0.52 },
-      { x: 390, y: 270, len: 210, ang: 2.3 },
+      { x: -395, y: 265, len: 220, ang: -0.45 },
+      { x: 405, y: -255, len: 230, ang: 0.52 },
+      { x: 395, y: 275, len: 200, ang: 2.3 },
     ];
     for (const b of beams) {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.ang);
-      ctx.fillStyle = '#1E1A19';
-      ctx.strokeStyle = '#05080F';
-      ctx.lineWidth = 2;
-      ctx.fillRect(-b.len * 0.5, -10, b.len, 20);
-      ctx.strokeRect(-b.len * 0.5, -10, b.len, 20);
-      ctx.fillStyle = '#2E1F18';
-      ctx.fillRect(-b.len * 0.5, -3, b.len, 6);
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.55)';
+      ctx.fillRect(-b.len * 0.48 + 5, -14 + 7, b.len * 0.96, 28);
+      if (!this.worldSprites.drawClutter(ctx, 'i_beam', b.len)) {
+        ctx.fillStyle = '#1E1A19';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-b.len * 0.5, -10, b.len, 20);
+        ctx.strokeRect(-b.len * 0.5, -10, b.len, 20);
+        ctx.fillStyle = '#2E1F18';
+        ctx.fillRect(-b.len * 0.5, -3, b.len, 6);
+      }
       ctx.restore();
     }
 
-    // 6. Scattered oil drums & scrap wheels outside spectator ring
-    for (let i = 0; i < 22; i++) {
+    // 6. Scattered scrap tires & small metal heaps outside spectator ring
+    for (let i = 0; i < 20; i++) {
       const ang = rand() * Math.PI * 2;
-      const dist = ARENA_RADIUS + 108 + rand() * 145;
+      const dist = ARENA_RADIUS + 110 + rand() * 140;
       const x = Math.cos(ang) * dist;
       const y = Math.sin(ang) * dist;
-      const r = 8 + rand() * 8;
+      const size = 20 + rand() * 18;
+      const kind: WorldClutterSpriteId = rand() > 0.35 ? 'tire_stack' : 'scrap_pile';
       ctx.save();
       ctx.translate(x, y);
-      ctx.fillStyle = rand() > 0.5 ? '#2D1E17' : '#1B2430';
-      ctx.strokeStyle = '#05080F';
-      ctx.lineWidth = 2;
+      ctx.rotate(rand() * Math.PI * 2);
+      ctx.fillStyle = 'rgba(2, 4, 10, 0.46)';
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(3, 4, size * 0.48, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(180, 83, 9, 0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.globalAlpha = 0.88;
+      if (!this.worldSprites.drawClutter(ctx, kind, size)) {
+        ctx.globalAlpha = 1;
+        const r = size * 0.42;
+        ctx.fillStyle = rand() > 0.5 ? '#2D1E17' : '#1B2430';
+        ctx.strokeStyle = '#05080F';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -346,6 +401,16 @@ export class EnvironmentScene {
     ctx.translate(GENERATOR_X, GENERATOR_Y);
     ctx.rotate(-0.22);
 
+    ctx.fillStyle = 'rgba(2, 4, 10, 0.6)';
+    ctx.beginPath();
+    ctx.roundRect(-32, -18, 70, 46, 7);
+    ctx.fill();
+
+    if (this.worldSprites.drawProp(ctx, 'generator')) {
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = '#1E2430';
     ctx.strokeStyle = '#05080F';
     ctx.lineWidth = 2.5;
@@ -377,10 +442,33 @@ export class EnvironmentScene {
     const ctx = this.arenaCanvas.getContext('2d');
     if (!ctx) return;
 
+    ctx.clearRect(0, 0, this.arenaCanvas.width, this.arenaCanvas.height);
+
     const rand = mulberry32(7731);
     ctx.save();
     ctx.scale(ARENA_TEX_SCALE, ARENA_TEX_SCALE);
     ctx.translate(ARENA_WORLD_SIZE * 0.5, ARENA_WORLD_SIZE * 0.5);
+
+    if (this.worldSprites.drawArenaPlatform(ctx, ARENA_RADIUS)) {
+      // Subtle cool-dark steel tint so arena harmonizes with spotlight pools & blue/red contrast
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, ARENA_RADIUS, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(14, 22, 36, 0.28)';
+      ctx.fillRect(-ARENA_RADIUS, -ARENA_RADIUS, ARENA_RADIUS * 2, ARENA_RADIUS * 2);
+
+      // Subtle worn stencil "09" in center circle
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.font = '900 32px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('09', 0, 2);
+      ctx.restore();
+
+      ctx.restore();
+      return;
+    }
 
     ctx.save();
     ctx.beginPath();
@@ -604,6 +692,7 @@ export class EnvironmentScene {
         y: spot.y,
         facingAngle: normalizeAngle(Math.atan2(-spot.y, -spot.x) + lookJitter),
         kind: kinds[Math.floor(rand() * kinds.length)],
+        variant: rand() < 0.5 ? 0 : 1,
         bodyColor: bodyColors[Math.floor(rand() * bodyColors.length)],
         eyeColor: eyeColors[Math.floor(rand() * eyeColors.length)],
         phase: rand() * Math.PI * 2,
@@ -740,109 +829,115 @@ export class EnvironmentScene {
       ctx.rotate(p.angle);
 
       if (p.kind === 'vending') {
-        ctx.fillStyle = '#1E293B';
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-14, -22, 26, 44, 4);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#0F172A';
-        ctx.fillRect(-10, -16, 12, 32);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-        ctx.lineWidth = 1;
-        for (let y = -12; y <= 12; y += 6) {
+        if (!this.worldSprites.drawProp(ctx, 'vending')) {
+          ctx.fillStyle = '#1E293B';
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(-8, y);
-          ctx.lineTo(0, y);
+          ctx.roundRect(-14, -22, 26, 44, 4);
+          ctx.fill();
           ctx.stroke();
+
+          ctx.fillStyle = '#0F172A';
+          ctx.fillRect(-10, -16, 12, 32);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+          ctx.lineWidth = 1;
+          for (let y = -12; y <= 12; y += 6) {
+            ctx.beginPath();
+            ctx.moveTo(-8, y);
+            ctx.lineTo(0, y);
+            ctx.stroke();
+          }
         }
 
         ctx.fillStyle = `rgba(${p.colorRgb}, ${(0.88 * glitch).toFixed(3)})`;
-        ctx.fillRect(6, -17, 5, 22);
+        ctx.fillRect(5, -16, 5, 20);
 
-        ctx.fillStyle = '#0B0E14';
-        ctx.fillRect(6, 8, 5, 10);
         ctx.fillStyle = '#FCD34D';
-        ctx.globalAlpha = 0.75 * pulse;
-        ctx.fillRect(7, 10, 3, 2);
-        ctx.fillRect(7, 14, 3, 2);
+        ctx.globalAlpha = 0.78 * pulse;
+        ctx.fillRect(6, 9, 3, 2);
+        ctx.fillRect(6, 13, 3, 2);
         ctx.globalAlpha = 1;
       } else if (p.kind === 'charger') {
-        ctx.fillStyle = '#161E2B';
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-16, -20, 32, 40, 5);
-        ctx.fill();
-        ctx.stroke();
+        if (!this.worldSprites.drawProp(ctx, 'charger')) {
+          ctx.fillStyle = '#161E2B';
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-16, -20, 32, 40, 5);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
-        ctx.fillRect(10, -15, 3, 30);
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
+          ctx.fillRect(10, -15, 3, 30);
 
-        ctx.fillStyle = '#263244';
-        ctx.beginPath();
-        ctx.roundRect(-13, -14, 15, 28, 3);
-        ctx.fill();
-        ctx.stroke();
+          ctx.fillStyle = '#263244';
+          ctx.beginPath();
+          ctx.roundRect(-13, -14, 15, 28, 3);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(4, -9, 4, 6);
+          ctx.fillRect(4, 3, 4, 6);
+        }
 
         const chargeStep = Math.floor((totalTime * 2.2 + p.phase) % 5);
         for (let b = 0; b < 4; b++) {
           const lit = b < chargeStep;
-          ctx.fillStyle = lit ? `rgba(${p.colorRgb}, 0.95)` : 'rgba(15, 23, 42, 0.9)';
-          ctx.fillRect(-9, 8 - b * 6, 7, 3.5);
+          ctx.fillStyle = lit ? `rgba(${p.colorRgb}, 0.95)` : 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(-9, 8 - b * 6, 8, 3.5);
         }
-
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(4, -9, 4, 6);
-        ctx.fillRect(4, 3, 4, 6);
       } else if (p.kind === 'brazier') {
-        ctx.fillStyle = '#2A1D17';
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 13, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        if (!this.worldSprites.drawProp(ctx, 'brazier')) {
+          ctx.fillStyle = '#2A1D17';
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
 
         const f1 = 0.78 + 0.22 * Math.sin(totalTime * 19 + p.phase);
         const f2 = 0.75 + 0.25 * Math.cos(totalTime * 27 + p.phase);
         ctx.fillStyle = '#9A3412';
         ctx.beginPath();
-        ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
+        ctx.arc(0, 0, 8.6, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#F97316';
         ctx.beginPath();
-        ctx.arc(Math.sin(totalTime * 14 + p.phase) * 1.4, 0, 6.2 * f1, 0, Math.PI * 2);
+        ctx.arc(Math.sin(totalTime * 14 + p.phase) * 1.4, 0, 5.8 * f1, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#FDE68A';
         ctx.beginPath();
-        ctx.arc(0, Math.cos(totalTime * 18 + p.phase) * 1.2, 3.2 * f2, 0, Math.PI * 2);
+        ctx.arc(0, Math.cos(totalTime * 18 + p.phase) * 1.2, 3.0 * f2, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === 'terminal') {
-        ctx.fillStyle = '#1E293B';
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-11, -16, 22, 32, 3);
-        ctx.fill();
-        ctx.stroke();
+        if (!this.worldSprites.drawProp(ctx, 'terminal')) {
+          ctx.fillStyle = '#1E293B';
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-11, -16, 22, 32, 3);
+          ctx.fill();
+          ctx.stroke();
+        }
 
-        ctx.fillStyle = `rgba(${p.colorRgb}, ${(0.72 * glitch).toFixed(3)})`;
-        ctx.fillRect(1, -12, 7, 24);
+        ctx.fillStyle = `rgba(${p.colorRgb}, ${(0.76 * glitch).toFixed(3)})`;
+        ctx.fillRect(1.5, -11, 6, 22);
 
-        const barY = -10 + ((totalTime * 16 + p.phase * 7) % 18);
+        const barY = -9 + ((totalTime * 16 + p.phase * 7) % 16);
         ctx.fillStyle = '#FFFFFF';
         ctx.globalAlpha = 0.75 * glitch;
-        ctx.fillRect(2, barY, 5, 2.5);
+        ctx.fillRect(2, barY, 5, 2.2);
         ctx.globalAlpha = 1;
 
         ctx.fillStyle = Math.sin(totalTime * 5 + p.phase) > 0 ? '#4ADE80' : '#0F172A';
         ctx.beginPath();
-        ctx.arc(-5, -10, 2, 0, Math.PI * 2);
+        ctx.arc(-5, -9, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -900,67 +995,55 @@ export class EnvironmentScene {
       const wave = s.armWave * (3 + s.excitement * 5 + (s.cleaning ? 3 : 0));
 
       if (s.kind === 'boxy') {
-        ctx.fillStyle = s.bodyColor;
+        ctx.fillStyle = '#334155';
         ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-8, -10, 16, 20, 4);
-        ctx.fill();
-        ctx.stroke();
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(3, -12.5 - wave * 0.4, 6.5, 3);
+        ctx.strokeRect(3, -12.5 - wave * 0.4, 6.5, 3);
+        ctx.fillRect(3, 9.5 + wave * 0.4, 6.5, 3);
+        ctx.strokeRect(3, 9.5 + wave * 0.4, 6.5, 3);
 
-        ctx.fillRect(4, -13 - wave * 0.4, 7, 3);
-        ctx.fillRect(4, 10 + wave * 0.4, 7, 3);
+        if (!this.worldSprites.drawSpectator(ctx, 'boxy', s.variant)) {
+          ctx.fillStyle = s.bodyColor;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-8, -10, 16, 20, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
 
         ctx.fillStyle = s.eyeColor;
         ctx.globalAlpha = 0.28;
         ctx.beginPath();
-        ctx.arc(6, -3.5, 4.4, 0, Math.PI * 2);
-        ctx.arc(6, 3.5, 4.0, 0, Math.PI * 2);
+        ctx.arc(4.8, -3.2, 4.0, 0, Math.PI * 2);
+        ctx.arc(4.8, 3.2, 3.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.beginPath();
-        ctx.arc(6, -3.5, 2.2, 0, Math.PI * 2);
-        ctx.arc(6, 3.5, 1.9, 0, Math.PI * 2);
+        ctx.arc(4.8, -3.2, 2.0, 0, Math.PI * 2);
+        ctx.arc(4.8, 3.2, 1.8, 0, Math.PI * 2);
         ctx.fill();
       } else if (s.kind === 'cyclops') {
-        ctx.fillStyle = s.bodyColor;
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = '#64748B';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(-4, 0);
-        ctx.lineTo(-12, Math.sin(totalTime * 4 + s.phase) * 3);
-        ctx.stroke();
+        if (!this.worldSprites.drawSpectator(ctx, 'cyclops', s.variant)) {
+          ctx.fillStyle = s.bodyColor;
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
 
         ctx.fillStyle = s.eyeColor;
         ctx.globalAlpha = 0.28;
         ctx.beginPath();
-        ctx.arc(5, 0, 6.0, 0, Math.PI * 2);
+        ctx.arc(4.4, 0, 5.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.beginPath();
-        ctx.arc(5, 0, 3.3, 0, Math.PI * 2);
+        ctx.arc(4.4, 0, 2.9, 0, Math.PI * 2);
         ctx.fill();
       } else if (s.kind === 'spider') {
-        ctx.fillStyle = s.bodyColor;
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-7, -9);
-        ctx.lineTo(7, -6);
-        ctx.lineTo(9, 0);
-        ctx.lineTo(7, 6);
-        ctx.lineTo(-7, 9);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
         ctx.strokeStyle = '#475569';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -970,38 +1053,55 @@ export class EnvironmentScene {
         ctx.lineTo(9, 11 + wave * 0.5);
         ctx.stroke();
 
+        if (!this.worldSprites.drawSpectator(ctx, 'spider', s.variant)) {
+          ctx.fillStyle = s.bodyColor;
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-7, -9);
+          ctx.lineTo(7, -6);
+          ctx.lineTo(9, 0);
+          ctx.lineTo(7, 6);
+          ctx.lineTo(-7, 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
         ctx.fillStyle = s.eyeColor;
         ctx.globalAlpha = 0.28;
         ctx.beginPath();
-        ctx.arc(6.2, -2.8, 3.6, 0, Math.PI * 2);
-        ctx.arc(6.2, 2.8, 3.6, 0, Math.PI * 2);
+        ctx.arc(4.8, -2.5, 3.2, 0, Math.PI * 2);
+        ctx.arc(4.8, 2.5, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
-        ctx.fillRect(5, -4, 2.5, 2.5);
-        ctx.fillRect(5, 1.5, 2.5, 2.5);
+        ctx.fillRect(3.8, -3.6, 2.2, 2.2);
+        ctx.fillRect(3.8, 1.4, 2.2, 2.2);
       } else {
-        ctx.fillStyle = s.bodyColor;
-        ctx.strokeStyle = '#05080F';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-7, -8, 14, 16, 5);
-        ctx.fill();
-        ctx.stroke();
+        if (!this.worldSprites.drawSpectator(ctx, 'welder', s.variant)) {
+          ctx.fillStyle = s.bodyColor;
+          ctx.strokeStyle = '#05080F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-7, -8, 14, 16, 5);
+          ctx.fill();
+          ctx.stroke();
+        }
 
         ctx.fillStyle = s.eyeColor;
-        ctx.fillRect(4, -3, 3, 6);
+        ctx.fillRect(3.2, -2.8, 2.6, 5.6);
 
         const torchFlicker = 0.6 + 0.4 * Math.sin(totalTime * 29 + s.phase);
-        const ty = 7 + wave * 0.4;
+        const ty = 6.8 + wave * 0.35;
         ctx.fillStyle = '#F59E0B';
         ctx.globalAlpha = 0.3 * torchFlicker;
         ctx.beginPath();
-        ctx.arc(10, ty, 5.5 * torchFlicker, 0, Math.PI * 2);
+        ctx.arc(9.5, ty, 5.2 * torchFlicker, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#FCD34D';
         ctx.beginPath();
-        ctx.arc(10, ty, 2.4 * torchFlicker, 0, Math.PI * 2);
+        ctx.arc(9.5, ty, 2.2 * torchFlicker, 0, Math.PI * 2);
         ctx.fill();
       }
 

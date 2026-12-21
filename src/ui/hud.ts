@@ -12,6 +12,7 @@ import {
   getEffectiveAbilitySpec,
 } from '../types';
 import { t } from './i18n';
+import { getUiTheme, type UiTheme } from './uiTheme';
 
 type BlockState = 'intact' | 'cracked' | 'broken';
 
@@ -91,8 +92,10 @@ export class Hud {
   private btnUnlockPower: HTMLButtonElement;
   private moveKeys: Record<MoveDir, HTMLButtonElement>;
   private timerEl: HTMLElement;
+  private uiTheme: UiTheme = getUiTheme();
   private nixieDigitEls: HTMLElement[] = [];
   private lastTimerDigits = '';
+  private lastTimeLeft = 30;
   private ladderDotsEl: HTMLElement;
   private ladderDotEls: HTMLElement[];
   private playerBrainCostLabelEl: HTMLElement;
@@ -134,7 +137,7 @@ export class Hud {
       right: this.q('#key-d') as HTMLButtonElement,
     };
     this.timerEl = this.q('#round-timer');
-    this.buildNixieTimer(this.timerEl);
+    this.applyTimerMode(this.uiTheme);
     this.ladderDotsEl = this.q('#hud-ladder-dots');
     this.ladderDotEls = this.buildLadderDots(this.ladderDotsEl);
     this.playerBrainCostLabelEl = this.q('#player-brain-cost-label');
@@ -246,6 +249,24 @@ export class Hud {
 
   updatePlayerBrainCost(cost: number): void {
     this.playerBrainCostLabelEl.textContent = `${Math.max(0, Math.round(cost))} CR`;
+  }
+
+  setUiTheme(theme: UiTheme): void {
+    this.uiTheme = theme;
+    this.applyTimerMode(theme);
+  }
+
+  private applyTimerMode(theme: UiTheme): void {
+    if (theme === 'analog') {
+      this.buildNixieTimer(this.timerEl);
+      this.lastTimerDigits = '';
+      this.updateNixieTimer(this.lastTimeLeft);
+    } else {
+      this.timerEl.classList.remove('nixie-timer');
+      this.nixieDigitEls = [];
+      this.lastTimerDigits = '';
+      this.timerEl.textContent = this.lastTimeLeft.toFixed(1);
+    }
   }
 
   private buildNixieTimer(container: HTMLElement): void {
@@ -476,7 +497,12 @@ export class Hud {
     this.btnUnlockPower.disabled = !powerReady;
     this.btnUnlockPower.classList.toggle('is-ready', powerReady);
 
-    this.updateNixieTimer(sim.timeLeft);
+    this.lastTimeLeft = sim.timeLeft;
+    if (this.uiTheme === 'analog') {
+      this.updateNixieTimer(sim.timeLeft);
+    } else {
+      this.timerEl.textContent = sim.timeLeft.toFixed(1);
+    }
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
 
     for (const dir of ['up', 'down', 'left', 'right'] as const) {
