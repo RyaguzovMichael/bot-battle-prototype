@@ -1,32 +1,32 @@
-# Параметры арены, раунда, HP, физики движения и буфера ввода
+# Arena, round, HP, movement physics, and input buffer parameters
 
 arena:
-  radius: 230                 # Радиус круглой арены в мировых пикселях (выход центра дрона за него = ринг-аут)
-  spawnRadius: 110            # Расстояние от центра арены, на котором спавнятся оба дрона друг напротив друга
-  dropInDuration: 0.55        # Длительность падения (десантирования) дрона на арену при старте/респавне (сек)
-  edgeDangerWidth: 103.5      # Ширина опасной зоны у края арены (px от края внутрь; 103.5 из 230 = внешние 45%)
-  fighterRadius: 24           # Радиус физического коллайдера дрона (px)
+  radius: 230                 # Circular arena radius in world pixels (fighter center crossing it = ring-out)
+  spawnRadius: 110            # Distance from arena center where both drones spawn opposite each other
+  dropInDuration: 0.55        # Duration of drone drop-in fall onto the arena on round start/respawn (sec)
+  edgeDangerWidth: 103.5      # Width of the edge danger zone inward from the rim (px; 103.5 of 230 = outer 45%)
+  fighterRadius: 24           # Fighter physical collider radius (px)
 
 round:
-  simDt: 0.05                 # Фиксированный шаг симуляции (сек): 0.05 = 20 Гц
-  duration: 30.0              # Длительность обычного раунда до таймаута (сек)
-  endDelay: 4.5               # Пауза после завершения раунда (отключение тока, уборка арены ботами и расстановка) (сек)
-  baseGameSpeed: 0.75         # Базовый глобальный множитель темпа игры (на него умножается выбранная скорость 1x/2x/3x)
-  electrocuteDuration: 0.95   # Время судорог от электрошока на краю арены перед вылетом в пропасть (сек)
-  ringOutLaunchSpeed: 145     # Скорость отлёта дрона в пропасть после завершения электрошока (px/сек)
-  winnerBoundaryMargin: 14    # Отступ от края арены, внутри которого удерживается победитель после конца раунда (px)
+  simDt: 0.05                 # Fixed simulation timestep (sec): 0.05 = 20 Hz
+  duration: 30.0              # Normal round duration before timeout (sec)
+  endDelay: 4.5               # Post-round delay (power down, cleaner bots sweeping arena, repositioning) (sec)
+  baseGameSpeed: 0.75         # Base global game speed multiplier (multiplied by selected 1x/2x/3x speed)
+  electrocuteDuration: 0.95   # Edge electrocution stun duration before launching into the pit (sec)
+  ringOutLaunchSpeed: 145     # Launch velocity into the pit after electrocution ends (px/sec)
+  winnerBoundaryMargin: 14    # Margin from the arena edge keeping the winner inside after round end (px)
 
 hp:
-  blocks: 5                   # Количество сегментов (блоков) в полоске HP
-  perBlock: 2                 # Количество единиц HP в одном блоке (1 удар = трещина, 2 = разрушение; MAX_HP = blocks * perBlock)
+  blocks: 5                   # Number of segments (blocks) in the HP bar
+  perBlock: 2                 # HP points per block (1 hit = cracked, 2 = broken; MAX_HP = blocks * perBlock)
 
 movement:
-  moveSpeed: 170              # Базовая максимальная скорость передвижения дрона (px/сек)
-  accelRate: 14               # Скорость набора желаемого вектора движения (экспоненциальное ускорение, 1/сек)
-  velocityDrag: 4.5           # Коэффициент затухания скорости / трения пола (1/сек)
-  blockSpeedMult: 0.52        # Множитель скорости движения во время активного энергощита
-  pushWindupSpeedMult: 0.35   # Множитель скорости движения во время замаха сумо-толчка
-  attackSpeedMult: 0.65       # Множитель скорости движения во время остальных фаз джеба и толчка
+  moveSpeed: 170              # Base maximum drone movement speed (px/sec)
+  accelRate: 14               # Rate of accelerating toward desired move vector (exponential, 1/sec)
+  velocityDrag: 4.5           # Velocity damping / floor friction coefficient (1/sec)
+  blockSpeedMult: 0.52        # Movement speed multiplier while energy shield is active
+  pushWindupSpeedMult: 0.35   # Movement speed multiplier during sumo push windup
+  attackSpeedMult: 0.65       # Movement speed multiplier during remaining jab and push phases
 
 input:
-  abilityBufferTtl: 0.25      # Время жизни буферизованного нажатия способности или Space (сек)
+  abilityBufferTtl: 0.25      # Lifetime of buffered ability or Space input (sec)

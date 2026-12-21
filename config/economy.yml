@@ -1,33 +1,33 @@
-# Балансные параметры экономики: награды за убийства, цены чипов, ячеек мозга и апгрейдов
+# Economy balance parameters: kill rewards, chip prices, brain cells, and upgrades
 
-startingCredits: 0             # Стартовый баланс кредитов (CR) у нового игрока
-maxGrade: 3                    # Максимальный грейд слотов и чипов (0, 1, 2, 3)
-sellRefundRate: 0.5            # Доля возврата кредитов при продаже чипа (50% от вложенной стоимости)
+startingCredits: 0             # Starting credit balance (CR) for a new player
+maxGrade: 3                    # Maximum slot and chip grade (0, 1, 2, 3)
+sellRefundRate: 0.5            # Credit refund fraction when selling a chip (50% of invested cost)
 
 rewards:
-  killBase: 25                 # Базовая награда в кредитах за каждого уничтоженного противника (UNIT-02)
-  koBonus: 0                   # Дополнительная награда за уничтожение нокаутом (KO)
-  ringOutBonus: 5              # Дополнительная награда за уничтожение выталкиванием (Ring-Out — сложнее)
-  godModeKillMult: 1.0         # Множитель награды за убийства врага во время God Mode (без снижения)
+  killBase: 25                 # Base credit reward per defeated opponent (UNIT-02)
+  koBonus: 0                   # Extra credit reward for KO finishes
+  ringOutBonus: 5              # Extra credit reward for Ring-Out finishes (harder)
+  godModeKillMult: 1.0         # Kill reward multiplier during God Mode (no penalty)
 
 brainCells:
-  maxCells: 8                  # Максимум ячеек мозга (старт = 4, можно докупить ещё 4)
-  buyPrices: [100, 220, 420, 750] # Цены 5-й, 6-й, 7-й и 8-й ячеек мозга (CR)
-  maxLeafSockets: 3            # Максимум сокетов в одном слоте условий или модификаторов
+  maxCells: 8                  # Maximum brain cells (start = 4, up to 4 more can be bought)
+  buyPrices: [100, 220, 420, 750] # Prices of the 5th, 6th, 7th, and 8th brain cells (CR)
+  maxLeafSockets: 3            # Maximum leaf sockets in a single condition or modifier slot
 
 slots:
-  conditionSocketPrices: [60, 150]       # Цены открытия 2-го и 3-го сокета условий (CR)
-  modifierSocketPrices: [55, 140]        # Цены открытия 2-го и 3-го сокета модификаторов (CR)
-  conditionUpgradePrices: [60, 150, 320] # Цены апгрейда грейда сокета условий: G0->G1, G1->G2, G2->G3
-  actionUpgradePrices: [70, 175, 360]    # Цены апгрейда грейда слота действий: G0->G1, G1->G2, G2->G3
-  modifierUpgradePrices: [55, 140, 300]  # Цены апгрейда грейда сокета модификаторов: G0->G1, G1->G2, G2->G3
-  movementUpgradePrices: [70, 175, 360]  # Цены апгрейда грейда слота движения: G0->G1, G1->G2, G2->G3
-  actionCooldownMultByGrade: [1.00, 0.95, 0.90, 0.85]  # Множитель КД ячейки по грейду слота действий
+  conditionSocketPrices: [60, 150]       # Prices to unlock 2nd and 3rd condition socket (CR)
+  modifierSocketPrices: [55, 140]        # Prices to unlock 2nd and 3rd modifier socket (CR)
+  conditionUpgradePrices: [60, 150, 320] # Condition socket grade upgrade prices: G0->G1, G1->G2, G2->G3
+  actionUpgradePrices: [70, 175, 360]    # Action slot grade upgrade prices: G0->G1, G1->G2, G2->G3
+  modifierUpgradePrices: [55, 140, 300]  # Modifier socket grade upgrade prices: G0->G1, G1->G2, G2->G3
+  movementUpgradePrices: [70, 175, 360]  # Movement slot grade upgrade prices: G0->G1, G1->G2, G2->G3
+  actionCooldownMultByGrade: [1.00, 0.95, 0.90, 0.85]  # Cell cooldown multiplier by action slot grade
 
 chips:
-  upgradePriceMultipliers: [1.5, 2.2, 3.2] # Множитель цены апгрейда чипа от базовой цены (G0->G1, G1->G2, G2->G3)
+  upgradePriceMultipliers: [1.5, 2.2, 3.2] # Chip upgrade price multiplier from base price (G0->G1, G1->G2, G2->G3)
   buyPrices:
-    # G0 (базовые + стартовые + Сифон энергии)
+    # G0 (base + starter + Energy Siphon)
     move_default: 50
     cond_near_edge: 40
     cond_enemy_windup: 45
@@ -40,7 +40,7 @@ chips:
     act_jab: 45
     mod_extended_reach: 45
     mod_energy_siphon: 80
-    # G1 (требуют слот G1+, открываются достижениями)
+    # G1 (require G1+ slot, unlocked via achievements)
     cond_enemy_near_edge: 85
     cond_enemy_far: 85
     cond_enemy_low_hp: 90
@@ -51,7 +51,7 @@ chips:
     move_sumo: 110
     mod_overclock: 115
     cond_god_ready: 120
-    # G2 (требуют слот G2+, открываются достижениями)
+    # G2 (require G2+ slot, unlocked via achievements)
     cond_low_hp: 155
     cond_always: 165
     move_brawler: 175
@@ -60,7 +60,7 @@ chips:
     act_god_mode: 210
     mod_god_resonance: 230
 
-  # Бонусы грейдов (индекс 0..3 соответствует G0..G3)
+  # Grade scaling tables (index 0..3 maps to G0..G3)
   gradeScaling:
     moveSpeedMult: [1.00, 1.06, 1.12, 1.18]
     moveBrawlerSpeedMult: [1.10, 1.18, 1.26, 1.34]

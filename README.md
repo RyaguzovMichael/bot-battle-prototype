@@ -1,27 +1,28 @@
-# ПОЛИГОН — Cyber-Sumo Autobattler
+# POLYGON — Cyber-Sumo Autobattler
 
-Браузерный прототип 2D Top-Down кибер-сумо автобатлера на HTML5 Canvas 2D и процедурном Web Audio API (без спрайтов и аудиофайлов).
+Browser-based 2D Top-Down Cyber-Sumo Autobattler prototype built with HTML5 Canvas 2D, TypeScript, and procedural Web Audio API.
 
-**Демо:** https://ryaguzovmichael.github.io/bot-battle-prototype/
+**Live Demo:** https://ryaguzovmichael.github.io/bot-battle-prototype/
 
-## Управление
+## Controls (God Mode / Manual Override)
 
-- `WASD` / `Стрелки` — движение (мгновенный перехват управления / Override)
-- `Мышь` / авто — прицел
-- `ЛКМ` / `Q` — быстрый джеб
-- `ПКМ` / `E` — сумо-толчок
-- `Space` / `F` — энергощит
-- `Shift` / `R` — рывок
-- `P` — пауза, `Backspace` — рестарт раунда
+- `WASD` — movement (auto-aims toward opponent)
+- `J` — quick jab
+- `I` — sumo push
+- `K` — energy shield (block)
+- `L` — dash
+- `Space` — activate God Mode (`UNLOCK POWER`) when energy is full
+- `P` — pause, `Backspace` — restart round (dev mode)
 
-## Локальный запуск
+## Local Development
 
 ```bash
 npm install
 npm run dev
 npm run build
+npm test
 ```
 
-## Лицензия
+## License
 
 [MIT](./LICENSE)

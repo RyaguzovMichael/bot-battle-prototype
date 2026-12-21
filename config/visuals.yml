@@ -1,36 +1,36 @@
-# Визуальная палитра, настройки камеры и сцены
+# Visual palette, camera, and scene parameters
 
 palette:
-  arenaFloor: '#181E29'       # Базовый цвет стального пола арены
-  arenaMarkings: '#232B3A'    # Цвет разметки арены (концентрические круги и перекрестие)
-  rimDanger: '#EF4444'        # Цвет опасной перегрузки края при приближении бойца (красный)
-  stroke: '#05080F'           # Цвет тёмной обводки всех примитивов и роботов
-  strokeWidth: 2.5            # Базовая толщина контурной обводки бойцов (px)
-  shadow: 'rgba(0, 0, 0, 0.45)' # Базовый цвет падающих теней
-  blueBody: '#0EA5E9'         # Основной цвет корпуса синего дрона (игрок)
-  blueVisor: '#E0F2FE'        # Цвет светящихся линз синего дрона
-  redBody: '#F43F5E'          # Основной цвет корпуса красного дрона (соперник)
-  redVisor: '#FFE4E6'         # Цвет светящегося окуляра красного дрона
-  hitFlash: '#FFFFFF'         # Цвет белой вспышки корпуса при попадании
+  arenaFloor: '#181E29'       # Base steel arena floor color
+  arenaMarkings: '#232B3A'    # Arena markings color (concentric circles and crosshair)
+  rimDanger: '#EF4444'        # Dangerous rim overload color when a fighter nears the edge (red)
+  stroke: '#05080F'           # Dark outline color for primitives and bots
+  strokeWidth: 2.5            # Base fighter outline stroke width (px)
+  shadow: 'rgba(0, 0, 0, 0.45)' # Base cast shadow color
+  blueBody: '#0EA5E9'         # Primary hull color of Blue drone (player)
+  blueVisor: '#E0F2FE'        # Glowing optic color of Blue drone
+  redBody: '#F43F5E'          # Primary hull color of Red drone (opponent)
+  redVisor: '#FFE4E6'         # Glowing optic color of Red drone
+  hitFlash: '#FFFFFF'         # White hit-flash color on damage
 
 camera:
-  minDist: 0.48               # Минимальный коэффициент дистанции камеры (максимальный зум в ближнем бою)
-  maxDist: 0.78               # Максимальный коэффициент дистанции камеры (общий план, когда бойцы далеко)
-  victoryDist: 0.46           # Дистанция камеры при наезде на победителя в конце раунда
-  godModeZoomMult: 1.16       # Множитель отдаления камеры в God Mode (чуть шире обзор для ручного боя)
+  minDist: 0.48               # Minimum camera distance factor (max zoom in close combat)
+  maxDist: 0.78               # Maximum camera distance factor (wide shot when fighters are far apart)
+  victoryDist: 0.46           # Camera distance when zooming in on the winner at round end
+  godModeZoomMult: 1.16       # Camera zoom-out multiplier in God Mode (slightly wider view for manual play)
 
 scene:
-  envWorldWidth: 1400         # Ширина запечённой области фона свалки в мировых координатах (px)
-  envWorldHeight: 1000        # Высота запечённой области фона свалки в мировых координатах (px)
-  envTexScale: 2              # Масштаб рендера оффскрин-текстуры фона (2 = чёткость для Retina/HiDPI)
-  arenaWorldSize: 540         # Размер квадратной области запечённой текстуры пола арены (px)
-  arenaTexScale: 2            # Масштаб рендера оффскрин-текстуры пола арены
-  decalWorldSize: 480         # Размер области оффскрин-слоя боевых декалей (px)
-  decalTexScale: 2            # Масштаб рендера оффскрин-слоя боевых декалей
-  rimSegments: 12             # Количество неоновых/электрических секций по окружности арены
-  rimSegmentGapDeg: 2.58      # Угловой зазор между соседними секциями на скобах крепления (град)
-  rimArcSteps: 8              # Число изломов на дуге молнии в пределах одного сегмента края
-  generatorX: -345            # Мировая координата X генератора питания в углу свалки (px)
-  generatorY: -205            # Мировая координата Y генератора питания в углу свалки (px)
-  spectatorCount: 34          # Количество роботов-зрителей, спавнящихся вокруг арены в каждом раунде
-  dustCount: 65               # Количество летающих пылинок и тлеющих искр на фоне
+  envWorldWidth: 1400         # Baked scrapyard backdrop width in world coordinates (px)
+  envWorldHeight: 1000        # Baked scrapyard backdrop height in world coordinates (px)
+  envTexScale: 2              # Offscreen backdrop texture scale (2 = crisp for Retina/HiDPI)
+  arenaWorldSize: 540         # Baked square arena floor texture size (px)
+  arenaTexScale: 2            # Offscreen arena floor texture scale
+  decalWorldSize: 480         # Offscreen combat decals layer size (px)
+  decalTexScale: 2            # Offscreen combat decals layer scale
+  rimSegments: 12             # Number of neon/electric rim segments around the arena circumference
+  rimSegmentGapDeg: 2.58      # Angular gap between adjacent rim segments at bracket mounts (deg)
+  rimArcSteps: 8              # Number of jagged segments along each rim lightning arc
+  generatorX: -345            # World X coordinate of the scrapyard power generator (px)
+  generatorY: -205            # World Y coordinate of the scrapyard power generator (px)
+  spectatorCount: 34          # Number of spectator bots spawned around the arena each round
+  dustCount: 65               # Number of floating dust motes and embers in the background
