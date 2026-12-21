@@ -2,7 +2,7 @@ export type UiTheme = 'analog' | 'classic';
 
 const UI_THEME_STORAGE_KEY = 'polygon_ui_theme';
 
-let currentTheme: UiTheme = 'analog';
+let currentTheme: UiTheme = 'classic';
 const listeners = new Set<(theme: UiTheme) => void>();
 
 function readStoredTheme(): UiTheme {
@@ -14,7 +14,7 @@ function readStoredTheme(): UiTheme {
   } catch {
     // Ignore storage errors (private browsing / Node test env)
   }
-  return 'analog';
+  return 'classic';
 }
 
 function saveStoredTheme(theme: UiTheme): void {
