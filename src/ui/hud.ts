@@ -95,7 +95,11 @@ export class Hud {
   private uiTheme: UiTheme = getUiTheme();
   private nixieDigitEls: HTMLElement[] = [];
   private lastTimerDigits = '';
+  private lastClassicTimerText = '';
   private lastTimeLeft = 30;
+  private lastEnergyFill = '';
+  private lastDockMode = '';
+  private lastPowerReady = '';
   private ladderDotsEl: HTMLElement;
   private ladderDotEls: HTMLElement[];
   private playerBrainCostLabelEl: HTMLElement;
@@ -105,7 +109,7 @@ export class Hud {
 
   private abilityCards: Record<
     AbilityType,
-    Array<{ el: HTMLElement; cdFill: HTMLElement; syncPressed: boolean }>
+    Array<{ el: HTMLElement; cdFill: HTMLElement; syncPressed: boolean; lastHeight?: string }>
   >;
   private speedSwitcherEl: HTMLElement;
   private speedCoverEl: HTMLElement | null;
@@ -485,23 +489,39 @@ export class Hud {
     this.updateHpBar('red', sim.red.hp);
 
     const energyPct = clamp((sim.energy / MAX_ENERGY) * 100, 0, 100);
-    this.energyFill.style.setProperty('--fill', `${energyPct.toFixed(1)}%`);
+    const fillStr = `${energyPct.toFixed(1)}%`;
+    if (fillStr !== this.lastEnergyFill) {
+      this.lastEnergyFill = fillStr;
+      this.energyFill.style.setProperty('--fill', fillStr);
+    }
 
     const isEnergyFull = sim.energy >= MAX_ENERGY && !sim.godMode;
     const powerReady = isEnergyFull && !sim.roundOver;
     this.energyRow.classList.toggle('is-full', isEnergyFull);
     this.energyRow.classList.toggle('is-burning', sim.godMode);
 
-    this.bottomDock.dataset.mode = sim.godMode ? 'god' : 'auto';
-    this.bottomDock.dataset.powerReady = powerReady ? 'true' : 'false';
-    this.btnUnlockPower.disabled = !powerReady;
-    this.btnUnlockPower.classList.toggle('is-ready', powerReady);
+    const nextMode = sim.godMode ? 'god' : 'auto';
+    if (nextMode !== this.lastDockMode) {
+      this.lastDockMode = nextMode;
+      this.bottomDock.dataset.mode = nextMode;
+    }
+    const nextPowerReady = powerReady ? 'true' : 'false';
+    if (nextPowerReady !== this.lastPowerReady) {
+      this.lastPowerReady = nextPowerReady;
+      this.bottomDock.dataset.powerReady = nextPowerReady;
+      this.btnUnlockPower.disabled = !powerReady;
+      this.btnUnlockPower.classList.toggle('is-ready', powerReady);
+    }
 
     this.lastTimeLeft = sim.timeLeft;
     if (this.uiTheme === 'analog') {
       this.updateNixieTimer(sim.timeLeft);
     } else {
-      this.timerEl.textContent = sim.timeLeft.toFixed(1);
+      const classicText = sim.timeLeft.toFixed(1);
+      if (classicText !== this.lastClassicTimerText) {
+        this.lastClassicTimerText = classicText;
+        this.timerEl.textContent = classicText;
+      }
     }
     this.timerEl.classList.toggle('urgent', sim.timeLeft <= 5 && !sim.roundOver);
 
@@ -514,8 +534,12 @@ export class Hud {
       const cd = sim.blue.cooldowns[ab];
       const maxCd = getEffectiveAbilitySpec(ab, sim.godMode).cooldown;
       const ratio = clamp(cd / maxCd, 0, 1);
+      const heightStr = `${(ratio * 100).toFixed(1)}%`;
       for (const card of this.abilityCards[ab]) {
-        card.cdFill.style.height = `${(ratio * 100).toFixed(1)}%`;
+        if (card.lastHeight !== heightStr) {
+          card.lastHeight = heightStr;
+          card.cdFill.style.height = heightStr;
+        }
         card.el.classList.toggle('ready', cd <= 0.01);
         card.el.classList.toggle('active', sim.blue.action === ab);
         if (card.syncPressed) {

@@ -43,6 +43,8 @@ export class CameraController {
   private targetCenterY = 360;
   private targetScale = 1;
   private hasInitializedViewport = false;
+  private bottomDockEl: HTMLElement | null = null;
+  private lastArenaCenterX = -1;
 
   private camX = 0;
   private camY = 0;
@@ -188,13 +190,14 @@ export class CameraController {
       this.hasInitializedViewport = true;
     }
 
-    const effScaleEstimate = hasInsets ? scale / CAMERA_CONFIG.maxDist : scale;
-    document.documentElement.style.setProperty('--arena-center-x', `${Math.round(centerX)}px`);
-    document.documentElement.style.setProperty('--arena-center-y', `${Math.round(centerY)}px`);
-    document.documentElement.style.setProperty(
-      '--arena-radius-px',
-      `${Math.round(ARENA_RADIUS * effScaleEstimate)}px`,
-    );
+    const roundedCenterX = Math.round(centerX);
+    if (roundedCenterX !== this.lastArenaCenterX) {
+      this.lastArenaCenterX = roundedCenterX;
+      if (!this.bottomDockEl && typeof document !== 'undefined') {
+        this.bottomDockEl = document.querySelector<HTMLElement>('.bottom-dock');
+      }
+      this.bottomDockEl?.style.setProperty('--arena-center-x', `${roundedCenterX}px`);
+    }
   }
 
   updateLayout(dt: number): void {

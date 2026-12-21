@@ -93,12 +93,31 @@ interface LoadedImage {
   loaded: boolean;
 }
 
+const WORLD_BAKED_PX_PER_WORLD = 2.5;
+
+function bakeSpriteCrop(img: HTMLImageElement, r: SpriteRect): HTMLCanvasElement {
+  const bw = Math.max(8, Math.round(r.dw * WORLD_BAKED_PX_PER_WORLD));
+  const bh = Math.max(8, Math.round(r.dh * WORLD_BAKED_PX_PER_WORLD));
+  const canvas = document.createElement('canvas');
+  canvas.width = bw;
+  canvas.height = bh;
+  const cctx = canvas.getContext('2d');
+  if (cctx) {
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, 0, 0, bw, bh);
+  }
+  return canvas;
+}
+
 export class WorldSpriteAtlas {
   private arena: LoadedImage | null = null;
   private ground: LoadedImage | null = null;
   private spectators: LoadedImage | null = null;
   private props: LoadedImage | null = null;
   private clutter: LoadedImage | null = null;
+  private bakedSpectators: Partial<Record<SpectatorKind, [HTMLCanvasElement, HTMLCanvasElement]>> = {};
+  private bakedProps: Partial<Record<WorldPropSpriteId, HTMLCanvasElement>> = {};
 
   constructor(
     onEnvAssetLoaded?: () => void,
@@ -107,9 +126,30 @@ export class WorldSpriteAtlas {
     if (typeof Image === 'undefined') return;
     this.arena = this.load('./assets/world/arena-floor.png', onArenaAssetLoaded);
     this.ground = this.load('./assets/world/scrapyard-ground.png', onEnvAssetLoaded);
-    this.spectators = this.load('./assets/world/spectators.png');
-    this.props = this.load('./assets/world/props.png', onEnvAssetLoaded);
+    this.spectators = this.load('./assets/world/spectators.png', () => this.bakeSpectatorCanvases());
+    this.props = this.load('./assets/world/props.png', () => {
+      this.bakePropCanvases();
+      onEnvAssetLoaded?.();
+    });
     this.clutter = this.load('./assets/world/scrap-clutter.png', onEnvAssetLoaded);
+  }
+
+  private bakeSpectatorCanvases(): void {
+    if (typeof document === 'undefined' || !this.spectators?.loaded) return;
+    for (const kind of Object.keys(SPECTATOR_RECTS) as SpectatorKind[]) {
+      const [r0, r1] = SPECTATOR_RECTS[kind];
+      this.bakedSpectators[kind] = [
+        bakeSpriteCrop(this.spectators.img, r0),
+        bakeSpriteCrop(this.spectators.img, r1),
+      ];
+    }
+  }
+
+  private bakePropCanvases(): void {
+    if (typeof document === 'undefined' || !this.props?.loaded) return;
+    for (const id of Object.keys(PROP_RECTS) as WorldPropSpriteId[]) {
+      this.bakedProps[id] = bakeSpriteCrop(this.props.img, PROP_RECTS[id]);
+    }
   }
 
   private load(src: string, onLoaded?: () => void): LoadedImage {
@@ -155,6 +195,11 @@ export class WorldSpriteAtlas {
   ): boolean {
     if (getUiTheme() !== 'analog' || !this.spectators?.loaded) return false;
     const r = SPECTATOR_RECTS[kind][variant];
+    const baked = this.bakedSpectators[kind]?.[variant];
+    if (baked) {
+      ctx.drawImage(baked, r.dx, r.dy, r.dw, r.dh);
+      return true;
+    }
     ctx.drawImage(this.spectators.img, r.sx, r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
     return true;
   }
@@ -162,6 +207,11 @@ export class WorldSpriteAtlas {
   drawProp(ctx: CanvasRenderingContext2D, id: WorldPropSpriteId): boolean {
     if (getUiTheme() !== 'analog' || !this.props?.loaded) return false;
     const r = PROP_RECTS[id];
+    const baked = this.bakedProps[id];
+    if (baked) {
+      ctx.drawImage(baked, r.dx, r.dy, r.dw, r.dh);
+      return true;
+    }
     ctx.drawImage(this.props.img, r.sx, r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
     return true;
   }

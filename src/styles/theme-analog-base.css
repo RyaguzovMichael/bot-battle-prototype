@@ -88,14 +88,8 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   padding: 6px 8px;
   border-radius: 4px;
   border: 1.5px solid #594b40;
-  background:
-    linear-gradient(180deg, rgba(46, 42, 38, 0.72) 0%, rgba(22, 24, 27, 0.88) 100%),
-    var(--rust-tex) center / 220px repeat;
-  box-shadow:
-    0 5px 14px rgba(0, 0, 0, 0.65),
-    0 1px 0 #090a0c,
-    inset 0 1px 0 rgba(255, 224, 190, 0.14),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.75);
+  background: linear-gradient(180deg, #2c2926 0%, #16181b 100%);
+  box-shadow: none;
 }
 :where(:root[data-ui-theme="analog"]) .fighter-bars::before, :where(:root[data-ui-theme="analog"]) .fighter-bars::after {
   content: '';
@@ -135,12 +129,8 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   padding: 1px 6px;
   border-radius: 2px;
   border: 1px solid #4d453d;
-  background:
-    linear-gradient(180deg, rgba(48, 46, 44, 0.92), rgba(24, 24, 26, 0.94)),
-    var(--metal-tex) center / 160px repeat;
-  box-shadow:
-    0 2px 5px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, #302e2c, #18181a);
+  box-shadow: none;
 }
 :where(:root[data-ui-theme="analog"]) .fighter-label.right-align {
   justify-content: flex-end;
@@ -189,8 +179,6 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   border: none;
   border-radius: 0;
   background: url('../assets/ui/nixie-housing-main.png') center / contain no-repeat;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72));
-  transition: filter 140ms ease;
   z-index: 3;
 }
 :where(:root[data-ui-theme="analog"]) .center-hud::before, :where(:root[data-ui-theme="analog"]) .center-hud::after {
@@ -207,7 +195,6 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   aspect-ratio: 720 / 93;
   margin-top: -2px;
   background: url('../assets/ui/credits-pod.png') center / contain no-repeat;
-  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.72));
   z-index: 2;
   transform: translateY(0);
   opacity: 1;
@@ -288,7 +275,6 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   aspect-ratio: 380 / 83;
   transform: translate(-50%, -50%);
   background: url('../assets/ui/speed-cover-plate.png') center / contain no-repeat;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
   pointer-events: auto;
   z-index: 8;
 }
@@ -523,7 +509,7 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   overflow: hidden;
   transition: right 160ms ease, top 160ms ease;
 }
-:where(:root[data-ui-theme="analog"]) .has-right-drawer .debug-panel {
+:where(:root[data-ui-theme="analog"]) .debug-panel.has-right-drawer {
   top: 86px;
   bottom: auto;
   right: calc(14px + var(--right-drawer-inset, 0px));
@@ -1305,7 +1291,9 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
 }
 :where(:root[data-ui-theme="analog"]) .energy-row.is-full {
   border-color: rgba(125, 211, 252, 0.9);
-  animation: energy-row-full-pulse 1.25s ease-in-out infinite;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.65),
+    0 0 16px rgba(56, 189, 248, 0.65);
 }
 :where(:root[data-ui-theme="analog"]) .energy-row.is-full .energy-fill {
   background: linear-gradient(180deg, #e0f7ff 0%, #38bdf8 45%, #0284c7 100%);
@@ -1322,42 +1310,26 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
 }
 :where(:root[data-ui-theme="analog"]) .energy-row.is-burning .energy-fill {
   background: linear-gradient(180deg, #ffffff 0%, #38bdf8 48%, #0284c7 100%);
+  box-shadow:
+    0 0 14px rgba(125, 211, 252, 0.85),
+    0 0 22px rgba(56, 189, 248, 0.65);
   animation: energy-fill-burning 0.65s ease-in-out infinite alternate;
-}
-@keyframes energy-row-full-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 5px 14px rgba(0, 0, 0, 0.65),
-      0 0 12px rgba(56, 189, 248, 0.42);
-  }
-  50% {
-    box-shadow:
-      0 5px 14px rgba(0, 0, 0, 0.65),
-      0 0 22px rgba(56, 189, 248, 0.85);
-  }
 }
 @keyframes energy-fill-full-pulse {
   0%,
   100% {
-    filter: brightness(1);
+    opacity: 0.86;
   }
   50% {
-    filter: brightness(1.3);
+    opacity: 1;
   }
 }
 @keyframes energy-fill-burning {
   0% {
-    filter: brightness(1.05);
-    box-shadow:
-      0 0 10px rgba(14, 165, 233, 0.75),
-      0 0 18px rgba(56, 189, 248, 0.5);
+    opacity: 0.78;
   }
   100% {
-    filter: brightness(1.35);
-    box-shadow:
-      0 0 18px rgba(125, 211, 252, 0.95),
-      0 0 28px rgba(56, 189, 248, 0.85);
+    opacity: 1;
   }
 }
 :where(:root[data-ui-theme="analog"]) .energy-ticks {
@@ -1427,18 +1399,15 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
 }
 :where(:root[data-ui-theme="analog"]) .btn-lightning-overlay .bolt-a {
   stroke: #38bdf8;
-  stroke-width: 2.3;
-  filter: drop-shadow(0 0 5px #38bdf8) drop-shadow(0 0 10px rgba(56, 189, 248, 0.9));
+  stroke-width: 2.6;
 }
 :where(:root[data-ui-theme="analog"]) .btn-lightning-overlay .bolt-b {
   stroke: #7dd3fc;
-  stroke-width: 1.8;
-  filter: drop-shadow(0 0 5px #7dd3fc) drop-shadow(0 0 10px rgba(14, 165, 233, 0.85));
+  stroke-width: 2;
 }
 :where(:root[data-ui-theme="analog"]) .btn-lightning-overlay .bolt-c {
   stroke: #ffffff;
   stroke-width: 1.6;
-  filter: drop-shadow(0 0 6px #ffffff) drop-shadow(0 0 12px #38bdf8);
 }
 :where(:root[data-ui-theme="analog"]) .unlock-power-wrap {
   display: flex;
@@ -1468,13 +1437,8 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
       rgba(224, 168, 36, 0.72) 0 7px,
       rgba(20, 20, 22, 0.88) 7px 14px
     ) bottom left / 100% 5px no-repeat,
-    linear-gradient(180deg, rgba(58, 52, 46, 0.88) 0%, rgba(26, 27, 30, 0.96) 100%),
-    var(--rust-tex) center / 200px repeat;
-  box-shadow:
-    0 4px 0 #090a0c,
-    0 8px 18px rgba(0, 0, 0, 0.6),
-    inset 0 6px 0 -4px rgba(255, 224, 180, 0.14),
-    inset 0 -6px 0 -4px rgba(0, 0, 0, 0.6);
+    linear-gradient(180deg, rgba(58, 52, 46, 0.92) 0%, rgba(26, 27, 30, 0.98) 100%);
+  box-shadow: none;
   font-family: var(--display);
   font-size: 13px;
   font-weight: 400;
@@ -1538,12 +1502,14 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
       rgba(245, 185, 42, 0.95) 0 7px,
       rgba(18, 18, 20, 0.92) 7px 14px
     ) bottom left / 100% 5px no-repeat,
-    linear-gradient(180deg, rgba(24, 54, 84, 0.92) 0%, rgba(14, 28, 46, 0.96) 100%),
-    var(--rust-tex) center / 200px repeat;
+    linear-gradient(180deg, rgba(24, 54, 84, 0.94) 0%, rgba(14, 28, 46, 0.98) 100%);
   color: #e8f8ff;
   text-shadow:
     0 0 10px rgba(56, 189, 248, 0.9),
     0 0 20px rgba(14, 165, 233, 0.65);
+  box-shadow:
+    0 4px 0 #090a0c,
+    0 0 20px rgba(56, 189, 248, 0.68);
   animation: unlock-power-pulse 1.15s ease-in-out infinite;
 }
 :where(:root[data-ui-theme="analog"]) .unlock-power-btn.is-ready::before {
@@ -1557,7 +1523,6 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
 :where(:root[data-ui-theme="analog"]) .unlock-power-btn.is-ready .space-litho {
   opacity: 1;
   color: #e0f2fe;
-  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
 }
 :where(:root[data-ui-theme="analog"]) .unlock-power-btn.is-ready .btn-lightning-overlay {
   opacity: 1;
@@ -1583,18 +1548,10 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
 @keyframes unlock-power-pulse {
   0%,
   100% {
-    transform: scale(1);
-    box-shadow:
-      0 4px 0 #090a0c,
-      0 0 16px rgba(56, 189, 248, 0.52),
-      0 0 28px rgba(14, 165, 233, 0.36);
+    transform: translateZ(0) scale(1);
   }
   50% {
-    transform: scale(1.02);
-    box-shadow:
-      0 4px 0 #090a0c,
-      0 0 26px rgba(56, 189, 248, 0.9),
-      0 0 42px rgba(14, 165, 233, 0.7);
+    transform: translateZ(0) scale(1.02);
   }
 }
 :where(:root[data-ui-theme="analog"]) .unlock-power-btn.is-ready:active, :where(:root[data-ui-theme="analog"]) .unlock-power-btn.is-ready.pressed {

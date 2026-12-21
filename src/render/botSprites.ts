@@ -28,6 +28,12 @@ interface SpritePartRect {
 }
 
 const PIXELS_PER_WORLD_UNIT = 10;
+/**
+ * Pre-bake each cropped sprite part at 2.5 px per world unit (~4x smaller in
+ * each axis / 16x fewer pixels than the 1024x1024 source sheet) so every
+ * 60 FPS drawImage call avoids runtime 5x-8x downsampling of huge PNGs.
+ */
+const BAKED_PX_PER_WORLD = 2.5;
 
 function makeRect(
   sx: number,
@@ -67,28 +73,53 @@ export const BOT_SPRITE_PARTS: Readonly<Record<BotSpritePartId, SpritePartRect>>
   gear: makeRect(756, 776, 118, 118, 815, 835),
 };
 
+interface BakedPartCanvases {
+  normal: HTMLCanvasElement;
+  flash: HTMLCanvasElement;
+  shock: HTMLCanvasElement;
+}
+
 interface BotSpriteSheet {
   image: HTMLImageElement;
   loaded: boolean;
-  flashCanvas: HTMLCanvasElement | null;
-  shockCanvas: HTMLCanvasElement | null;
+  parts: Partial<Record<BotSpritePartId, BakedPartCanvases>>;
 }
 
-function buildTintedSheet(img: HTMLImageElement, color: string): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  if (w <= 0 || h <= 0) return null;
+function bakePartCanvas(
+  img: HTMLImageElement,
+  r: SpritePartRect,
+  tintColor?: string,
+): HTMLCanvasElement {
+  const bw = Math.max(8, Math.round(r.dw * BAKED_PX_PER_WORLD));
+  const bh = Math.max(8, Math.round(r.dh * BAKED_PX_PER_WORLD));
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = bw;
+  canvas.height = bh;
   const cctx = canvas.getContext('2d');
-  if (!cctx) return null;
-  cctx.drawImage(img, 0, 0);
-  cctx.globalCompositeOperation = 'source-in';
-  cctx.fillStyle = color;
-  cctx.fillRect(0, 0, w, h);
+  if (!cctx) return canvas;
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = 'high';
+  cctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, 0, 0, bw, bh);
+  if (tintColor) {
+    cctx.globalCompositeOperation = 'source-in';
+    cctx.fillStyle = tintColor;
+    cctx.fillRect(0, 0, bw, bh);
+  }
   return canvas;
+}
+
+function bakeAllParts(img: HTMLImageElement): Partial<Record<BotSpritePartId, BakedPartCanvases>> {
+  if (typeof document === 'undefined') return {};
+  const result: Partial<Record<BotSpritePartId, BakedPartCanvases>> = {};
+  for (const partId of Object.keys(BOT_SPRITE_PARTS) as BotSpritePartId[]) {
+    const r = BOT_SPRITE_PARTS[partId];
+    result[partId] = {
+      normal: bakePartCanvas(img, r),
+      flash: bakePartCanvas(img, r, '#E0F2FE'),
+      shock: bakePartCanvas(img, r, '#0F172A'),
+    };
+  }
+  return result;
 }
 
 export class BotSpriteAtlas {
@@ -108,13 +139,11 @@ export class BotSpriteAtlas {
     const sheet: BotSpriteSheet = {
       image: img,
       loaded: false,
-      flashCanvas: null,
-      shockCanvas: null,
+      parts: {},
     };
     img.onload = () => {
       sheet.loaded = true;
-      sheet.flashCanvas = buildTintedSheet(img, '#E0F2FE');
-      sheet.shockCanvas = buildTintedSheet(img, '#0F172A');
+      sheet.parts = bakeAllParts(img);
     };
     img.src = src;
     this.sheets[id] = sheet;
@@ -134,15 +163,16 @@ export class BotSpriteAtlas {
     const sheet = this.sheets[id];
     if (!sheet || !sheet.loaded) return false;
 
-    const source =
-      mode === 'flash'
-        ? sheet.flashCanvas ?? sheet.image
-        : mode === 'shock'
-          ? sheet.shockCanvas ?? sheet.image
-          : sheet.image;
-
     const r = BOT_SPRITE_PARTS[partId];
-    ctx.drawImage(source, r.sx, r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
+    const baked = sheet.parts[partId];
+    if (baked) {
+      const canvas =
+        mode === 'flash' ? baked.flash : mode === 'shock' ? baked.shock : baked.normal;
+      ctx.drawImage(canvas, r.dx, r.dy, r.dw, r.dh);
+      return true;
+    }
+
+    ctx.drawImage(sheet.image, r.sx, r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
     return true;
   }
 }

@@ -26,12 +26,8 @@
 :where(:root[data-ui-theme="analog"]) .player-brain-cost-badge, :where(:root[data-ui-theme="analog"]) .enemy-brain-btn {
   border-radius: 3px;
   border: 1px solid #594b40;
-  background:
-    linear-gradient(180deg, rgba(46, 44, 42, 0.92), rgba(22, 23, 25, 0.96)),
-    var(--metal-tex) center / 140px repeat;
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 230, 195, 0.12);
+  background: linear-gradient(180deg, rgba(46, 44, 42, 0.94), rgba(22, 23, 25, 0.98));
+  box-shadow: none;
   color: var(--text);
 }
 :where(:root[data-ui-theme="analog"]) .player-brain-cost-badge svg {
@@ -76,89 +72,221 @@
   background: radial-gradient(circle at 35% 32%, #ffe4e6, #f43f5e 55%, #881337 100%) !important;
   box-shadow: 0 0 8px rgba(244, 63, 94, 0.82), inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
 }
+:root[data-ui-theme="analog"] {
+  --analog-tab-w: 36px;
+  --analog-drawer-dur: 380ms;
+  --analog-drawer-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --brain-drawer-w: min(560px, calc(100vw - 52px));
+  --right-drawer-w: min(414px, calc(100vw - 52px));
+}
+:where(:root[data-ui-theme="analog"]) .bottom-dock {
+  transition: none;
+}
 :where(:root[data-ui-theme="analog"]) .brain-nav-rail {
-  top: 96px;
-  gap: 7px;
+  left: 0;
+  top: 126px;
+  gap: 5px;
+  z-index: 22;
+  align-items: flex-start;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--analog-drawer-dur) var(--analog-drawer-ease);
+  will-change: transform;
+  backface-visibility: hidden;
+}
+:where(:root[data-ui-theme="analog"]) .brain-nav-rail.is-drawer-open {
+  transform: translate3d(calc(var(--brain-drawer-w) - 2px), 0, 0);
+}
+:where(:root[data-ui-theme="analog"]) .right-nav-rail {
+  left: auto;
+  right: 0;
+  align-items: flex-end;
+  transform: translate3d(0, 0, 0);
+}
+:where(:root[data-ui-theme="analog"]) .right-nav-rail.is-drawer-open {
+  transform: translate3d(calc(-1 * var(--right-drawer-w) + 2px), 0, 0);
+}
+:where(:root[data-ui-theme="analog"]) .nav-ach-anchor {
+  display: flex;
+  align-items: center;
 }
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn {
-  width: 68px;
-  min-height: 54px;
-  padding: 6px 4px 5px;
-  border-radius: 4px;
-  border: 1.5px solid #594b40;
+  width: var(--analog-tab-w);
+  min-height: 0;
+  padding: 11px 4px 25px;
+  gap: 7px;
+  border-radius: 0 7px 7px 0;
+  border: 1.5px solid #4d453d;
+  border-left: 1px solid #2b2622;
   background:
-    linear-gradient(180deg, rgba(50, 46, 42, 0.86) 0%, rgba(22, 23, 26, 0.96) 100%),
-    var(--rust-tex) center / 180px repeat;
+    linear-gradient(90deg, rgba(16, 14, 12, 0.32) 0%, rgba(16, 14, 12, 0) 22%, rgba(255, 245, 224, 0.14) 55%, rgba(112, 68, 36, 0.24) 100%),
+    linear-gradient(180deg, #a6a198 0%, #807b73 52%, #635f59 100%);
+  background-color: #7d7870;
   backdrop-filter: none;
-  color: var(--text-dim);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.62),
-    0 2px 0 #090a0c,
-    inset 0 1px 0 rgba(255, 226, 190, 0.14);
+  color: #171615;
+  box-shadow: none;
+  transition: none;
 }
+:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn {
+  border-radius: 7px 0 0 7px;
+  border: 1.5px solid #4d453d;
+  border-right: 1px solid #2b2622;
+  background:
+    linear-gradient(270deg, rgba(16, 14, 12, 0.32) 0%, rgba(16, 14, 12, 0) 22%, rgba(255, 245, 224, 0.14) 55%, rgba(112, 68, 36, 0.24) 100%),
+    linear-gradient(180deg, #a6a198 0%, #807b73 52%, #635f59 100%);
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn:active {
+  transform: none;
+  filter: brightness(0.95);
+}
+/* Outer corner screw rivets */
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn::before {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  right: 3px;
-  height: 3px;
+  top: 4px;
+  bottom: 4px;
+  right: 4px;
+  left: auto;
+  width: 5px;
+  height: auto;
   pointer-events: none;
   background:
-    radial-gradient(circle at 1.5px 1.5px, var(--rivet-hi) 0%, #3a3430 60%, var(--rivet-lo) 100%) left center / 3px 3px no-repeat,
-    radial-gradient(circle at 1.5px 1.5px, var(--rivet-hi) 0%, #3a3430 60%, var(--rivet-lo) 100%) right center / 3px 3px no-repeat;
+    radial-gradient(circle at 2.2px 2.2px, #dad4c8 0%, #5a544d 58%, #181614 100%) center top / 5px 5px no-repeat,
+    radial-gradient(circle at 2.2px 2.2px, #dad4c8 0%, #5a544d 58%, #181614 100%) center bottom / 5px 5px no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn::before {
+  right: auto;
+  left: 4px;
+}
+/* Bottom recessed indicator LED lamp */
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn::after {
+  content: '';
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #2b241d;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 236, 200, 0.55) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, #5c4328 0%, #2d2217 65%, #120e0a 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 244, 224, 0.35);
+  pointer-events: none;
+  transition: background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn svg {
+  width: 17px;
+  height: 17px;
+  color: #181715;
+  stroke-width: 2.1;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 0 rgba(255, 248, 232, 0.32));
 }
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn:hover {
-  border-color: #9e7552;
-  color: var(--text);
-  background:
-    linear-gradient(180deg, rgba(64, 56, 48, 0.9) 0%, rgba(28, 28, 30, 0.97) 100%),
-    var(--rust-tex) center / 180px repeat;
+  border-color: #7d644c;
+  color: #100f0e;
+  filter: brightness(1.08);
 }
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active, :where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true'] {
-  border-color: #e69b48;
-  color: var(--nixie-hot);
+  border-color: #8a6c4f;
+  border-left-color: #635143;
+  color: #12100e;
   background:
-    linear-gradient(180deg, rgba(96, 62, 32, 0.92) 0%, rgba(36, 26, 18, 0.97) 100%),
-    var(--rust-tex) center / 180px repeat;
+    linear-gradient(90deg, rgba(226, 178, 114, 0.22) 0%, rgba(255, 245, 224, 0.2) 55%, rgba(140, 82, 36, 0.28) 100%),
+    linear-gradient(180deg, #c2bcb0 0%, #969086 52%, #756f67 100%);
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn.is-active, :where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn[aria-pressed='true'] {
+  border-left-color: #8a6c4f;
+  border-right-color: #635143;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active::after, :where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true']::after {
+  border-color: #5c2a06;
+  background: radial-gradient(circle at 38% 35%, #fff9dc 0%, #ffb74d 45%, #e86f0c 82%, #7a2d04 100%);
   box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.68),
-    0 0 14px rgba(255, 136, 36, 0.32),
-    inset 0 1px 0 rgba(255, 224, 170, 0.35);
+    0 0 7px rgba(255, 168, 52, 0.95),
+    0 0 14px rgba(255, 120, 20, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.75);
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-onboarding-attention {
+  border-color: #e69b48;
+  box-shadow:
+    3px 4px 12px rgba(0, 0, 0, 0.7),
+    0 0 16px rgba(255, 152, 48, 0.55),
+    inset 0 1px 0 rgba(255, 246, 224, 0.55);
 }
 :where(:root[data-ui-theme="analog"]) .nav-rail-label {
   font-family: var(--ui-font);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: inherit;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.28);
+}
+:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-label {
+  transform: none;
 }
 :where(:root[data-ui-theme="analog"]) .nav-badge-dot {
-  background: radial-gradient(circle at 35% 35%, #fff0c4, #ff8c24 65%, #9a3d06);
-  box-shadow: 0 0 8px rgba(255, 140, 36, 0.9);
-  border: 1px solid #2b1406;
+  top: auto;
+  right: auto;
+  bottom: 8px;
+  left: 50%;
+  margin-left: -4.5px;
+  width: 9px;
+  height: 9px;
+  z-index: 2;
+  background: radial-gradient(circle at 35% 35%, #fff7d6, #ff9d2e 55%, #b84a06 100%);
+  box-shadow: 0 0 9px rgba(255, 152, 40, 0.95), 0 0 16px rgba(255, 118, 24, 0.65);
+  border: 1px solid #4a2006;
 }
 :where(:root[data-ui-theme="analog"]) .side-drawer {
-  top: 118px;
-  border-radius: 5px;
+  top: 114px;
+  bottom: 14px;
+  border-radius: 0 6px 6px 0;
   border: 2px solid #635143;
-  background:
-    linear-gradient(180deg, rgba(30, 32, 36, 0.94) 0%, rgba(18, 19, 22, 0.97) 100%),
-    var(--metal-tex) center / 280px repeat;
+  background: linear-gradient(180deg, #1f2126 0%, #131519 100%);
   backdrop-filter: none;
-  box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.78),
-    0 0 0 1px #0a0b0d,
-    inset 0 1px 0 rgba(255, 224, 186, 0.15),
-    inset 0 0 28px rgba(0, 0, 0, 0.65);
+  box-shadow: none;
+  transition: transform var(--analog-drawer-dur) var(--analog-drawer-ease);
+  will-change: transform;
+  backface-visibility: hidden;
+  contain: layout paint style;
+}
+:where(:root[data-ui-theme="analog"]) .side-drawer[hidden] {
+  display: flex;
+  pointer-events: none;
 }
 :where(:root[data-ui-theme="analog"]) .brain-drawer {
-  left: calc(12px + 68px + 8px);
+  left: 0;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  transform: translate3d(0, 0, 0);
+}
+:where(:root[data-ui-theme="analog"]) .brain-drawer[hidden] {
+  transform: translate3d(-100%, 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .right-drawer {
-  right: calc(12px + 68px + 8px);
+  right: 0;
+  border-right: none;
+  border-radius: 6px 0 0 6px;
+  transform: translate3d(0, 0, 0);
 }
-:where(:root[data-ui-theme="analog"]) .drawer-tabs-header, :where(:root[data-ui-theme="analog"]) .drawer-header {
+:where(:root[data-ui-theme="analog"]) .right-drawer[hidden] {
+  transform: translate3d(100%, 0, 0);
+}
+:where(:root[data-ui-theme="analog"]) .drawer-tabs-header {
+  display: none;
+}
+:where(:root[data-ui-theme="analog"]) .drawer-header {
   background:
     linear-gradient(180deg, rgba(58, 49, 42, 0.88) 0%, rgba(28, 26, 25, 0.96) 100%),
     var(--rust-tex) center / 220px repeat;
@@ -199,9 +327,7 @@
   color: var(--nixie-hot);
 }
 :where(:root[data-ui-theme="analog"]) .brain-movement-row {
-  background:
-    linear-gradient(180deg, rgba(24, 25, 28, 0.85), rgba(16, 17, 20, 0.92)),
-    var(--metal-tex) center / 200px repeat;
+  background: linear-gradient(180deg, #1a1c20 0%, #121418 100%);
   border-bottom: 1.5px solid #3f3832;
 }
 :where(:root[data-ui-theme="analog"]) .brain-section-label, :where(:root[data-ui-theme="analog"]) .brain-col-headers, :where(:root[data-ui-theme="analog"]) .shop-section-title, :where(:root[data-ui-theme="analog"]) .enemy-section-label, :where(:root[data-ui-theme="analog"]) .enemy-cells-head {
@@ -216,18 +342,14 @@
 :where(:root[data-ui-theme="analog"]) .brain-cell-card {
   border-radius: 4px;
   border: 1.5px solid #4d433b;
-  background:
-    linear-gradient(180deg, rgba(34, 35, 39, 0.9) 0%, rgba(20, 21, 24, 0.95) 100%),
-    var(--metal-tex) center / 220px repeat;
-  box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 224, 186, 0.1);
+  background: #1d1f24;
+  box-shadow: none;
+  contain: layout paint style;
 }
 :where(:root[data-ui-theme="analog"]) .brain-cell-card.is-triggered {
   border-color: #ff9f38;
-  box-shadow:
-    0 0 16px rgba(255, 138, 36, 0.45),
-    inset 0 0 12px rgba(255, 138, 36, 0.16);
+  background: #2b231b;
+  box-shadow: none;
 }
 :where(:root[data-ui-theme="analog"]) .brain-cell-stats {
   border-top: 1px solid rgba(110, 96, 84, 0.28);
@@ -243,19 +365,11 @@
 :where(:root[data-ui-theme="analog"]) .chip-slot {
   border-radius: 4px;
   border: 1.5px solid #4c433b;
-  background:
-    radial-gradient(circle at 50% 50%, #141518 0%, #0a0b0d 100%);
-  box-shadow:
-    inset 0 2px 7px rgba(0, 0, 0, 0.92),
-    0 1px 0 rgba(255, 224, 186, 0.08);
+  background: #0e1013;
+  box-shadow: none;
 }
 :where(:root[data-ui-theme="analog"]) .chip-slot.is-empty {
-  background:
-    radial-gradient(circle at 18% 22%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
-    radial-gradient(circle at 82% 22%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
-    radial-gradient(circle at 18% 78%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
-    radial-gradient(circle at 82% 78%, rgba(168, 107, 62, 0.35) 1px, transparent 2px),
-    radial-gradient(circle at 50% 50%, #16171a 0%, #0b0c0e 100%);
+  background: #101215;
 }
 :where(:root[data-ui-theme="analog"]) .chip-slot-placeholder {
   color: rgba(182, 175, 163, 0.36);
@@ -283,28 +397,17 @@
 :where(:root[data-ui-theme="analog"]) .chip-tile {
   border-radius: 3px;
   border: 2px solid var(--chip-grade-color, #6a625a);
-  background:
-    linear-gradient(180deg, var(--chip-cat-top, #6b635a) 0 7px, rgba(14, 14, 16, 0.9) 7px 8.5px, transparent 8.5px),
-    linear-gradient(180deg, rgba(196, 190, 178, 0.56) 0%, rgba(132, 126, 118, 0.52) 100%),
-    var(--rust-tex) center / 120px repeat;
-  background-color: #7c766e;
+  background: linear-gradient(
+    180deg,
+    var(--chip-cat-top, #6b635a) 0 7px,
+    #161618 7px 8.5px,
+    #aba59a 8.5px,
+    #827c73 100%
+  );
+  background-color: #868077;
   color: #151413;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 246, 228, 0.42),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
-    0 2px 5px rgba(0, 0, 0, 0.65);
-}
-:where(:root[data-ui-theme="analog"]) .chip-tile::before {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  pointer-events: none;
-  z-index: 3;
-  background:
-    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) left top / 4px 4px no-repeat,
-    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) right top / 4px 4px no-repeat,
-    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) left bottom / 4px 4px no-repeat,
-    radial-gradient(circle at 2px 2px, #b8b0a4 0%, #443f3a 65%, #111 100%) right bottom / 4px 4px no-repeat;
+  box-shadow: none;
+  contain: layout paint style;
 }
 :where(:root[data-ui-theme="analog"]) .chip-tile[data-chip-id^='cond_'] {
   --chip-cat-top: #d18220;
@@ -324,7 +427,6 @@
   margin-top: 6px;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 1px 0 rgba(255, 246, 228, 0.48));
 }
 :where(:root[data-ui-theme="analog"]) .chip-tooltip .chip-plate-img, :where(:root[data-ui-theme="analog"]) .chip-info-modal .chip-plate-img {
   width: 100%;
@@ -332,19 +434,12 @@
   object-fit: contain;
   filter: invert(0.88) sepia(0.12);
 }
-:where(:root[data-ui-theme="analog"]) .chip-tile .chip-plate-img {
-  filter: drop-shadow(0 1px 0 rgba(255, 246, 228, 0.48));
-}
 :where(:root[data-ui-theme="analog"]) .chip-tooltip, :where(:root[data-ui-theme="analog"]) .chip-context-menu, :where(:root[data-ui-theme="analog"]) .chip-info-modal, :where(:root[data-ui-theme="analog"]) .enemy-brain-modal {
   border-radius: 5px;
   border: 1.5px solid #6b5646;
-  background:
-    linear-gradient(180deg, rgba(36, 36, 39, 0.97) 0%, rgba(20, 21, 24, 0.99) 100%),
-    var(--metal-tex) center / 240px repeat;
+  background: linear-gradient(180deg, #242528 0%, #141518 100%);
   backdrop-filter: none;
-  box-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 224, 186, 0.15);
+  box-shadow: none;
 }
 :where(:root[data-ui-theme="analog"]) .chip-info-header, :where(:root[data-ui-theme="analog"]) .enemy-modal-header {
   border-bottom: 1px solid #4d4036;
@@ -357,9 +452,7 @@
 :where(:root[data-ui-theme="analog"]) .achievement-card, :where(:root[data-ui-theme="analog"]) .ladder-tier-card, :where(:root[data-ui-theme="analog"]) .ladder-summary-card, :where(:root[data-ui-theme="analog"]) .achievement-flyout {
   border-radius: 4px !important;
   border-color: #52463d !important;
-  background:
-    linear-gradient(180deg, rgba(38, 37, 38, 0.92), rgba(22, 23, 26, 0.96)),
-    var(--metal-tex) center / 200px repeat !important;
+  background: linear-gradient(180deg, #272729, #17181b) !important;
   backdrop-filter: none !important;
 }
 :where(:root[data-ui-theme="analog"]) .shop-owned-badge {

@@ -1,5 +1,6 @@
 import { ECONOMY_CONFIG } from '../config';
 import type { ViewportInsets } from '../render/camera';
+import { getUiTheme } from './uiTheme';
 import { getChipById } from '../sim/brain/chips';
 import {
   buyBrainCell,
@@ -227,6 +228,12 @@ export class BrainUi {
   private readonly callbacks: BrainUiCallbacks;
 
   private readonly navBrainBtn: HTMLButtonElement;
+  private readonly brainNavRail: HTMLElement;
+  private readonly rightNavRail: HTMLElement;
+  private readonly bottomDockEl: HTMLElement | null;
+  private readonly debugPanelEl: HTMLElement | null;
+  private lastLeftInset = -1;
+  private lastRightInset = -1;
   private readonly navBrainBadge: HTMLElement;
   private readonly navInventoryBtn: HTMLButtonElement;
   private readonly navInventoryBadge: HTMLElement;
@@ -316,6 +323,10 @@ export class BrainUi {
     this.player = player;
     this.callbacks = callbacks;
 
+    this.brainNavRail = this.q('#brain-nav-rail');
+    this.rightNavRail = this.q('#right-nav-rail');
+    this.bottomDockEl = document.querySelector<HTMLElement>('.bottom-dock');
+    this.debugPanelEl = document.getElementById('debug-panel');
     this.navBrainBtn = this.q('#nav-btn-brain') as HTMLButtonElement;
     this.navBrainBadge = this.q('#nav-brain-badge');
     this.navInventoryBtn = this.q('#nav-btn-inventory') as HTMLButtonElement;
@@ -874,25 +885,49 @@ export class BrainUi {
     const showArrowHint = ob.brainUnlocked && !ob.firstChipEquipped;
     this.inventoryArrowHint.hidden = !showArrowHint;
 
+    // Toggle rail slide classes directly on the rail elements (avoids full-document style recalc)
+    this.brainNavRail.classList.toggle('is-drawer-open', this.brainOpen);
+    this.rightNavRail.classList.toggle('is-drawer-open', this.rightOpen);
+
     // Measure live panel rects and notify camera so panels never cover the arena
+    const isAnalog = getUiTheme() === 'analog';
     const insets: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 };
     let leftInset = 0;
     let rightInset = 0;
     if (this.brainOpen) {
-      const rect = this.brainDrawer.getBoundingClientRect();
-      leftInset = Math.max(0, Math.ceil(rect.right + 10));
+      if (isAnalog) {
+        const drawerW = Math.min(560, Math.max(0, window.innerWidth - 52));
+        leftInset = Math.ceil(drawerW + 44);
+      } else {
+        const rect = this.brainDrawer.getBoundingClientRect();
+        leftInset = Math.max(0, Math.ceil(rect.right + 10));
+      }
     }
     if (this.rightOpen) {
-      const rect = this.rightDrawer.getBoundingClientRect();
-      rightInset = Math.max(0, Math.ceil(window.innerWidth - rect.left + 10));
+      if (isAnalog) {
+        const drawerW = Math.min(414, Math.max(0, window.innerWidth - 52));
+        rightInset = Math.ceil(drawerW + 44);
+      } else {
+        const rect = this.rightDrawer.getBoundingClientRect();
+        rightInset = Math.max(0, Math.ceil(window.innerWidth - rect.left + 10));
+      }
     }
     if (this.brainOpen || this.rightOpen) {
       insets.left = Math.max(leftInset, 96);
       insets.right = Math.max(rightInset, 96);
     }
-    document.documentElement.classList.toggle('has-right-drawer', this.rightOpen);
-    document.documentElement.style.setProperty('--left-drawer-inset', `${leftInset}px`);
-    document.documentElement.style.setProperty('--right-drawer-inset', `${rightInset}px`);
+    if (this.debugPanelEl) {
+      this.debugPanelEl.classList.toggle('has-right-drawer', this.rightOpen);
+    }
+    if (leftInset !== this.lastLeftInset) {
+      this.lastLeftInset = leftInset;
+      this.bottomDockEl?.style.setProperty('--left-drawer-inset', `${leftInset}px`);
+    }
+    if (rightInset !== this.lastRightInset) {
+      this.lastRightInset = rightInset;
+      this.bottomDockEl?.style.setProperty('--right-drawer-inset', `${rightInset}px`);
+      this.debugPanelEl?.style.setProperty('--right-drawer-inset', `${rightInset}px`);
+    }
 
     this.callbacks.onLayoutInsetsChanged(insets);
   }
@@ -2968,7 +3003,8 @@ export class BrainUi {
     }
 
     if (!brainTabVisible) {
-      targetEl = this.brainOpen ? this.tabBrainBtn : this.navBrainBtn;
+      targetEl =
+        this.brainOpen && getUiTheme() !== 'analog' ? this.tabBrainBtn : this.navBrainBtn;
     }
 
     if (!targetEl) {

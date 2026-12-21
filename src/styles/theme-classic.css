@@ -252,7 +252,7 @@ html[data-ui-theme="classic"], :where(:root[data-ui-theme="classic"]) body {
   overflow: hidden;
   transition: right 160ms ease, top 160ms ease;
 }
-:where(:root[data-ui-theme="classic"]) .has-right-drawer .debug-panel {
+:where(:root[data-ui-theme="classic"]) .debug-panel.has-right-drawer {
   top: 86px;
   bottom: auto;
   right: calc(14px + var(--right-drawer-inset, 0px));
