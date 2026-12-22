@@ -1,3 +1,36 @@
+/* ============================================================================
+   Analog Theme — Modular Industrial Hardware UI Overrides
+   All selectors are zero-specificity scoped via :where(:root[data-ui-theme="analog"])
+   and strictly follow docs/performance.md (no box-shadow/filter/backdrop-filter on
+   repeated items or sliding drawers, contain: layout paint style, GPU-only slides).
+   ============================================================================ */
+
+:root[data-ui-theme="analog"] {
+  --analog-tab-w: 38px;
+  --analog-drawer-dur: 380ms;
+  --analog-drawer-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --brain-drawer-w: min(604px, calc(100vw - 52px));
+  --right-drawer-w: min(414px, calc(100vw - 52px));
+
+  /* Modular hardware sprite parts */
+  --part-drawer-frame: url('../assets/ui/parts/drawer-frame-9slice.png');
+  --part-panel-plate: url('../assets/ui/parts/panel-plate.png');
+  --part-header-plate: url('../assets/ui/parts/header-plate.png');
+  --part-nav-tab: url('../assets/ui/parts/nav-tab.png');
+  --part-wire-bridge: url('../assets/ui/parts/wire-bridge.png');
+  --part-pipe-rail-v: url('../assets/ui/parts/pipe-rail-v.png');
+  --part-chip-cond: url('../assets/ui/parts/chip-frame-cond.png');
+  --part-chip-act: url('../assets/ui/parts/chip-frame-act.png');
+  --part-chip-mod: url('../assets/ui/parts/chip-frame-mod.png');
+  --part-chip-move: url('../assets/ui/parts/chip-frame-move.png');
+  --part-socket-empty: url('../assets/ui/parts/socket-empty.png');
+  --part-socket-locked: url('../assets/ui/parts/socket-locked.png');
+}
+
+/* ============================================================================
+   Top HUD Nixie Credits Pod & Fighter Badges
+   ============================================================================ */
+
 :where(:root[data-ui-theme="analog"]) .center-credits-pod .hud-credits-pill {
   position: absolute;
   top: 37.63%;
@@ -23,10 +56,11 @@
 :where(:root[data-ui-theme="analog"]) .credits-icon {
   color: var(--nixie);
 }
-:where(:root[data-ui-theme="analog"]) .player-brain-cost-badge, :where(:root[data-ui-theme="analog"]) .enemy-brain-btn {
+:where(:root[data-ui-theme="analog"]) .player-brain-cost-badge,
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn {
   border-radius: 3px;
   border: 1px solid #594b40;
-  background: linear-gradient(180deg, rgba(46, 44, 42, 0.94), rgba(22, 23, 25, 0.98));
+  background: linear-gradient(180deg, #2d2b29 0%, #17181b 100%);
   box-shadow: none;
   color: var(--text);
 }
@@ -35,9 +69,7 @@
 }
 :where(:root[data-ui-theme="analog"]) .enemy-brain-btn:hover {
   border-color: #a87b54;
-  background:
-    linear-gradient(180deg, rgba(64, 46, 42, 0.95), rgba(30, 22, 22, 0.98)),
-    var(--rust-tex) center / 140px repeat;
+  background: linear-gradient(180deg, #3f2f2b 0%, #201818 100%);
 }
 :where(:root[data-ui-theme="analog"]) .enemy-ladder-dot {
   border-radius: 50% !important;
@@ -72,20 +104,19 @@
   background: radial-gradient(circle at 35% 32%, #ffe4e6, #f43f5e 55%, #881337 100%) !important;
   box-shadow: 0 0 8px rgba(244, 63, 94, 0.82), inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
 }
-:root[data-ui-theme="analog"] {
-  --analog-tab-w: 36px;
-  --analog-drawer-dur: 380ms;
-  --analog-drawer-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --brain-drawer-w: min(560px, calc(100vw - 52px));
-  --right-drawer-w: min(414px, calc(100vw - 52px));
-}
+
 :where(:root[data-ui-theme="analog"]) .bottom-dock {
   transition: none;
 }
+
+/* ============================================================================
+   Left & Right Vertical Riveted Steel Folder Tabs (Modular nav-tab.png 9-slice)
+   ============================================================================ */
+
 :where(:root[data-ui-theme="analog"]) .brain-nav-rail {
   left: 0;
   top: 126px;
-  gap: 5px;
+  gap: 6px;
   z-index: 22;
   align-items: flex-start;
   transform: translate3d(0, 0, 0);
@@ -94,7 +125,7 @@
   backface-visibility: hidden;
 }
 :where(:root[data-ui-theme="analog"]) .brain-nav-rail.is-drawer-open {
-  transform: translate3d(calc(var(--brain-drawer-w) - 2px), 0, 0);
+  transform: translate3d(calc(var(--brain-drawer-w) - 3px), 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .right-nav-rail {
   left: auto;
@@ -103,66 +134,70 @@
   transform: translate3d(0, 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .right-nav-rail.is-drawer-open {
-  transform: translate3d(calc(-1 * var(--right-drawer-w) + 2px), 0, 0);
+  transform: translate3d(calc(-1 * var(--right-drawer-w) + 3px), 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .nav-ach-anchor {
   display: flex;
   align-items: center;
 }
+
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn {
+  position: relative;
   width: var(--analog-tab-w);
   min-height: 0;
-  padding: 11px 4px 25px;
+  padding: 13px 4px 26px;
   gap: 7px;
-  border-radius: 0 7px 7px 0;
-  border: 1.5px solid #4d453d;
-  border-left: 1px solid #2b2622;
-  background:
-    linear-gradient(90deg, rgba(16, 14, 12, 0.32) 0%, rgba(16, 14, 12, 0) 22%, rgba(255, 245, 224, 0.14) 55%, rgba(112, 68, 36, 0.24) 100%),
-    linear-gradient(180deg, #a6a198 0%, #807b73 52%, #635f59 100%);
-  background-color: #7d7870;
+  border-radius: 0;
+  border: none;
+  background: transparent;
   backdrop-filter: none;
-  color: #171615;
+  color: #161513;
   box-shadow: none;
+  filter: none;
   transition: none;
+  isolation: isolate;
 }
-:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn {
-  border-radius: 7px 0 0 7px;
-  border: 1.5px solid #4d453d;
-  border-right: 1px solid #2b2622;
-  background:
-    linear-gradient(270deg, rgba(16, 14, 12, 0.32) 0%, rgba(16, 14, 12, 0) 22%, rgba(255, 245, 224, 0.14) 55%, rgba(112, 68, 36, 0.24) 100%),
-    linear-gradient(180deg, #a6a198 0%, #807b73 52%, #635f59 100%);
-  box-shadow: none;
-}
-:where(:root[data-ui-theme="analog"]) .nav-rail-btn:active {
-  transform: none;
-  filter: brightness(0.95);
-}
-/* Outer corner screw rivets */
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn::before {
   content: '';
   position: absolute;
-  top: 4px;
-  bottom: 4px;
-  right: 4px;
-  left: auto;
-  width: 5px;
-  height: auto;
+  inset: 0;
+  z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 2.2px 2.2px, #dad4c8 0%, #5a544d 58%, #181614 100%) center top / 5px 5px no-repeat,
-    radial-gradient(circle at 2.2px 2.2px, #dad4c8 0%, #5a544d 58%, #181614 100%) center bottom / 5px 5px no-repeat;
+  border-style: solid;
+  border-width: 12px 10px 12px 5px;
+  border-color: transparent;
+  border-image: var(--part-nav-tab) 34 22 34 10 fill / 12px 10px 12px 5px stretch;
+  opacity: 0.92;
 }
 :where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn::before {
-  right: auto;
-  left: 4px;
+  transform: scaleX(-1);
 }
-/* Bottom recessed indicator LED lamp */
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn:hover::before,
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active::before,
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true']::before {
+  opacity: 1;
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn:hover {
+  color: #0e0d0c;
+  background: transparent;
+  border-color: transparent;
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn:active {
+  transform: none;
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active,
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true'] {
+  color: #0d0c0a;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Bottom recessed indicator LED lamp on each vertical tab */
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn::after {
   content: '';
   position: absolute;
-  bottom: 8px;
+  bottom: 9px;
   left: 50%;
   transform: translateX(-50%);
   width: 9px;
@@ -176,49 +211,38 @@
     inset 0 1px 2px rgba(0, 0, 0, 0.85),
     0 1px 0 rgba(255, 244, 224, 0.35);
   pointer-events: none;
-  transition: background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
-:where(:root[data-ui-theme="analog"]) .nav-rail-btn svg {
-  width: 17px;
-  height: 17px;
-  color: #181715;
-  stroke-width: 2.1;
-  flex-shrink: 0;
-  filter: drop-shadow(0 1px 0 rgba(255, 248, 232, 0.32));
-}
-:where(:root[data-ui-theme="analog"]) .nav-rail-btn:hover {
-  border-color: #7d644c;
-  color: #100f0e;
-  filter: brightness(1.08);
-}
-:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active, :where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true'] {
-  border-color: #8a6c4f;
-  border-left-color: #635143;
-  color: #12100e;
-  background:
-    linear-gradient(90deg, rgba(226, 178, 114, 0.22) 0%, rgba(255, 245, 224, 0.2) 55%, rgba(140, 82, 36, 0.28) 100%),
-    linear-gradient(180deg, #c2bcb0 0%, #969086 52%, #756f67 100%);
-  box-shadow: none;
-}
-:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn.is-active, :where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn[aria-pressed='true'] {
-  border-left-color: #8a6c4f;
-  border-right-color: #635143;
-  box-shadow: none;
-}
-:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active::after, :where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true']::after {
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-active::after,
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn[aria-pressed='true']::after {
   border-color: #5c2a06;
   background: radial-gradient(circle at 38% 35%, #fff9dc 0%, #ffb74d 45%, #e86f0c 82%, #7a2d04 100%);
   box-shadow:
     0 0 7px rgba(255, 168, 52, 0.95),
-    0 0 14px rgba(255, 120, 20, 0.65),
-    inset 0 1px 1px rgba(255, 255, 255, 0.75);
+    0 0 12px rgba(255, 120, 20, 0.6);
 }
 :where(:root[data-ui-theme="analog"]) .nav-rail-btn.is-onboarding-attention {
-  border-color: #e69b48;
-  box-shadow:
-    3px 4px 12px rgba(0, 0, 0, 0.7),
-    0 0 16px rgba(255, 152, 48, 0.55),
-    inset 0 1px 0 rgba(255, 246, 224, 0.55);
+  background: transparent;
+  box-shadow: none;
+  animation: analog-tab-attract 1.5s ease-in-out infinite;
+}
+:where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-btn.is-onboarding-attention {
+  animation-name: analog-tab-attract-right;
+}
+@keyframes analog-tab-attract {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  35% { transform: translate3d(3px, 0, 0); }
+}
+@keyframes analog-tab-attract-right {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  35% { transform: translate3d(-3px, 0, 0); }
+}
+:where(:root[data-ui-theme="analog"]) .nav-rail-btn svg {
+  width: 17px;
+  height: 17px;
+  color: #181614;
+  stroke-width: 2.15;
+  flex-shrink: 0;
+  filter: none;
 }
 :where(:root[data-ui-theme="analog"]) .nav-rail-label {
   font-family: var(--ui-font);
@@ -230,7 +254,7 @@
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   white-space: nowrap;
-  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.28);
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.25);
 }
 :where(:root[data-ui-theme="analog"]) .right-nav-rail .nav-rail-label {
   transform: none;
@@ -238,22 +262,31 @@
 :where(:root[data-ui-theme="analog"]) .nav-badge-dot {
   top: auto;
   right: auto;
-  bottom: 8px;
+  bottom: 9px;
   left: 50%;
   margin-left: -4.5px;
   width: 9px;
   height: 9px;
   z-index: 2;
   background: radial-gradient(circle at 35% 35%, #fff7d6, #ff9d2e 55%, #b84a06 100%);
-  box-shadow: 0 0 9px rgba(255, 152, 40, 0.95), 0 0 16px rgba(255, 118, 24, 0.65);
+  box-shadow: 0 0 8px rgba(255, 152, 40, 0.95);
   border: 1px solid #4a2006;
 }
+
+/* ============================================================================
+   Left & Right Sliding Side Drawers (Modular drawer-frame-9slice.png Chassis)
+   ============================================================================ */
+
 :where(:root[data-ui-theme="analog"]) .side-drawer {
-  top: 114px;
-  bottom: 14px;
-  border-radius: 0 6px 6px 0;
-  border: 2px solid #635143;
-  background: linear-gradient(180deg, #1f2126 0%, #131519 100%);
+  top: 112px;
+  bottom: 12px;
+  border-radius: 0;
+  border-style: solid;
+  border-color: transparent;
+  border-image-source: var(--part-drawer-frame);
+  border-image-slice: 54;
+  border-image-repeat: stretch;
+  background: linear-gradient(180deg, #212427 0%, #17191c 100%);
   backdrop-filter: none;
   box-shadow: none;
   transition: transform var(--analog-drawer-dur) var(--analog-drawer-ease);
@@ -267,8 +300,8 @@
 }
 :where(:root[data-ui-theme="analog"]) .brain-drawer {
   left: 0;
-  border-left: none;
-  border-radius: 0 6px 6px 0;
+  border-width: 12px 12px 12px 6px;
+  border-image-width: 14px 14px 14px 8px;
   transform: translate3d(0, 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .brain-drawer[hidden] {
@@ -276,8 +309,8 @@
 }
 :where(:root[data-ui-theme="analog"]) .right-drawer {
   right: 0;
-  border-right: none;
-  border-radius: 6px 0 0 6px;
+  border-width: 12px 6px 12px 12px;
+  border-image-width: 14px 8px 14px 14px;
   transform: translate3d(0, 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .right-drawer[hidden] {
@@ -286,184 +319,1196 @@
 :where(:root[data-ui-theme="analog"]) .drawer-tabs-header {
   display: none;
 }
-:where(:root[data-ui-theme="analog"]) .drawer-header {
-  background:
-    linear-gradient(180deg, rgba(58, 49, 42, 0.88) 0%, rgba(28, 26, 25, 0.96) 100%),
-    var(--rust-tex) center / 220px repeat;
-  border-bottom: 1.5px solid #4d4036;
-  box-shadow: inset 0 1px 0 rgba(255, 224, 186, 0.14);
+:where(:root[data-ui-theme="analog"]) .drawer-tab-panel,
+:where(:root[data-ui-theme="analog"]) .brain-cells-list,
+:where(:root[data-ui-theme="analog"]) .ladder-panel {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 118, 72, 0.45) rgba(14, 16, 18, 0.5);
 }
-:where(:root[data-ui-theme="analog"]) .drawer-tab-btn {
-  border-radius: 3px 3px 0 0;
-  font-family: var(--ui-font);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
+
+/* ============================================================================
+   Brain Panel — Movement Bay, Column Headers, Conduit Bus & Circuit Rows
+   ============================================================================ */
+
+:where(:root[data-ui-theme="analog"]) .brain-panel {
+  padding: 6px 6px 4px;
+  gap: 6px;
 }
-:where(:root[data-ui-theme="analog"]) .drawer-tab-btn.is-active {
-  position: relative;
-  color: var(--nixie-hot);
-  background:
-    linear-gradient(180deg, rgba(42, 38, 36, 0.96), rgba(22, 23, 26, 0.98)),
-    var(--metal-tex) center / 180px repeat;
-  border-color: #7d624c;
-  box-shadow: inset 0 2px 0 #e69b48;
-}
-:where(:root[data-ui-theme="analog"]) .drawer-title {
-  font-family: var(--display);
-  font-weight: 400;
-  color: var(--nixie-hot);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-}
-:where(:root[data-ui-theme="analog"]) .drawer-close-btn, :where(:root[data-ui-theme="analog"]) .enemy-modal-close {
-  border-radius: 3px;
-  border: 1px solid #594b40;
-  background: linear-gradient(180deg, #3a3836, #202124);
-  color: var(--text-dim);
-}
-:where(:root[data-ui-theme="analog"]) .drawer-close-btn:hover, :where(:root[data-ui-theme="analog"]) .enemy-modal-close:hover {
-  border-color: #a87b54;
-  color: var(--nixie-hot);
-}
+
 :where(:root[data-ui-theme="analog"]) .brain-movement-row {
-  background: linear-gradient(180deg, #1a1c20 0%, #121418 100%);
-  border-bottom: 1.5px solid #3f3832;
+  padding: 6px 12px;
+  border: 6px solid transparent;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 8px stretch;
+  background: #1c1f22;
 }
-:where(:root[data-ui-theme="analog"]) .brain-section-label, :where(:root[data-ui-theme="analog"]) .brain-col-headers, :where(:root[data-ui-theme="analog"]) .shop-section-title, :where(:root[data-ui-theme="analog"]) .enemy-section-label, :where(:root[data-ui-theme="analog"]) .enemy-cells-head {
+:where(:root[data-ui-theme="analog"]) .brain-movement-slot-wrap .chip-slot {
+  width: 68px;
+  height: 53px;
+}
+
+:where(:root[data-ui-theme="analog"]) .brain-section-label,
+:where(:root[data-ui-theme="analog"]) .shop-section-title,
+:where(:root[data-ui-theme="analog"]) .ladder-section-title,
+:where(:root[data-ui-theme="analog"]) .enemy-section-label,
+:where(:root[data-ui-theme="analog"]) .enemy-cells-head {
   font-family: var(--ui-font);
-  color: var(--text-dim);
-  letter-spacing: 0.08em;
+  color: #cdc5b7;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
+
+/* Stamped bolted nameplate header bar: CONDITION -> ACTION -> MODIFIER */
 :where(:root[data-ui-theme="analog"]) .brain-col-headers {
-  border-bottom: 1px solid #3a342e;
-  background: rgba(16, 17, 20, 0.65);
+  display: grid;
+  grid-template-columns: 214px 24px 72px 24px 166px;
+  justify-content: space-between;
+  align-items: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 38px 5px 22px;
+  border: 5px solid transparent;
+  border-image: var(--part-header-plate) 12 46 12 46 fill / 5px 20px 5px 20px stretch;
+  background: transparent;
+  font-family: var(--ui-font);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #d8cfc0;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
 }
+:where(:root[data-ui-theme="analog"]) .brain-col-headers.no-reorder:not(.is-compact) {
+  padding-right: 18px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-col-headers.is-compact {
+  grid-template-columns: 96px 1fr 96px 1fr 96px;
+  padding: 6px 24px 6px 28px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-col-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  color: #b79c7e;
+}
+
+/* Vertical copper conduit bus running down the left margin of the Brain matrix */
+:where(:root[data-ui-theme="analog"]) .brain-cells-list {
+  padding: 6px 6px 10px 16px;
+  gap: 8px;
+  background: var(--part-pipe-rail-v) left 2px top / 10px 34px repeat-y;
+}
+
+:where(:root[data-ui-theme="analog"]) .brain-cell-entry {
+  gap: 4px;
+  contain: layout style;
+}
+
 :where(:root[data-ui-theme="analog"]) .brain-cell-card {
-  border-radius: 4px;
-  border: 1.5px solid #4d433b;
-  background: #1d1f24;
+  border-radius: 3px;
+  border: 1px solid #35322e;
+  border-top-color: #46403a;
+  border-bottom-color: #141618;
+  background: linear-gradient(180deg, rgba(35, 38, 42, 0.72) 0%, rgba(22, 24, 27, 0.86) 100%);
+  padding: 6px 6px;
   box-shadow: none;
+  transition: none;
   contain: layout paint style;
 }
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-compact-slots {
+  border-color: transparent;
+  border-bottom: 1px solid rgba(118, 99, 80, 0.22);
+  background: transparent;
+  padding: 8px 6px 10px;
+}
 :where(:root[data-ui-theme="analog"]) .brain-cell-card.is-triggered {
-  border-color: #ff9f38;
-  background: #2b231b;
+  border-color: #d9822b;
+  background: linear-gradient(180deg, rgba(64, 42, 22, 0.55) 0%, rgba(30, 23, 18, 0.72) 100%);
   box-shadow: none;
 }
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-on-cooldown {
+  border-color: #3a3632;
+}
+
+/* Brain cell row geometry: Compact (1-1-1 reference hero layout) vs Multi-socket (3-1-3) */
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-compact-slots .brain-cell-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 96px 1fr 96px;
+  align-items: center;
+  justify-items: stretch;
+  gap: 0;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-compact-slots .chip-slot {
+  width: 96px;
+  height: 74px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .brain-cell-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .brain-slot-group {
+  gap: 2px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .chip-slot {
+  width: 54px;
+  height: 42px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .slot-side-upgrade-btn {
+  width: 54px;
+  height: 16px;
+}
+
+/* Modular Copper Conduit Wire Bridge with Live Glowing Amber Indicator LEDs */
+:where(:root[data-ui-theme="analog"]) .brain-wire-bridge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  min-width: 18px;
+  flex: 1 1 20px;
+  background: var(--part-wire-bridge) center / 100% auto no-repeat;
+  pointer-events: none;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .brain-wire-bridge {
+  width: 24px;
+  min-width: 20px;
+  max-width: 28px;
+  flex: 0 0 24px;
+  height: 22px;
+  margin-bottom: 10px;
+  background-size: cover;
+}
+:where(:root[data-ui-theme="analog"]) .brain-wire-bridge .wire-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #4a280d;
+  background: radial-gradient(circle at 38% 35%, #ffe6ad 0%, #c9731d 55%, #5e2c08 100%);
+  box-shadow: 0 0 5px rgba(255, 148, 42, 0.55);
+  flex-shrink: 0;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .brain-wire-bridge .wire-led-r {
+  display: none;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .brain-wire-bridge {
+  justify-content: center;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-multi-slots .brain-wire-bridge .wire-led-l {
+  width: 7px;
+  height: 7px;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.has-cond-ready .brain-wire-bridge.is-cond-act .wire-led,
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-triggered .brain-wire-bridge .wire-led,
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-surging .brain-wire-bridge .wire-led {
+  border-color: #7c3504;
+  background: radial-gradient(circle at 35% 32%, #fffbe0 0%, #ffc45c 45%, #ff8414 82%, #9a3906 100%);
+  box-shadow: 0 0 7px rgba(255, 174, 56, 0.95), 0 0 12px rgba(255, 122, 20, 0.65);
+}
+
+/* Lightweight Cooldown & Surge Visuals (NO backdrop-filter, NO filter: drop-shadow) */
+:where(:root[data-ui-theme="analog"]) .brain-cell-cd {
+  background: rgba(11, 13, 15, 0.58);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-right: 2px solid #f59e0b;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-surging .brain-cell-cd {
+  border-right-color: #ffd080;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-surge-head {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 152, 40, 0) 0%,
+    rgba(255, 152, 40, 0.36) 55%,
+    rgba(255, 224, 158, 0.56) 88%,
+    rgba(255, 152, 40, 0) 100%
+  );
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-surge-svg {
+  color: #ffe2a8;
+  filter: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-ready-chevrons {
+  inset: 14% 16% 12% 16%;
+  border-radius: 2px;
+}
+:where(:root[data-ui-theme="analog"]) .chip-ready-chevrons-svg {
+  color: #ffbe63;
+  opacity: 0.72;
+  filter: none;
+}
+
+/* Cell Trigger Stats Footer */
 :where(:root[data-ui-theme="analog"]) .brain-cell-stats {
-  border-top: 1px solid rgba(110, 96, 84, 0.28);
-  color: var(--muted);
+  border-top: 1px solid rgba(116, 98, 82, 0.28);
+  color: #9b9287;
+  margin-top: 5px;
+  padding-top: 3px;
 }
 :where(:root[data-ui-theme="analog"]) .brain-cell-stats-prefix {
-  color: #7d756c;
+  color: #797168;
 }
-:where(:root[data-ui-theme="analog"]) .brain-cell-arrow, :where(:root[data-ui-theme="analog"]) .brain-col-arrow {
-  color: var(--copper);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+:where(:root[data-ui-theme="analog"]) .brain-cell-stats-rate {
+  background: #272523;
+  color: #d6cfc2;
 }
-:where(:root[data-ui-theme="analog"]) .chip-slot {
-  border-radius: 4px;
-  border: 1.5px solid #4c433b;
-  background: #0e1013;
+:where(:root[data-ui-theme="analog"]) .brain-cell-stats-rate.is-good {
+  background: rgba(95, 128, 62, 0.34);
+  color: #c2e39a;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-stats-rate.is-mid {
+  background: rgba(196, 118, 34, 0.3);
+  color: #ffd38a;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-stats-rate.is-low {
+  background: rgba(178, 56, 52, 0.34);
+  color: #fca5a5;
+}
+
+/* Reorder Priority Rail (Machined Dark Steel Bracket) */
+:where(:root[data-ui-theme="analog"]) .brain-cell-reorder-rail {
+  width: 20px;
+  border-radius: 3px;
+  border: 1px solid #4d433a;
+  background: linear-gradient(180deg, #2b2927 0%, #17181a 100%);
+}
+:where(:root[data-ui-theme="analog"]) .cell-reorder-btn {
+  width: 16px;
+  height: 16px;
+  color: #9e9589;
+}
+:where(:root[data-ui-theme="analog"]) .cell-reorder-btn:hover:not(:disabled) {
+  color: var(--nixie-hot);
+  background: rgba(214, 130, 44, 0.22);
+}
+:where(:root[data-ui-theme="analog"]) .cell-drag-handle {
+  width: 16px;
+  color: #847b70;
+}
+:where(:root[data-ui-theme="analog"]) .cell-drag-handle:hover {
+  color: var(--nixie-hot);
+  background: rgba(214, 130, 44, 0.16);
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-entry.is-reorder-before::before,
+:where(:root[data-ui-theme="analog"]) .brain-cell-entry.is-reorder-after::after {
+  background: #f59e0b;
   box-shadow: none;
 }
-:where(:root[data-ui-theme="analog"]) .chip-slot.is-empty {
-  background: #101215;
+
+/* Operator Toggle (AND / OR) & Socket Grade Upgrade Buttons */
+:where(:root[data-ui-theme="analog"]) .cell-operator-btn {
+  min-width: 22px;
+  width: 22px;
+  height: 19px;
+  margin-bottom: 12px;
+  padding: 0 2px;
+  border-radius: 2px;
+  border: 1px solid #6b5744;
+  background: linear-gradient(180deg, #39342f 0%, #1f1e1d 100%);
+  color: #f4d39e;
+  font-size: 8px;
 }
-:where(:root[data-ui-theme="analog"]) .chip-slot-placeholder {
-  color: rgba(182, 175, 163, 0.36);
+:where(:root[data-ui-theme="analog"]) .cell-operator-btn:hover:not(:disabled) {
+  border-color: #d98c3a;
+  background: linear-gradient(180deg, #4f3a25 0%, #2a2119 100%);
+  color: #fff0cc;
 }
-:where(:root[data-ui-theme="analog"]) .brain-slot-buy {
-  border-radius: 4px;
-  border: 1.5px dashed #5d5146;
-  background: rgba(20, 21, 24, 0.8);
+:where(:root[data-ui-theme="analog"]) .cell-operator-btn.is-locked,
+:where(:root[data-ui-theme="analog"]) .cell-operator-btn:disabled {
+  opacity: 0.42;
+  border-color: #3a3531;
+  background: #17181a;
+  color: #6c665e;
 }
-:where(:root[data-ui-theme="analog"]) .brain-slot-buy.is-affordable {
-  border-color: #e69b48;
-  background: rgba(196, 110, 34, 0.18);
+
+:where(:root[data-ui-theme="analog"]) .slot-side-upgrade-btn,
+:where(:root[data-ui-theme="analog"]) .slot-grade-btn {
+  border-radius: 2px;
+  border: 1px solid #52483f;
+  background: linear-gradient(180deg, #2d2b28 0%, #18191c 100%);
+  color: #b5aca0;
+  box-shadow: none;
+  transition: none;
+}
+:where(:root[data-ui-theme="analog"]) .slot-side-upgrade-btn.is-affordable,
+:where(:root[data-ui-theme="analog"]) .slot-grade-btn.is-affordable {
+  border-color: #c97d28;
+  background: linear-gradient(180deg, #4b3117 0%, #271a0e 100%);
+  color: var(--nixie-hot);
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .slot-side-upgrade-btn.is-affordable:hover,
+:where(:root[data-ui-theme="analog"]) .slot-grade-btn:hover {
+  border-color: #f5b352;
+  background: linear-gradient(180deg, #5e3d1c 0%, #332211 100%);
+  transform: none;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .slot-side-upgrade-btn.is-locked {
+  opacity: 0.34;
+  border-style: solid;
+  border-color: #38332e;
+  background: #16171a;
+}
+:where(:root[data-ui-theme="analog"]) .slot-side-upgrade-btn.is-max {
+  border-color: #7c5c94;
+  background: #231d29;
+  color: #d8b4fe;
+}
+
+/* Buy New Brain Cell Expansion Latch Bar */
+:where(:root[data-ui-theme="analog"]) .buy-cell-btn {
+  border-radius: 0;
+  border: 5px solid transparent;
+  border-image: var(--part-header-plate) 12 46 12 46 fill / 5px 20px 5px 20px stretch;
+  background: transparent;
+  color: #b4aba0;
+  padding: 6px 26px;
+  box-shadow: none;
+  transition: none;
+}
+:where(:root[data-ui-theme="analog"]) .buy-cell-btn.is-affordable {
+  color: var(--nixie-hot);
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .buy-cell-btn.is-affordable:hover {
+  color: #fff2d1;
+  background: rgba(214, 126, 36, 0.12);
+}
+:where(:root[data-ui-theme="analog"]) .buy-cell-price {
+  border-radius: 2px;
+  border: 1px solid #6b4e2f;
+  background: #141210;
   color: var(--nixie-hot);
 }
+
+/* ============================================================================
+   Modular Chip Cartridges & Bolted Sockets (160x124 Exact Native Ratio)
+   ============================================================================ */
+
+:where(:root[data-ui-theme="analog"]) .chip-slot {
+  position: relative;
+  width: 68px;
+  height: 53px;
+  aspect-ratio: 160 / 124;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+  contain: layout style;
+}
+
+/* Empty Recessed Bolted Socket Frame (matches bottom-right EMPTY socket in ref) */
+:where(:root[data-ui-theme="analog"]) .chip-slot.is-empty {
+  background: var(--part-socket-empty) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .chip-slot-placeholder {
+  font-family: var(--ui-font);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(202, 194, 180, 0.44);
+  text-transform: uppercase;
+}
+:where(:root[data-ui-theme="analog"]) .brain-cell-card.is-compact-slots .chip-slot-placeholder {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+/* Socket Grade Indicator Pip (G1 green, G2 cyan, G3 purple) on upgraded brain sockets */
+:where(:root[data-ui-theme="analog"]) .brain-slot[data-slot-grade='1']::before,
+:where(:root[data-ui-theme="analog"]) .brain-slot[data-slot-grade='2']::before,
+:where(:root[data-ui-theme="analog"]) .brain-slot[data-slot-grade='3']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  z-index: 6;
+  pointer-events: none;
+  border: 1px solid #141210;
+}
+:where(:root[data-ui-theme="analog"]) .brain-slot[data-slot-grade='1']::before {
+  background: #4ade80;
+}
+:where(:root[data-ui-theme="analog"]) .brain-slot[data-slot-grade='2']::before {
+  background: #38bdf8;
+}
+:where(:root[data-ui-theme="analog"]) .brain-slot[data-slot-grade='3']::before {
+  background: #c084fc;
+}
+
+/* Locked & Buy-Next-Socket Riveted Iron Blanking Cover Plates */
 :where(:root[data-ui-theme="analog"]) .brain-slot-locked {
-  border-radius: 4px;
-  border: 1.5px dashed #3b3530;
-  background: rgba(12, 13, 15, 0.65);
+  border: none;
+  background: var(--part-socket-locked) center / contain no-repeat;
+  color: rgba(196, 188, 176, 0.42);
+  opacity: 0.72;
 }
-:where(:root[data-ui-theme="analog"]) .slot-side-upgrade-btn, :where(:root[data-ui-theme="analog"]) .slot-grade-btn {
-  border-radius: 3px;
-  background: linear-gradient(180deg, #2c2a28, #18191c);
-  border-color: #544940;
+:where(:root[data-ui-theme="analog"]) .brain-slot-buy {
+  border: none;
+  background: var(--part-socket-locked) center / contain no-repeat;
+  color: #b4aba0;
+  opacity: 0.72;
+  box-shadow: none;
+  transition: none;
 }
+:where(:root[data-ui-theme="analog"]) .brain-slot-buy.is-affordable {
+  opacity: 1;
+  color: var(--nixie-hot);
+  outline: 1.5px solid #d9822b;
+  outline-offset: -2px;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .brain-slot-buy.is-affordable:hover {
+  outline-color: #ffd080;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .slot-buy-plus {
+  font-size: 14px;
+  line-height: 0.9;
+  color: inherit;
+  text-shadow: 0 1px 2px #000;
+}
+:where(:root[data-ui-theme="analog"]) .slot-buy-price {
+  font-size: 9.5px;
+  color: var(--nixie-hot);
+  text-shadow: 0 1px 2px #000;
+}
+:where(:root[data-ui-theme="analog"]) .brain-slot-buy:disabled .slot-buy-price {
+  color: #8f887e;
+}
+
+/* Valid Drag/Drop Target Outline (NO animated box-shadow) */
+:where(:root[data-ui-theme="analog"]) .chip-slot.is-valid-target {
+  outline: 2px dashed #a8c958;
+  outline-offset: 0;
+  box-shadow: none;
+  animation: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-slot.is-valid-target.is-drag-over {
+  outline: 2px solid #ffb74d;
+  box-shadow: none;
+  transform: scale(1.04);
+}
+:where(:root[data-ui-theme="analog"]) .chip-slot.is-onboarding-target {
+  outline: 2px dashed #ffb74d;
+  outline-offset: 1px;
+  box-shadow: none;
+  animation: none;
+}
+
+/* Color-Coded Weathered Metal Chip Cartridges */
 :where(:root[data-ui-theme="analog"]) .chip-tile {
-  border-radius: 3px;
-  border: 2px solid var(--chip-grade-color, #6a625a);
-  background: linear-gradient(
-    180deg,
-    var(--chip-cat-top, #6b635a) 0 7px,
-    #161618 7px 8.5px,
-    #aba59a 8.5px,
-    #827c73 100%
-  );
-  background-color: #868077;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-image: var(--part-chip-move);
   color: #151413;
   box-shadow: none;
+  filter: none;
+  transition: none;
   contain: layout paint style;
 }
 :where(:root[data-ui-theme="analog"]) .chip-tile[data-chip-id^='cond_'] {
-  --chip-cat-top: #d18220;
+  background-image: var(--part-chip-cond);
 }
 :where(:root[data-ui-theme="analog"]) .chip-tile[data-chip-id^='act_'] {
-  --chip-cat-top: #2f72a6;
+  background-image: var(--part-chip-act);
 }
 :where(:root[data-ui-theme="analog"]) .chip-tile[data-chip-id^='mod_'] {
-  --chip-cat-top: #658245;
+  background-image: var(--part-chip-mod);
 }
 :where(:root[data-ui-theme="analog"]) .chip-tile[data-chip-id^='move_'] {
-  --chip-cat-top: #96603e;
+  background-image: var(--part-chip-move);
 }
+:where(:root[data-ui-theme="analog"]) .chip-tile:hover {
+  filter: none;
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-cond-ready {
+  box-shadow: none;
+  outline: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-chip-active {
+  border-color: transparent;
+  background-color: transparent;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  box-shadow: none;
+  outline: none;
+  transform: scale(1.06);
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-chip-active[data-chip-id^='cond_'] {
+  background: var(--part-chip-cond) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-chip-active[data-chip-id^='act_'] {
+  background: var(--part-chip-act) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-chip-active[data-chip-id^='mod_'] {
+  background: var(--part-chip-mod) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-chip-active[data-chip-id^='move_'] {
+  background: var(--part-chip-move) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-new-chip {
+  box-shadow: none;
+  outline: none;
+  animation: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-locked {
+  filter: none;
+  opacity: 0.65;
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile.is-locked:hover {
+  filter: none;
+  opacity: 0.85;
+}
+
+/* Crisp Stamped Black Stencil Icon Centered on Brushed-Steel Inner Faceplate */
 :where(:root[data-ui-theme="analog"]) .chip-tile .chip-plate-img {
-  width: calc(100% - 8px);
-  height: calc(100% - 11px);
-  margin-top: 6px;
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 50%;
+  height: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
   object-fit: contain;
   pointer-events: none;
 }
-:where(:root[data-ui-theme="analog"]) .chip-tooltip .chip-plate-img, :where(:root[data-ui-theme="analog"]) .chip-info-modal .chip-plate-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: invert(0.88) sepia(0.12);
+
+/* Diegetic Grade Stamp Tag (G1 / G2 / G3) tucked cleanly inside inner top stripe, leaving corner screws clear */
+:where(:root[data-ui-theme="analog"]) .chip-tile[data-grade='1']::after,
+:where(:root[data-ui-theme="analog"]) .chip-tile[data-grade='2']::after,
+:where(:root[data-ui-theme="analog"]) .chip-tile[data-grade='3']::after {
+  position: absolute;
+  top: 8%;
+  left: 19%;
+  z-index: 4;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(16, 15, 14, 0.92);
+  border: 1px solid var(--chip-grade-color, #94a3b8);
+  color: var(--chip-grade-color, #94a3b8);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  pointer-events: none;
 }
-:where(:root[data-ui-theme="analog"]) .chip-tooltip, :where(:root[data-ui-theme="analog"]) .chip-context-menu, :where(:root[data-ui-theme="analog"]) .chip-info-modal, :where(:root[data-ui-theme="analog"]) .enemy-brain-modal {
-  border-radius: 5px;
-  border: 1.5px solid #6b5646;
-  background: linear-gradient(180deg, #242528 0%, #141518 100%);
+:where(:root[data-ui-theme="analog"]) .chip-tile[data-grade='1']::after {
+  content: 'G1';
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile[data-grade='2']::after {
+  content: 'G2';
+}
+:where(:root[data-ui-theme="analog"]) .chip-tile[data-grade='3']::after {
+  content: 'G3';
+}
+
+/* Cartridge Count / Owned / New Stamped Badges (clear of outer corner screws) */
+:where(:root[data-ui-theme="analog"]) .chip-count-badge {
+  right: 14%;
+  bottom: 8%;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(16, 15, 14, 0.92);
+  border: 1px solid #6b5847;
+  color: var(--nixie-hot);
+  font-size: 8.5px;
+}
+:where(:root[data-ui-theme="analog"]) .shop-owned-badge {
+  top: 8%;
+  right: 17%;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: rgba(18, 16, 14, 0.92);
+  border: 1px solid #c87b1e;
+  color: var(--nixie-hot);
+  font-size: 8px;
+}
+:where(:root[data-ui-theme="analog"]) .chip-new-badge {
+  top: -2px;
+  left: 18%;
+  border-radius: 2px;
+  background: #d97706;
+  color: #140d04;
+  box-shadow: none;
+}
+
+/* ============================================================================
+   Right Drawer — Inventory & Shop Panels
+   ============================================================================ */
+
+:where(:root[data-ui-theme="analog"]) .inventory-panel,
+:where(:root[data-ui-theme="analog"]) .shop-panel {
+  padding: 8px 8px 12px;
+  gap: 10px;
+}
+:where(:root[data-ui-theme="analog"]) .inventory-panel.is-unequip-target,
+:where(:root[data-ui-theme="analog"]) .shop-panel.is-unequip-target {
+  background: rgba(196, 114, 28, 0.08);
+  box-shadow: none;
+  outline: 1.5px dashed #d9822b;
+  outline-offset: -3px;
+}
+:where(:root[data-ui-theme="analog"]) .inventory-panel.is-unequip-target.is-drag-over,
+:where(:root[data-ui-theme="analog"]) .shop-panel.is-unequip-target.is-drag-over {
+  background: rgba(196, 114, 28, 0.16);
+  outline-color: #ffd080;
+}
+
+/* 5-Column Cartridge Grid (fits 68x53px cartridges cleanly inside 414px drawer) */
+:where(:root[data-ui-theme="analog"]) .inventory-grid,
+:where(:root[data-ui-theme="analog"]) .shop-grid {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  justify-items: center;
+}
+:where(:root[data-ui-theme="analog"]) .inventory-empty {
+  border: 6px solid transparent;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 8px stretch;
+  background: #1b1e21;
+  color: #9e968a;
+  font-family: var(--ui-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 24px 12px;
+}
+
+:where(:root[data-ui-theme="analog"]) .shop-catalog {
+  gap: 12px;
+}
+:where(:root[data-ui-theme="analog"]) .shop-section {
+  gap: 8px;
+}
+:where(:root[data-ui-theme="analog"]) .shop-section-title {
+  padding: 5px 26px;
+  border: 5px solid transparent;
+  border-image: var(--part-header-plate) 12 46 12 46 fill / 5px 20px 5px 20px stretch;
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ded6c8;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
+}
+:where(:root[data-ui-theme="analog"]) .shop-item-card {
+  width: 68px;
+  gap: 3px;
+}
+:where(:root[data-ui-theme="analog"]) .shop-item-card .chip-slot {
+  width: 68px;
+  height: 53px;
+}
+:where(:root[data-ui-theme="analog"]) .shop-price-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid #3f3832;
+  background: #141618;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+:where(:root[data-ui-theme="analog"]) .shop-price-tag.is-affordable {
+  border-color: #70502c;
+  color: var(--nixie-hot);
+}
+:where(:root[data-ui-theme="analog"]) .shop-price-tag.is-unaffordable {
+  border-color: #4f2c2c;
+  color: #c97272;
+}
+
+:where(:root[data-ui-theme="analog"]) .shop-unequip-hint,
+:where(:root[data-ui-theme="analog"]) .onboarding-inline-hint,
+:where(:root[data-ui-theme="analog"]) .brain-onboarding-banner {
+  border-radius: 3px !important;
+  border: 1.5px solid #c87b1e !important;
+  background: linear-gradient(180deg, rgba(84, 50, 18, 0.9), rgba(40, 24, 10, 0.95)) !important;
+  color: var(--nixie-hot) !important;
+}
+:where(:root[data-ui-theme="analog"]) .brain-onboarding-banner-btn {
+  border-radius: 2px;
+  border: 1px solid #e69b48;
+  background: #3a2410;
+  color: var(--nixie-hot);
+}
+
+/* ============================================================================
+   Left Drawer — Achievements Panel (Modular panel-plate.png Cards)
+   ============================================================================ */
+
+:where(:root[data-ui-theme="analog"]) .achievements-panel {
+  padding: 8px 8px 12px;
+}
+:where(:root[data-ui-theme="analog"]) .achievements-list {
+  gap: 8px;
+}
+:where(:root[data-ui-theme="analog"]) .ach-card {
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 0;
+  border: 7px solid transparent;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 9px stretch;
+  background: #1c1f22;
+  box-shadow: none;
+  contain: layout paint style;
+}
+:where(:root[data-ui-theme="analog"]) .ach-card.is-completed {
+  background: #1b221c;
+}
+:where(:root[data-ui-theme="analog"]) .ach-card.is-surging {
+  background: #27211a;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .ach-reward-slot {
+  width: 66px;
+  height: 51px;
+  flex-shrink: 0;
+}
+/* Tier Clearance (non-chip) reward badge uses locked cover plate sprite */
+:where(:root[data-ui-theme="analog"]) .ach-reward-slot .chip-tile:not([data-chip-id]) {
+  background-image: var(--part-socket-locked);
+  text-shadow: 0 1px 2px #000;
+}
+:where(:root[data-ui-theme="analog"]) .ach-card-title {
+  font-family: var(--ui-font);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ebe4d7;
+}
+:where(:root[data-ui-theme="analog"]) .ach-card-desc {
+  color: #b7afa2;
+}
+:where(:root[data-ui-theme="analog"]) .ach-card-reward {
+  color: #8f877b;
+}
+:where(:root[data-ui-theme="analog"]) .ach-progress-track {
+  height: 8px;
+  border-radius: 2px;
+  background: #111315;
+  border: 1px solid #4d443c;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .ach-progress-fill {
+  background: linear-gradient(90deg, #b85d14 0%, #f59e0b 100%);
+}
+:where(:root[data-ui-theme="analog"]) .ach-card.is-completed .ach-progress-fill {
+  background: linear-gradient(90deg, #4b6932 0%, #83a952 100%);
+}
+:where(:root[data-ui-theme="analog"]) .ach-surge-glow {
+  stroke: #f59e0b;
+  filter: none;
+}
+:where(:root[data-ui-theme="analog"]) .ach-progress-text {
+  color: #dfd7c9;
+}
+
+/* Achievement Flyout Toast */
+:where(:root[data-ui-theme="analog"]) .achievement-flyout {
+  border-radius: 0 !important;
+  border: 7px solid transparent !important;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 9px stretch !important;
+  background: #1c1f22 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-icon {
+  position: relative;
+  width: 56px;
+  height: 44px;
+  border-radius: 0;
+  border: none;
+  background: var(--part-socket-locked) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-icon[data-chip-id^='cond_'] {
+  background-image: var(--part-chip-cond);
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-icon[data-chip-id^='act_'] {
+  background-image: var(--part-chip-act);
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-icon[data-chip-id^='mod_'] {
+  background-image: var(--part-chip-mod);
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-icon[data-chip-id^='move_'] {
+  background-image: var(--part-chip-move);
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-icon .chip-plate-img {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 50%;
+  height: 50%;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  filter: none;
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-kicker {
+  color: var(--nixie);
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-title {
+  font-family: var(--ui-font);
+  color: #f0e9dc;
+}
+:where(:root[data-ui-theme="analog"]) .ach-flyout-sub {
+  color: #b7afa2;
+}
+
+/* ============================================================================
+   Left Drawer — Tiers / Ladder Panel (Modular panel-plate & header-plate)
+   ============================================================================ */
+
+:where(:root[data-ui-theme="analog"]) .ladder-panel {
+  padding: 8px 8px 12px;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-content {
+  gap: 8px;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-grid {
+  gap: 8px;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-card {
+  position: relative;
+  border-radius: 0;
+  border: 7px solid transparent;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 9px stretch;
+  background: #1c1f22;
+  padding: 8px 10px;
+  contain: layout paint style;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-card.is-player {
+  background: linear-gradient(180deg, #1d242a 0%, #191c1f 100%);
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-card.is-enemy {
+  background: linear-gradient(180deg, #271e1e 0%, #1b191a 100%);
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-label {
+  font-family: var(--ui-font);
+  color: #a89f92;
+  letter-spacing: 0.08em;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-value {
+  color: #f0e8da;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-delta.is-ahead {
+  color: #a3cf6d;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-cost-delta.is-behind {
+  color: #f08a8a;
+}
+
+:where(:root[data-ui-theme="analog"]) .ladder-status-card {
+  border-radius: 0;
+  border: 7px solid transparent;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 9px stretch;
+  background: #1c1f22;
+  padding: 8px 10px;
+  contain: layout paint style;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-status-peak {
+  color: var(--nixie-hot);
+}
+:where(:root[data-ui-theme="analog"]) .ladder-inspect-btn {
+  border-radius: 2px;
+  border: 1px solid #7d473d;
+  background: linear-gradient(180deg, #4b2522 0%, #291514 100%);
+  color: #ffd7d2;
+  font-family: var(--ui-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-inspect-btn:hover {
+  border-color: #c26a58;
+  background: linear-gradient(180deg, #632f2a 0%, #381b19 100%);
+}
+
+:where(:root[data-ui-theme="analog"]) .ladder-section-title {
+  margin-top: 2px;
+  padding: 5px 26px;
+  border: 5px solid transparent;
+  border-image: var(--part-header-plate) 12 46 12 46 fill / 5px 20px 5px 20px stretch;
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ded6c8;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.85);
+}
+
+:where(:root[data-ui-theme="analog"]) .ladder-tiers-list {
+  gap: 4px;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-tier-row {
+  border-radius: 2px;
+  border: 1px solid #3b3631;
+  border-top-color: #4c453e;
+  border-bottom-color: #121416;
+  background: #1c1e21;
+  padding: 5px 9px;
+  contain: layout paint style;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-tier-row.is-current {
+  border-color: #c97b2c;
+  background: #29221a;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-tier-row.is-cleared {
+  border-color: #4c5e3a;
+  background: #1d221c;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-tier-num {
+  color: #d6cfc2;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-tier-row.is-current .ladder-tier-num {
+  color: var(--nixie-hot);
+}
+:where(:root[data-ui-theme="analog"]) .ladder-tier-cost {
+  color: #9e9589;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-step-pip {
+  border-radius: 2px;
+  border: 1px solid #3f3a34;
+  background: #151719;
+  color: #6e685f;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-step-pip.is-done {
+  border-color: #5f7a41;
+  background: rgba(92, 122, 58, 0.28);
+  color: #c4e39e;
+}
+:where(:root[data-ui-theme="analog"]) .ladder-step-pip.is-active {
+  border-color: #d9822b;
+  background: rgba(217, 130, 43, 0.28);
+  color: var(--nixie-hot);
+}
+:where(:root[data-ui-theme="analog"]) .ladder-step-pip.is-reached {
+  border-color: #7d5b34;
+  background: rgba(152, 102, 42, 0.22);
+  color: #e6c48c;
+}
+
+/* ============================================================================
+   Floating Overlays: Drag Ghost, Tooltip, Context Menu, Info & Enemy Modals
+   ============================================================================ */
+
+:where(:root[data-ui-theme="analog"]) .chip-drag-ghost {
+  width: 68px;
+  height: 53px;
+  filter: none;
+}
+
+:where(:root[data-ui-theme="analog"]) .chip-tooltip,
+:where(:root[data-ui-theme="analog"]) .chip-context-menu {
+  border-radius: 0;
+  border: 7px solid transparent;
+  border-image: var(--part-panel-plate) 32 32 32 32 / 9px stretch;
+  background: #1b1e21;
   backdrop-filter: none;
   box-shadow: none;
 }
-:where(:root[data-ui-theme="analog"]) .chip-info-header, :where(:root[data-ui-theme="analog"]) .enemy-modal-header {
-  border-bottom: 1px solid #4d4036;
+:where(:root[data-ui-theme="analog"]) .chip-tooltip-name {
+  font-family: var(--ui-font);
+  color: #f0e8da;
 }
+:where(:root[data-ui-theme="analog"]) .chip-tooltip-desc {
+  color: #bfb7aa;
+}
+:where(:root[data-ui-theme="analog"]) .ctx-menu-btn {
+  border-radius: 2px;
+  color: #e4ddd0;
+}
+:where(:root[data-ui-theme="analog"]) .ctx-menu-btn:hover:not(:disabled) {
+  background: rgba(214, 130, 44, 0.18);
+  border-color: #b57330;
+  color: var(--nixie-hot);
+}
+:where(:root[data-ui-theme="analog"]) .ctx-menu-btn.is-accent:not(:disabled) {
+  color: var(--nixie-hot);
+}
+:where(:root[data-ui-theme="analog"]) .ctx-menu-btn.is-danger:hover:not(:disabled) {
+  background: rgba(178, 56, 52, 0.26);
+  border-color: #b5544d;
+  color: #ffd7d2;
+}
+
+/* Chip Info Modal, Confirm Modal, Enemy Brain Modal, Settings Popover */
+:where(:root[data-ui-theme="analog"]) .chip-info-backdrop,
+:where(:root[data-ui-theme="analog"]) .enemy-brain-modal-backdrop {
+  backdrop-filter: none;
+  background: rgba(8, 10, 12, 0.72);
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-modal,
+:where(:root[data-ui-theme="analog"]) .enemy-brain-modal,
+:where(:root[data-ui-theme="analog"]) .mobile-menu-popover {
+  border-radius: 0;
+  border: 11px solid transparent;
+  border-image: var(--part-drawer-frame) 54 / 13px stretch;
+  background: linear-gradient(180deg, #212427 0%, #16181b 100%);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-header,
+:where(:root[data-ui-theme="analog"]) .enemy-modal-header {
+  padding: 6px 22px 6px 26px;
+  border: 5px solid transparent;
+  border-image: var(--part-header-plate) 12 46 12 46 fill / 5px 20px 5px 20px stretch;
+  background: transparent;
+}
+:where(:root[data-ui-theme="analog"]) .drawer-title,
 :where(:root[data-ui-theme="analog"]) .enemy-modal-title {
   font-family: var(--display);
   font-weight: 400;
   color: var(--nixie-hot);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-:where(:root[data-ui-theme="analog"]) .achievement-card, :where(:root[data-ui-theme="analog"]) .ladder-tier-card, :where(:root[data-ui-theme="analog"]) .ladder-summary-card, :where(:root[data-ui-theme="analog"]) .achievement-flyout {
-  border-radius: 4px !important;
-  border-color: #52463d !important;
-  background: linear-gradient(180deg, #272729, #17181b) !important;
-  backdrop-filter: none !important;
-}
-:where(:root[data-ui-theme="analog"]) .shop-owned-badge {
+:where(:root[data-ui-theme="analog"]) .drawer-close-btn,
+:where(:root[data-ui-theme="analog"]) .enemy-modal-close {
   border-radius: 2px;
-  background: #22201e;
-  border: 1px solid #c87b1e;
+  border: 1px solid #594b40;
+  background: linear-gradient(180deg, #3a3836, #202124);
+  color: var(--text-dim);
+}
+:where(:root[data-ui-theme="analog"]) .drawer-close-btn:hover,
+:where(:root[data-ui-theme="analog"]) .enemy-modal-close:hover {
+  border-color: #c87b1e;
+  color: var(--nixie-hot);
+  background: #362518;
+}
+
+/* Chip Info Modal Hero Cartridge */
+:where(:root[data-ui-theme="analog"]) .chip-info-icon {
+  position: relative;
+  width: 74px;
+  height: 57px;
+  border-radius: 0;
+  border: none;
+  background: var(--part-chip-move) center / contain no-repeat;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-icon[data-chip-id^='cond_'] {
+  background-image: var(--part-chip-cond);
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-icon[data-chip-id^='act_'] {
+  background-image: var(--part-chip-act);
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-icon[data-chip-id^='mod_'] {
+  background-image: var(--part-chip-mod);
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-icon[data-chip-id^='move_'] {
+  background-image: var(--part-chip-move);
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-icon .chip-plate-img {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 50%;
+  height: 50%;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  filter: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-name {
+  font-family: var(--ui-font);
+  color: #f0e8da;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-badge {
+  border-radius: 2px;
+  border-color: #4f463e;
+  background: #17191c;
+  color: #c7bfb2;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-stats,
+:where(:root[data-ui-theme="analog"]) .chip-info-desc {
+  border-radius: 3px;
+  border: 1px solid #3c3631;
+  background: #15171a;
+  color: #cec6b8;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-upgrade-box {
+  border-radius: 3px;
+  border-color: #7d5428;
+  background: rgba(124, 72, 22, 0.16);
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-upgrade-box.is-actionable:not(:disabled) {
+  border-color: #d9822b;
+  background: rgba(154, 88, 24, 0.24);
+  box-shadow: none;
+}
+:where(:root[data-ui-theme="analog"]) .chip-info-upgrade-btn {
+  border-radius: 3px;
+  border-color: #d9822b;
+  background: linear-gradient(180deg, #5c3715 0%, #34200d 100%);
   color: var(--nixie-hot);
 }
-:where(:root[data-ui-theme="analog"]) .onboarding-inline-hint, :where(:root[data-ui-theme="analog"]) .brain-onboarding-banner {
-  border-radius: 4px !important;
-  border-color: #c87b1e !important;
-  background: linear-gradient(180deg, rgba(94, 56, 20, 0.85), rgba(46, 28, 12, 0.92)) !important;
-  color: var(--nixie-hot) !important;
+:where(:root[data-ui-theme="analog"]) .chip-info-close-btn {
+  border-radius: 3px;
+  border-color: #544b42;
+  background: linear-gradient(180deg, #32302e 0%, #1d1e20 100%);
+  color: #dfd8cb;
+}
+
+/* Enemy Brain Read-Only Modal Internals */
+:where(:root[data-ui-theme="analog"]) .enemy-modal-meta-bar,
+:where(:root[data-ui-theme="analog"]) .enemy-modal-movement-row,
+:where(:root[data-ui-theme="analog"]) .enemy-cell-card,
+:where(:root[data-ui-theme="analog"]) .enemy-modal-detail {
+  border-radius: 3px;
+  border: 1px solid #3f3934;
+  background: #191c1f;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-chip-pill {
+  border-radius: 2px;
+  border: 1px solid #4a433c;
+  background: #232528;
+  color: #e4ddd0;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-chip-pill.kind-condition {
+  border-left: 3px solid #c97d28;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-chip-pill.kind-action {
+  border-left: 3px solid #3a75a8;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-chip-pill.kind-modifier {
+  border-left: 3px solid #6b8547;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-chip-pill.kind-movement {
+  border-left: 3px solid #96573b;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-chip-icon .chip-plate-img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  background: #a49e93;
+  border-radius: 2px;
+  padding: 1px;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-meta-badge {
+  border-radius: 2px;
+  background: #262523;
+  border: 1px solid #4d453d;
+  color: #dfd7c9;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-meta-badge.is-tier {
+  border-color: #6b543c;
+  color: var(--nixie-hot);
 }

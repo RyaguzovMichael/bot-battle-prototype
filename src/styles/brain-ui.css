@@ -689,6 +689,11 @@
   padding-right: 18px;
 }
 
+.brain-col-arrow,
+.brain-wire-bridge {
+  display: none;
+}
+
 .brain-cells-list {
   flex: 1;
   min-height: 0;

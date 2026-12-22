@@ -112,6 +112,10 @@ interface CellCardHandle {
   surgeHeadEl: HTMLElement;
   statsEl: HTMLElement | null;
   conditionTiles: (HTMLElement | null)[];
+  conditionReadyCache: boolean[];
+  lastAnyCondReady: boolean;
+  lastCdWidth: string;
+  lastOnCd: boolean;
   surgeStartMs: number | null;
   surgeDurationMs: number;
   hadSurgeForCurrentCd: boolean;
@@ -614,7 +618,7 @@ export class BrainUi {
       : t('achievements.rewardShop');
 
     this.achFlyoutEl.innerHTML = `
-      <div class="ach-flyout-icon" data-grade="${def.grade}">
+      <div class="ach-flyout-icon" data-grade="${def.grade}" data-chip-id="${this.activeFlyout.rewardChipId}">
         ${buildChipIconMarkup(this.activeFlyout.rewardChipId)}
       </div>
       <div class="ach-flyout-text">
@@ -896,7 +900,7 @@ export class BrainUi {
     let rightInset = 0;
     if (this.brainOpen) {
       if (isAnalog) {
-        const drawerW = Math.min(560, Math.max(0, window.innerWidth - 52));
+        const drawerW = Math.min(604, Math.max(0, window.innerWidth - 52));
         leftInset = Math.ceil(drawerW + 44);
       } else {
         const rect = this.brainDrawer.getBoundingClientRect();
@@ -1321,7 +1325,21 @@ export class BrainUi {
       }
     }
 
-    rowEl.append(condGroup, actGroup, modGroup);
+    const makeWireBridge = (kind: 'cond-act' | 'act-mod'): HTMLElement => {
+      const bridge = document.createElement('div');
+      bridge.className = `brain-wire-bridge is-${kind}`;
+      bridge.setAttribute('aria-hidden', 'true');
+      bridge.innerHTML = '<span class="wire-led wire-led-l"></span><span class="wire-led wire-led-r"></span>';
+      return bridge;
+    };
+
+    rowEl.append(
+      condGroup,
+      makeWireBridge('cond-act'),
+      actGroup,
+      makeWireBridge('act-mod'),
+      modGroup,
+    );
     cardEl.append(cdEl, surgeEl, rowEl);
 
     let statsEl: HTMLElement | null = null;
@@ -1399,6 +1417,10 @@ export class BrainUi {
       surgeHeadEl,
       statsEl,
       conditionTiles,
+      conditionReadyCache: conditionTiles.map(() => false),
+      lastAnyCondReady: false,
+      lastCdWidth: '0%',
+      lastOnCd: false,
       surgeStartMs: null,
       surgeDurationMs: 180,
       hadSurgeForCurrentCd: false,
@@ -2485,7 +2507,7 @@ export class BrainUi {
       </div>
       <div class="chip-info-body">
         <div class="chip-info-hero">
-          <div class="chip-info-icon" data-grade="${def.grade}">
+          <div class="chip-info-icon" data-grade="${def.grade}" data-chip-id="${chipId}">
             ${buildChipIconMarkup(chipId)}
           </div>
           <div class="chip-info-title-wrap">
@@ -2592,7 +2614,7 @@ export class BrainUi {
       </div>
       <div class="chip-info-body">
         <div class="chip-info-hero">
-          <div class="chip-info-icon" data-grade="${def.grade}">
+          <div class="chip-info-icon" data-grade="${def.grade}" data-chip-id="${chipId}">
             ${buildChipIconMarkup(chipId)}
           </div>
           <div class="chip-info-title-wrap">
@@ -2856,7 +2878,7 @@ export class BrainUi {
       </div>
       <div class="chip-info-body">
         <div class="chip-info-hero">
-          <div class="chip-info-icon" data-grade="${def.grade}">
+          <div class="chip-info-icon" data-grade="${def.grade}" data-chip-id="${chipId}">
             ${buildChipIconMarkup(chipId)}
           </div>
           <div class="chip-info-title-wrap">
@@ -3054,11 +3076,20 @@ export class BrainUi {
       const handle = this.cellCards[i];
       const rt = runtimes[i];
 
+      let anyCondReady = false;
       for (let s = 0; s < handle.conditionTiles.length; s++) {
         const tileEl = handle.conditionTiles[s];
         if (!tileEl) continue;
         const ready = rt?.conditionSocketReady[s] === true;
-        tileEl.classList.toggle('is-cond-ready', ready);
+        if (ready) anyCondReady = true;
+        if (handle.conditionReadyCache[s] !== ready) {
+          handle.conditionReadyCache[s] = ready;
+          tileEl.classList.toggle('is-cond-ready', ready);
+        }
+      }
+      if (handle.lastAnyCondReady !== anyCondReady) {
+        handle.lastAnyCondReady = anyCondReady;
+        handle.cardEl.classList.toggle('has-cond-ready', anyCondReady);
       }
 
       if (handle.surgeStartMs !== null) {
@@ -3066,10 +3097,17 @@ export class BrainUi {
         if (elapsed < handle.surgeDurationMs) {
           const rawP = clamp(elapsed / handle.surgeDurationMs, 0, 1);
           const easedP = 1 - (1 - rawP) * (1 - rawP);
+          const pctStr = `${(easedP * 100).toFixed(1)}%`;
           handle.cardEl.classList.add('is-surging');
-          handle.cardEl.classList.remove('is-on-cooldown');
-          handle.surgeHeadEl.style.left = `${(easedP * 100).toFixed(1)}%`;
-          handle.cdEl.style.width = `${(easedP * 100).toFixed(1)}%`;
+          if (handle.lastOnCd) {
+            handle.lastOnCd = false;
+            handle.cardEl.classList.remove('is-on-cooldown');
+          }
+          handle.surgeHeadEl.style.left = pctStr;
+          if (handle.lastCdWidth !== pctStr) {
+            handle.lastCdWidth = pctStr;
+            handle.cdEl.style.width = pctStr;
+          }
           continue;
         }
         handle.surgeStartMs = null;
@@ -3078,14 +3116,27 @@ export class BrainUi {
 
       if (!rt || rt.cooldownRemaining <= 0.001 || rt.cooldownTotal <= 0) {
         handle.hadSurgeForCurrentCd = false;
-        handle.cardEl.classList.remove('is-on-cooldown');
-        handle.cdEl.style.width = '0%';
+        if (handle.lastOnCd) {
+          handle.lastOnCd = false;
+          handle.cardEl.classList.remove('is-on-cooldown');
+        }
+        if (handle.lastCdWidth !== '0%') {
+          handle.lastCdWidth = '0%';
+          handle.cdEl.style.width = '0%';
+        }
       } else {
         const surgeSec = handle.hadSurgeForCurrentCd ? handle.surgeDurationMs / 1000 : 0;
         const wipeTotal = Math.max(0.05, rt.cooldownTotal - surgeSec);
         const ratio = clamp(rt.cooldownRemaining / wipeTotal, 0, 1);
-        handle.cardEl.classList.add('is-on-cooldown');
-        handle.cdEl.style.width = `${(ratio * 100).toFixed(1)}%`;
+        const pctStr = `${(ratio * 100).toFixed(1)}%`;
+        if (!handle.lastOnCd) {
+          handle.lastOnCd = true;
+          handle.cardEl.classList.add('is-on-cooldown');
+        }
+        if (handle.lastCdWidth !== pctStr) {
+          handle.lastCdWidth = pctStr;
+          handle.cdEl.style.width = pctStr;
+        }
       }
     }
   }
