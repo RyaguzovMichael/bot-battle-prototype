@@ -83,6 +83,9 @@ export interface FighterVisual {
   rightHandVy: number;
   ringOutFall: number;
   footStride: number;
+  footPhase: number;
+  footSpeed: number;
+  footYaw: number;
   damageSmokeTimer: number;
   skidTimer: number;
   godSparkTimer: number;
@@ -109,7 +112,7 @@ const SCRAP_PART_KINDS: readonly ScrapPartKind[] = [
   'plate',
 ];
 
-function createFighterVisual(): FighterVisual {
+function createFighterVisual(id: FighterId): FighterVisual {
   return {
     headOffX: 0,
     headOffY: 0,
@@ -130,6 +133,9 @@ function createFighterVisual(): FighterVisual {
     rightHandVy: 0,
     ringOutFall: 0,
     footStride: 0,
+    footPhase: id === 'blue' ? 0 : Math.PI * 0.5,
+    footSpeed: 0,
+    footYaw: 0,
     damageSmokeTimer: 0,
     skidTimer: 0,
     godSparkTimer: 0,
@@ -144,6 +150,17 @@ function createFighterVisual(): FighterVisual {
 }
 
 const STUN_VISUAL_MIN_HITSTUN = 0.35;
+
+const FOOT_FULL_STRIDE_SPEED = 60;
+const FOOT_MAX_WALK_SPEED = 195;
+const FOOT_SPEED_SMOOTH_RATE = 8.0;
+const FOOT_STRIDE_SMOOTH_RATE = 9.0;
+const FOOT_YAW_SMOOTH_RATE = 5.5;
+const FOOT_PHASE_PER_PX = 0.082;
+const FOOT_MAX_YAW = 0.2;
+const FOOT_MAX_STRIDE_AMP = 9.5;
+const FOOT_HIP_OFFSET_Y = 8;
+const FOOT_SKID_MIN_HITSTUN = 0.2;
 
 /**
  * Returns optic glow power in [0, 1] during stun:
@@ -197,8 +214,8 @@ const COMBAT_DEBRIS_KINDS: readonly ScrapPartKind[] = ['bolt', 'plate', 'shard',
 export class FighterRenderer {
   private sprites = new BotSpriteAtlas();
   private visuals: Record<FighterId, FighterVisual> = {
-    blue: createFighterVisual(),
-    red: createFighterVisual(),
+    blue: createFighterVisual('blue'),
+    red: createFighterVisual('red'),
   };
   private dashTrailAccum: Record<FighterId, number> = { blue: 0, red: 0 };
   private scrapParts: ScrapPart[] = [];
@@ -220,8 +237,8 @@ export class FighterRenderer {
   }
 
   reset(): void {
-    this.visuals.blue = createFighterVisual();
-    this.visuals.red = createFighterVisual();
+    this.visuals.blue = createFighterVisual('blue');
+    this.visuals.red = createFighterVisual('red');
     this.dashTrailAccum = { blue: 0, red: 0 };
     this.scrapParts = [];
   }
@@ -244,7 +261,7 @@ export class FighterRenderer {
   }
 
   resetFighter(id: FighterId): void {
-    this.visuals[id] = createFighterVisual();
+    this.visuals[id] = createFighterVisual(id);
     this.dashTrailAccum[id] = 0;
   }
 
@@ -639,10 +656,38 @@ export class FighterRenderer {
     [v.handBounce, v.handBounceVel] = stepSpring(v.handBounce, v.handBounceVel, 0, 320, 26, dt);
     v.handBounce = clamp(v.handBounce, -60, 60);
 
-    const targetStride = f.speed > 8.5 ? 1 : 0;
-    v.footStride += (targetStride - v.footStride) * (1 - Math.exp(-14 * dt));
+    const isDashing = f.action === 'dash' && f.actionPhase === 'active';
+    const isSkidding = v.stunActive || f.hitstun >= FOOT_SKID_MIN_HITSTUN;
+    const isWalking =
+      !f.ringOut &&
+      f.dropTimer <= 0 &&
+      !isSkidding &&
+      !isDashing &&
+      !celebrating &&
+      f.hp > 0;
 
-    if (f.action === 'dash' && f.actionPhase === 'active') {
+    const rawSpeed = isWalking ? Math.hypot(f.vx, f.vy) : 0;
+    const targetFootSpeed = Math.min(rawSpeed, FOOT_MAX_WALK_SPEED);
+    v.footSpeed += (targetFootSpeed - v.footSpeed) * (1 - Math.exp(-FOOT_SPEED_SMOOTH_RATE * dt));
+
+    const strideNorm = clamp((v.footSpeed - 8) / (FOOT_FULL_STRIDE_SPEED - 8), 0, 1);
+    const targetStride = strideNorm * strideNorm * (3 - 2 * strideNorm);
+    v.footStride += (targetStride - v.footStride) * (1 - Math.exp(-FOOT_STRIDE_SMOOTH_RATE * dt));
+
+    if (v.footSpeed > 6) {
+      v.footPhase += v.footSpeed * FOOT_PHASE_PER_PX * dt;
+      if (v.footPhase > Math.PI * 200) {
+        v.footPhase -= Math.PI * 200;
+      }
+    }
+
+    const cosLook = Math.cos(f.lookAngle);
+    const sinLook = Math.sin(f.lookAngle);
+    const localSide = isWalking ? -f.vx * sinLook + f.vy * cosLook : 0;
+    const targetFootYaw = clamp(localSide / 150, -1, 1) * FOOT_MAX_YAW;
+    v.footYaw += (targetFootYaw - v.footYaw) * (1 - Math.exp(-FOOT_YAW_SMOOTH_RATE * dt));
+
+    if (isDashing) {
       this.dashTrailAccum[f.id] += dt;
       if (this.dashTrailAccum[f.id] >= 0.045) {
         this.dashTrailAccum[f.id] = 0;
@@ -884,19 +929,20 @@ export class FighterRenderer {
       ctx.scale(celebBodyScale, celebBodyScale);
     }
 
-    // 1. Semicircular feet moving in antiphase along moveAngle
+    // 1. Semicircular feet moving smoothly in antiphase, anchored to chassis hips
     ctx.save();
-    ctx.rotate(f.moveAngle);
-    const stepAmp = 8.5 * v.footStride;
-    const leftFootFwd = Math.sin(f.stepPhase) * stepAmp;
-    const rightFootFwd = Math.sin(f.stepPhase + Math.PI) * stepAmp;
+    ctx.rotate(f.lookAngle);
+    const stepAmp = FOOT_MAX_STRIDE_AMP * v.footStride;
+    const leftFootFwd = Math.sin(v.footPhase) * stepAmp;
+    const rightFootFwd = -leftFootFwd;
 
     for (const [fx, fy] of [
-      [leftFootFwd, -9],
-      [rightFootFwd, 9],
+      [leftFootFwd, -FOOT_HIP_OFFSET_Y],
+      [rightFootFwd, FOOT_HIP_OFFSET_Y],
     ]) {
       ctx.save();
       ctx.translate(fx, fy);
+      ctx.rotate(v.footYaw);
       if (!this.sprites.drawPart(ctx, f.id, 'foot', spriteMode)) {
         ctx.fillStyle = footColor;
         ctx.strokeStyle = PALETTE.stroke;
