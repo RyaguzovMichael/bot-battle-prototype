@@ -47,6 +47,10 @@ if (!canvas) {
 
 initUiTheme();
 
+document.addEventListener('selectstart', (e) => {
+  e.preventDefault();
+});
+
 const renderer = new Renderer(canvas);
 const input = new InputController();
 const sound = new SoundEngine();
