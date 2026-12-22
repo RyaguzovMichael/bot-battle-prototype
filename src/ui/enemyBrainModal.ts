@@ -133,8 +133,7 @@ export class EnemyBrainModal {
 
   private updateTriggerBadge(): void {
     const e = this.currentEnemy;
-    const strengthShort = this.getStrengthLabel(e.strength);
-    this.triggerTierEl.textContent = `T${e.tier} · ${strengthShort} · ${e.cost} CR`;
+    this.triggerTierEl.textContent = `T${e.tier} · ${e.cost} CR`;
     this.triggerBtn.dataset.strength = e.strength;
   }
 

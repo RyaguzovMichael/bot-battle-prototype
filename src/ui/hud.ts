@@ -21,6 +21,8 @@ interface HpBarHandle {
   blocks: HTMLElement[];
   states: BlockState[];
   lightningTimer: number | null;
+  cascadeTimers: number[];
+  ringOutLock: boolean;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -49,6 +51,32 @@ function createCrackSvg(): SVGSVGElement {
   brightEdge.setAttribute('stroke-linejoin', 'round');
 
   svg.append(darkCrack, brightEdge);
+  return svg;
+}
+
+function createBulbArcSvg(variant: number): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'hp-bulb-arc');
+  svg.setAttribute('viewBox', '0 0 28 46');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const variants = [
+    'M 14 45 L 10 35 L 18 28 L 9 19 L 17 11 L 13 3 M 18 28 L 24 23 M 9 19 L 4 14',
+    'M 14 45 L 19 36 L 10 27 L 19 18 L 11 10 L 15 3 M 10 27 L 4 22 M 19 18 L 24 13',
+    'M 14 45 L 11 37 L 17 29 L 12 21 L 19 12 L 13 3 M 17 29 L 23 25 M 12 21 L 5 17',
+  ];
+  const pathData = variants[variant % variants.length];
+
+  const glow = document.createElementNS(SVG_NS, 'path');
+  glow.setAttribute('class', 'hp-bulb-arc-glow');
+  glow.setAttribute('d', pathData);
+
+  const core = document.createElementNS(SVG_NS, 'path');
+  core.setAttribute('class', 'hp-bulb-arc-core');
+  core.setAttribute('d', pathData);
+
+  svg.append(glow, core);
   return svg;
 }
 
@@ -258,6 +286,7 @@ export class Hud {
   setUiTheme(theme: UiTheme): void {
     this.uiTheme = theme;
     this.applyTimerMode(theme);
+    this.clearElectrocution();
   }
 
   private applyTimerMode(theme: UiTheme): void {
@@ -353,6 +382,7 @@ export class Hud {
       body.append(filament);
 
       const crack = createCrackSvg();
+      const bulbArc = createBulbArcSvg(i);
 
       const shard1 = document.createElement('div');
       shard1.className = 'hp-shard hp-shard-1';
@@ -361,7 +391,7 @@ export class Hud {
       const shard3 = document.createElement('div');
       shard3.className = 'hp-shard hp-shard-3';
 
-      shell.append(socket, body, crack, shard1, shard2, shard3);
+      shell.append(socket, body, crack, bulbArc, shard1, shard2, shard3);
       block.append(shell);
       container.append(block);
 
@@ -371,13 +401,37 @@ export class Hud {
 
     container.append(createLightningSvg());
 
-    return { container, blocks, states, lightningTimer: null };
+    return {
+      container,
+      blocks,
+      states,
+      lightningTimer: null,
+      cascadeTimers: [],
+      ringOutLock: false,
+    };
+  }
+
+  private clearBarTimers(bar: HpBarHandle): void {
+    if (bar.lightningTimer !== null) {
+      window.clearTimeout(bar.lightningTimer);
+      bar.lightningTimer = null;
+    }
+    for (const timerId of bar.cascadeTimers) {
+      window.clearTimeout(timerId);
+    }
+    bar.cascadeTimers.length = 0;
+    bar.container.classList.remove('is-electrocuted');
+    for (const el of bar.blocks) {
+      el.classList.remove('is-zapping');
+    }
   }
 
   ingestEvents(events: SimEvent[]): void {
+    const hasGodEnemyRespawn = events.some((e) => e.type === 'god_enemy_respawn');
     for (const ev of events) {
       if (ev.type === 'ring_out') {
-        this.triggerRimLightning(ev.loser);
+        const autoReleaseMs = ev.loser === 'red' && hasGodEnemyRespawn ? 520 : null;
+        this.triggerRimLightning(ev.loser, autoReleaseMs);
       } else if (ev.type === 'energy_gain') {
         this.triggerEnergySurge(ev.source === 'round_win');
       }
@@ -406,14 +460,64 @@ export class Hud {
     );
   }
 
-  triggerRimLightning(fighter: FighterId): void {
+  triggerRimLightning(fighter: FighterId, autoReleaseMs: number | null = null): void {
     const bar = this.hpBars[fighter];
-    if (bar.lightningTimer !== null) {
-      window.clearTimeout(bar.lightningTimer);
-      bar.lightningTimer = null;
+    this.clearBarTimers(bar);
+
+    if (this.uiTheme === 'analog') {
+      bar.ringOutLock = true;
+      const fast = autoReleaseMs !== null;
+      const liveStepMs = fast ? 72 : 132;
+      const deadStepMs = fast ? 36 : 56;
+      const popDelayMs = fast ? 52 : 95;
+      const arcDurMs = fast ? 115 : 195;
+
+      let cursorMs = 0;
+      for (let i = HP_BLOCKS - 1; i >= 0; i--) {
+        const idx = i;
+        const wasAlive = bar.states[idx] !== 'broken';
+        const startAt = cursorMs;
+
+        bar.cascadeTimers.push(
+          window.setTimeout(() => {
+            const el = bar.blocks[idx];
+            el.classList.remove('is-zapping');
+            void el.offsetWidth;
+            el.classList.add('is-zapping');
+          }, startAt),
+        );
+
+        if (wasAlive) {
+          bar.cascadeTimers.push(
+            window.setTimeout(() => {
+              const el = bar.blocks[idx];
+              el.dataset.state = 'broken';
+              bar.states[idx] = 'broken';
+              el.classList.remove('just-cracked', 'just-broken');
+              void el.offsetWidth;
+              el.classList.add('just-broken');
+            }, startAt + popDelayMs),
+          );
+        }
+
+        bar.cascadeTimers.push(
+          window.setTimeout(() => {
+            bar.blocks[idx].classList.remove('is-zapping');
+          }, startAt + (wasAlive ? arcDurMs : Math.round(arcDurMs * 0.62))),
+        );
+
+        cursorMs += wasAlive ? liveStepMs : deadStepMs;
+      }
+
+      if (autoReleaseMs !== null) {
+        bar.lightningTimer = window.setTimeout(() => {
+          bar.ringOutLock = false;
+          bar.lightningTimer = null;
+        }, Math.max(autoReleaseMs, cursorMs + 40));
+      }
+      return;
     }
 
-    bar.container.classList.remove('is-electrocuted');
     void bar.container.offsetWidth;
     bar.container.classList.add('is-electrocuted');
 
@@ -426,11 +530,8 @@ export class Hud {
   clearElectrocution(): void {
     for (const id of ['blue', 'red'] as const) {
       const bar = this.hpBars[id];
-      if (bar.lightningTimer !== null) {
-        window.clearTimeout(bar.lightningTimer);
-        bar.lightningTimer = null;
-      }
-      bar.container.classList.remove('is-electrocuted');
+      this.clearBarTimers(bar);
+      bar.ringOutLock = false;
     }
   }
 
@@ -443,11 +544,8 @@ export class Hud {
 
     for (const id of ['blue', 'red'] as const) {
       const bar = this.hpBars[id];
-      if (bar.lightningTimer !== null) {
-        window.clearTimeout(bar.lightningTimer);
-        bar.lightningTimer = null;
-      }
-      bar.container.classList.remove('is-electrocuted');
+      this.clearBarTimers(bar);
+      bar.ringOutLock = false;
       for (let i = 0; i < bar.blocks.length; i++) {
         bar.blocks[i].classList.remove('just-cracked', 'just-broken');
         bar.blocks[i].dataset.state = 'intact';
@@ -458,6 +556,7 @@ export class Hud {
 
   private updateHpBar(id: FighterId, hp: number): void {
     const bar = this.hpBars[id];
+    if (bar.ringOutLock) return;
     for (let i = 0; i < HP_BLOCKS; i++) {
       const blockHp = clamp(hp - i * HP_PER_BLOCK, 0, HP_PER_BLOCK);
       const nextState: BlockState =

@@ -602,6 +602,9 @@ html[data-ui-theme="classic"], :where(:root[data-ui-theme="classic"]) body {
 :where(:root[data-ui-theme="classic"]) .hp-block[data-state='cracked'] .hp-block-crack {
   opacity: 1;
 }
+:where(:root[data-ui-theme="classic"]) .hp-bulb-arc {
+  display: none;
+}
 :where(:root[data-ui-theme="classic"]) .hp-block.just-cracked .hp-block-shell {
   animation: hp-crack-jolt-classic 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }

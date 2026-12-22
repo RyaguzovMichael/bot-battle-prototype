@@ -58,18 +58,80 @@
 }
 :where(:root[data-ui-theme="analog"]) .player-brain-cost-badge,
 :where(:root[data-ui-theme="analog"]) .enemy-brain-btn {
+  position: absolute;
+  top: 10.6%;
+  width: 34.4%;
+  height: 18.2%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 5px;
   border-radius: 3px;
-  border: 1px solid #594b40;
-  background: linear-gradient(180deg, #2d2b29 0%, #17181b 100%);
-  box-shadow: none;
-  color: var(--text);
+  border: 1px solid rgba(28, 20, 14, 0.92);
+  background: linear-gradient(180deg, rgba(16, 18, 22, 0.88) 0%, rgba(10, 12, 15, 0.94) 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  font-family: var(--mono);
+  font-size: clamp(7px, 0.85vw, 9.5px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: #e8e0cf;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  transition: transform 70ms ease, border-color 110ms ease, background 110ms ease, color 110ms ease;
+}
+:where(:root[data-ui-theme="analog"]) .player-brain-cost-badge {
+  left: 50.8%;
+  color: #d6f3ff;
+}
+:where(:root[data-ui-theme="analog"]) .player-brain-cost-badge svg,
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }
 :where(:root[data-ui-theme="analog"]) .player-brain-cost-badge svg {
   color: #5cd3ff;
 }
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn {
+  left: auto;
+  right: 50.8%;
+  border-color: rgba(168, 120, 74, 0.65);
+  background: linear-gradient(180deg, rgba(44, 28, 24, 0.92) 0%, rgba(22, 14, 14, 0.96) 100%);
+  color: #fde6cc;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[hidden] {
+  display: none;
+}
 :where(:root[data-ui-theme="analog"]) .enemy-brain-btn:hover {
-  border-color: #a87b54;
-  background: linear-gradient(180deg, #3f2f2b 0%, #201818 100%);
+  border-color: #eab06d;
+  background: linear-gradient(180deg, rgba(68, 38, 30, 0.96) 0%, rgba(34, 18, 16, 0.98) 100%);
+  transform: none;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn:active {
+  transform: translate3d(0, 1px, 0);
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[data-strength='weak'] {
+  border-color: rgba(110, 214, 145, 0.65);
+  color: #c8f5d6;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[data-strength='weak'] svg {
+  color: #6ee799;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[data-strength='medium'] {
+  border-color: rgba(245, 178, 72, 0.72);
+  color: #ffe4a8;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[data-strength='medium'] svg {
+  color: #fbbf24;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[data-strength='strong'] {
+  border-color: rgba(255, 92, 108, 0.78);
+  color: #ffd4d8;
+}
+:where(:root[data-ui-theme="analog"]) .enemy-brain-btn[data-strength='strong'] svg {
+  color: #ff5c6c;
 }
 :where(:root[data-ui-theme="analog"]) .enemy-ladder-dot {
   border-radius: 50% !important;
@@ -131,6 +193,7 @@
 :where(:root[data-ui-theme="analog"]) .right-nav-rail {
   left: auto;
   right: 0;
+  top: 154px;
   align-items: flex-end;
   transform: translate3d(0, 0, 0);
 }
@@ -309,6 +372,7 @@
   transform: translate3d(-100%, 0, 0);
 }
 :where(:root[data-ui-theme="analog"]) .right-drawer {
+  top: 152px;
   right: 0;
   border-width: 12px 6px 12px 12px;
   border-image-width: 14px 8px 14px 14px;
