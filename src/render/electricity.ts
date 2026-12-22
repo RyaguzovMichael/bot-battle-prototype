@@ -39,8 +39,6 @@ interface BlockLightningArc {
 const RIM_SEGMENTS = SCENE_CONFIG.rimSegments;
 const RIM_SEGMENT_GAP = SCENE_CONFIG.rimSegmentGap;
 const RIM_ARC_STEPS = SCENE_CONFIG.rimArcSteps;
-const GENERATOR_X = SCENE_CONFIG.generatorX;
-const GENERATOR_Y = SCENE_CONFIG.generatorY;
 
 /**
  * Draws a crisp two-pass electric zigzag polyline (soft outer glow + white-hot core).
@@ -113,7 +111,6 @@ export function drawLightningBolt(
  * Centralized electricity & lightning rendering for the entire game:
  * - Arena neon rim tubes and segment-bound arcs (calm, tremor, danger, God Mode)
  * - Reaching electric tendrils from rim toward endangered fighters
- * - Generator power cable surge & tether during God Mode
  * - Fighter body halo, God Mode arm/chassis tendrils, and rim electrocution bolts
  * - God Mode activation convergence & block counter-shock arcs
  */
@@ -431,40 +428,6 @@ export class ElectricitySystem {
         drawLightningPolyline(ctx, pts, '#CBD5E1', '#FFFFFF', 1.05, 0.45);
       }
     }
-  }
-
-  drawOverrideCableSurge(
-    ctx: CanvasRenderingContext2D,
-    blue: FighterState,
-    godMode: boolean,
-    totalTime: number,
-  ): void {
-    if (!godMode || blue.ringOut) return;
-
-    const tx = Math.cos(-2.55) * ARENA_RADIUS;
-    const ty = Math.sin(-2.55) * ARENA_RADIUS;
-
-    ctx.save();
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([14, 14]);
-    ctx.lineDashOffset = -totalTime * 160;
-    ctx.beginPath();
-    ctx.moveTo(GENERATOR_X + 20, GENERATOR_Y + 14);
-    ctx.quadraticCurveTo(-275, -115, tx, ty);
-    ctx.stroke();
-
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 0.28 + 0.14 * Math.sin(totalTime * 24);
-    ctx.strokeStyle = '#7DD3FC';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    const midX = (tx + blue.x) * 0.5 + Math.sin(totalTime * 31) * 8;
-    const midY = (ty + blue.y) * 0.5 + Math.cos(totalTime * 29) * 8;
-    ctx.quadraticCurveTo(midX, midY, blue.x, blue.y);
-    ctx.stroke();
-    ctx.restore();
   }
 
   drawRimReachingLightning(

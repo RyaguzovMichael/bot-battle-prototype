@@ -1,4 +1,4 @@
-import { ARENA_RADIUS, EDGE_DANGER_THRESHOLD, SCENE_CONFIG } from '../config';
+import { ARENA_RADIUS, EDGE_DANGER_THRESHOLD } from '../config';
 import { FighterId, FighterState, clamp } from '../types';
 import type { RimSegmentState, SegmentDangerInfo } from './electricity';
 import type { EnvProp } from './environment';
@@ -13,15 +13,12 @@ export interface SpotlightState {
   flickerOffset: number;
 }
 
-const GENERATOR_X = SCENE_CONFIG.generatorX;
-const GENERATOR_Y = SCENE_CONFIG.generatorY;
-
 /**
  * Centralized lighting system for the entire game:
  * - Tracking overhead spotlights (aiming, floor pools, volumetric beams, fixtures)
  * - Electric rim wall illumination & danger/tremor blooms
  * - Fighter rim-wall sheen reflections
- * - Neon/fire ambient glow pools around perimeter props and generator coil
+ * - Neon/fire ambient glow pools around perimeter props
  */
 export class LightingSystem {
   private spotlights: [SpotlightState, SpotlightState];
@@ -180,22 +177,6 @@ export class LightingSystem {
       ctx.restore();
     }
 
-    ctx.restore();
-  }
-
-  drawGeneratorGlow(
-    ctx: CanvasRenderingContext2D,
-    blue: FighterState,
-    godMode: boolean,
-  ): void {
-    if (!godMode || blue.ringOut) return;
-    ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
-    ctx.shadowColor = '#38BDF8';
-    ctx.shadowBlur = 20;
-    ctx.beginPath();
-    ctx.arc(GENERATOR_X, GENERATOR_Y, 26, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 

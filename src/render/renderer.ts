@@ -615,8 +615,6 @@ export class Renderer {
       rimPower,
     );
     this.lighting.drawSpotlightFloorPools(ctx, this.totalTime);
-    this.lighting.drawGeneratorGlow(ctx, blue, godMode);
-    this.electricity.drawOverrideCableSurge(ctx, blue, godMode, this.totalTime);
     this.electricity.drawRimTubesAndArcs(ctx, segDanger, this.totalTime, godMode, rimPower);
 
     // 3. Ground VFX & loose arena scrap underneath cleaner/spectator bots
