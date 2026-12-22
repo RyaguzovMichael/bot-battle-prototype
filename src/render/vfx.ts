@@ -1,5 +1,6 @@
 import { FIGHTER_RADIUS, PALETTE, SCENE_CONFIG } from '../config';
 import { FighterState, clamp } from '../types';
+import { getUiTheme } from '../ui/uiTheme';
 import type { CrowdVfxEmitter } from './environment';
 import type { FighterVisual } from './fighters';
 
@@ -604,6 +605,11 @@ export class VfxSystem implements CrowdVfxEmitter {
   ): void {
     if (blue.ringOut || shattered || blue.dropTimer > 0) return;
 
+    if (getUiTheme() === 'analog') {
+      this.drawAnalogPlayerMarker(ctx, blue, totalTime);
+      return;
+    }
+
     const bob = Math.sin(totalTime * 5.2) * 2.2;
     const tipY = blue.y - FIGHTER_RADIUS - 11 + bob;
     const halfW = 6.2;
@@ -626,6 +632,167 @@ export class VfxSystem implements CrowdVfxEmitter {
     ctx.lineWidth = 1.7;
     ctx.lineJoin = 'round';
     ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * Tactile riveted dark-iron pointer badge with a glowing cyan vacuum-filament core
+   * and delicate surveillance-camera rangefinder ticks for the Analog theme.
+   */
+  private drawAnalogPlayerMarker(
+    ctx: CanvasRenderingContext2D,
+    blue: FighterState,
+    totalTime: number,
+  ): void {
+    const bob = Math.sin(totalTime * 4.4) * 1.9;
+    const tipY = blue.y - FIGHTER_RADIUS - 11.5 + bob;
+    const isGod = blue.godMode;
+    const hum = 0.90 + 0.10 * Math.sin(totalTime * (isGod ? 14 : 6.2));
+    const tickBreath = Math.sin(totalTime * 3.1) * 0.55;
+
+    ctx.save();
+    ctx.translate(blue.x, tipY);
+
+    // 1. Subtle ground/air depth shadow behind the iron housing
+    ctx.save();
+    ctx.translate(1.4, 2.2);
+    ctx.fillStyle = 'rgba(2, 4, 9, 0.58)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0.5);
+    ctx.lineTo(-7.6, -7.2);
+    ctx.lineTo(-7.6, -10.4);
+    ctx.lineTo(-5.6, -12.3);
+    ctx.lineTo(5.6, -12.3);
+    ctx.lineTo(7.6, -10.4);
+    ctx.lineTo(7.6, -7.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Soft cyan vacuum-lamp ambient bloom behind/around the filament window
+    const glowR = isGod ? 14 : 11.5;
+    const glowGrad = ctx.createRadialGradient(0, -6.4, 1, 0, -6.4, glowR);
+    glowGrad.addColorStop(
+      0,
+      isGod
+        ? `rgba(125, 211, 252, ${(0.42 * hum).toFixed(3)})`
+        : `rgba(34, 184, 255, ${(0.28 * hum).toFixed(3)})`,
+    );
+    glowGrad.addColorStop(1, 'rgba(34, 184, 255, 0)');
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(0, -6.4, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Flanking surveillance-camera target brackets (very crisp & understated)
+    const tickX = 10.2 + tickBreath;
+    ctx.strokeStyle = isGod ? 'rgba(186, 230, 253, 0.56)' : 'rgba(165, 200, 224, 0.34)';
+    ctx.lineWidth = 1.05;
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    // Left mini bracket
+    ctx.moveTo(-tickX, -10.6);
+    ctx.lineTo(-tickX - 1.6, -10.6);
+    ctx.lineTo(-tickX - 1.6, -6.4);
+    ctx.lineTo(-tickX, -6.4);
+    // Right mini bracket
+    ctx.moveTo(tickX, -10.6);
+    ctx.lineTo(tickX + 1.6, -10.6);
+    ctx.lineTo(tickX + 1.6, -6.4);
+    ctx.lineTo(tickX, -6.4);
+    ctx.stroke();
+
+    // 4. Heavy chamfered cast-iron pointer housing
+    const bodyGrad = ctx.createLinearGradient(0, -12.3, 0, 0);
+    bodyGrad.addColorStop(0, '#363B42');
+    bodyGrad.addColorStop(0.42, '#22262C');
+    bodyGrad.addColorStop(1, '#12151A');
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-7.5, -7.2);
+    ctx.lineTo(-7.5, -10.3);
+    ctx.lineTo(-5.5, -12.2);
+    ctx.lineTo(5.5, -12.2);
+    ctx.lineTo(7.5, -10.3);
+    ctx.lineTo(7.5, -7.2);
+    ctx.closePath();
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+
+    // Dark iron outer contour
+    ctx.strokeStyle = '#07090D';
+    ctx.lineWidth = 1.45;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Subtle weathered brass/rust top bevel highlight
+    ctx.strokeStyle = 'rgba(178, 134, 90, 0.45)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(-6.3, -9.8);
+    ctx.lineTo(-5.0, -11.1);
+    ctx.lineTo(5.0, -11.1);
+    ctx.lineTo(6.3, -9.8);
+    ctx.stroke();
+
+    // Two tiny riveted fasteners in upper corners
+    for (const rx of [-4.6, 4.6]) {
+      ctx.fillStyle = '#0B0D11';
+      ctx.beginPath();
+      ctx.arc(rx, -9.2, 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7C756C';
+      ctx.beginPath();
+      ctx.arc(rx - 0.25, -9.45, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Recessed dark glass cavity for the cyan indicator chevron
+    ctx.beginPath();
+    ctx.moveTo(0, -2.5);
+    ctx.lineTo(-4.0, -7.5);
+    ctx.lineTo(4.0, -7.5);
+    ctx.closePath();
+    ctx.fillStyle = '#07111C';
+    ctx.fill();
+
+    // 6. Glowing cyan vacuum-bulb indicator arrow inside the cavity
+    const bulbGrad = ctx.createLinearGradient(0, -8.0, 0, -2.6);
+    if (isGod) {
+      bulbGrad.addColorStop(0, '#E0F2FE');
+      bulbGrad.addColorStop(0.5, '#38BDF8');
+      bulbGrad.addColorStop(1, '#0284C7');
+    } else {
+      bulbGrad.addColorStop(0, '#7DD3FC');
+      bulbGrad.addColorStop(0.55, '#22B8FF');
+      bulbGrad.addColorStop(1, '#0B69A3');
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, -3.1);
+    ctx.lineTo(-3.2, -7.1);
+    ctx.lineTo(3.2, -7.1);
+    ctx.closePath();
+    ctx.globalAlpha = hum;
+    ctx.fillStyle = bulbGrad;
+    ctx.fill();
+
+    // Hot filament core & tiny glass specular glint
+    ctx.strokeStyle = isGod ? '#FFFFFF' : '#E0F2FE';
+    ctx.lineWidth = 0.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -4.1);
+    ctx.lineTo(0, -6.4);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-2.1, -6.7);
+    ctx.lineTo(1.6, -6.7);
+    ctx.stroke();
+
     ctx.restore();
   }
 

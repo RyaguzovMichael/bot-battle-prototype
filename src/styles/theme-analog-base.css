@@ -152,6 +152,15 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   justify-content: flex-end;
 }
 :where(:root[data-ui-theme="analog"]) .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+:where(:root[data-ui-theme="analog"]) .fighter-hud .dot {
   position: absolute;
   top: 20.8%;
   left: 9.23%;
@@ -159,9 +168,6 @@ html[data-ui-theme="analog"], :where(:root[data-ui-theme="analog"]) body {
   height: auto;
   aspect-ratio: 1 / 1;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.85);
-  pointer-events: none;
 }
 :where(:root[data-ui-theme="analog"]) .fighter-hud.right .dot {
   left: auto;

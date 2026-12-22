@@ -12,8 +12,8 @@ A browser-based **2D Top-Down Cyber-Sumo Autobattler** prototype set in a post-a
 
 The app supports **2 live-switchable visual themes** (toggled from the top-right menu and persisted in `localStorage` under `polygon_ui_theme`):
 
-- **Classic** (`classic`, default): fully procedural Canvas 2D graphics (arena, spectators, props, fighters) + neon/SVG HUD.
-- **Analog** (`analog`): sprite-map bots and scrapyard world (`public/assets/bots/`, `public/assets/world/`) with pre-baked crops, PNG chip icons (`public/assets/chips/`), weathered industrial Nixie HUD, and sliding side drawers with vertical metal folder tabs.
+- **Analog** (`analog`, default): sprite-map bots, energy shields, and scrapyard world (`public/assets/bots/`, `public/assets/world/`) with pre-baked crops, PNG chip icons (`public/assets/chips/`), atmospheric lighting/vignette, weathered industrial Nixie HUD, and sliding side drawers with vertical metal folder tabs.
+- **Classic** (`classic`): fully procedural Canvas 2D graphics (arena, spectators, props, fighters) + neon/SVG HUD.
 
 ## Gameplay & Progression
 

@@ -1135,12 +1135,29 @@ export class FighterRenderer {
     godActive: boolean,
     totalTime: number,
   ): void {
+    const pulse = 0.90 + 0.10 * Math.sin(totalTime * 16);
+    const shieldId: FighterId = godActive || isBlue ? 'blue' : 'red';
+
+    // Analog sprite-based taut defensive barrier strip (rock-steady base + light additive electric hum)
+    ctx.save();
+    if (godActive) {
+      ctx.scale(1.05, 1.05);
+    }
+    ctx.globalAlpha = (godActive ? 0.98 : 0.94) * pulse;
+    if (this.sprites.drawShield(ctx, shieldId)) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (godActive ? 0.56 : 0.34) * pulse;
+      this.sprites.drawShield(ctx, shieldId);
+      ctx.restore();
+      return;
+    }
+    ctx.restore();
+
     const shieldCx = 2;
     const shieldCy = 0;
     const shieldR = FIGHTER_RADIUS + 9;
     const startAng = -Math.PI * 0.52;
     const endAng = Math.PI * 0.52;
-    const pulse = 0.88 + 0.12 * Math.sin(totalTime * 18);
     const rgb = godActive || isBlue ? '56, 189, 248' : '251, 113, 133';
     const edgeAlpha = (godActive ? 0.5 : 0.34) * pulse;
     const outerStroke = godActive ? '#7DD3FC' : isBlue ? '#38BDF8' : '#FB7185';

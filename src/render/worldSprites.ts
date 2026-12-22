@@ -95,7 +95,11 @@ interface LoadedImage {
 
 const WORLD_BAKED_PX_PER_WORLD = 2.5;
 
-function bakeSpriteCrop(img: HTMLImageElement, r: SpriteRect): HTMLCanvasElement {
+function bakeSpriteCrop(
+  img: HTMLImageElement,
+  r: SpriteRect,
+  shadeColor?: string,
+): HTMLCanvasElement {
   const bw = Math.max(8, Math.round(r.dw * WORLD_BAKED_PX_PER_WORLD));
   const bh = Math.max(8, Math.round(r.dh * WORLD_BAKED_PX_PER_WORLD));
   const canvas = document.createElement('canvas');
@@ -106,6 +110,13 @@ function bakeSpriteCrop(img: HTMLImageElement, r: SpriteRect): HTMLCanvasElement
     cctx.imageSmoothingEnabled = true;
     cctx.imageSmoothingQuality = 'high';
     cctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, 0, 0, bw, bh);
+    if (shadeColor) {
+      // Sink studio-lit sprite albedo into cool underground pit shadow once at bake time
+      cctx.globalCompositeOperation = 'source-atop';
+      cctx.fillStyle = shadeColor;
+      cctx.fillRect(0, 0, bw, bh);
+      cctx.globalCompositeOperation = 'source-over';
+    }
   }
   return canvas;
 }
@@ -136,19 +147,21 @@ export class WorldSpriteAtlas {
 
   private bakeSpectatorCanvases(): void {
     if (typeof document === 'undefined' || !this.spectators?.loaded) return;
+    const shade = 'rgba(7, 11, 20, 0.50)';
     for (const kind of Object.keys(SPECTATOR_RECTS) as SpectatorKind[]) {
       const [r0, r1] = SPECTATOR_RECTS[kind];
       this.bakedSpectators[kind] = [
-        bakeSpriteCrop(this.spectators.img, r0),
-        bakeSpriteCrop(this.spectators.img, r1),
+        bakeSpriteCrop(this.spectators.img, r0, shade),
+        bakeSpriteCrop(this.spectators.img, r1, shade),
       ];
     }
   }
 
   private bakePropCanvases(): void {
     if (typeof document === 'undefined' || !this.props?.loaded) return;
+    const shade = 'rgba(7, 11, 20, 0.40)';
     for (const id of Object.keys(PROP_RECTS) as WorldPropSpriteId[]) {
-      this.bakedProps[id] = bakeSpriteCrop(this.props.img, PROP_RECTS[id]);
+      this.bakedProps[id] = bakeSpriteCrop(this.props.img, PROP_RECTS[id], shade);
     }
   }
 

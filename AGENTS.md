@@ -1,6 +1,6 @@
 # AGENTS.md — POLYGON (`battler-proto`)
 
-Browser-based **2D Top-Down Cyber-Sumo Autobattler** prototype (Vite 6, TypeScript 5.7, 60 FPS HTML5 Canvas 2D over a 20 Hz fixed-step simulation, procedural Web Audio API, YAML balance configs, 2 live-switchable visual themes: `Classic` default and `Analog`).
+Browser-based **2D Top-Down Cyber-Sumo Autobattler** prototype (Vite 6, TypeScript 5.7, 60 FPS HTML5 Canvas 2D over a 20 Hz fixed-step simulation, procedural Web Audio API, YAML balance configs, 2 live-switchable visual themes: `Analog` default and `Classic`).
 
 ## Core Commands
 

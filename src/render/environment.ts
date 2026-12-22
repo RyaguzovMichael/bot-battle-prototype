@@ -1,7 +1,7 @@
 import { ARENA_RADIUS, EDGE_DANGER_THRESHOLD, PALETTE, SCENE_CONFIG } from '../config';
 import { FighterState, clamp, lerpAngle, mulberry32, normalizeAngle } from '../types';
 import { getCrowdChants } from '../ui/i18n';
-import { onUiThemeChange } from '../ui/uiTheme';
+import { getUiTheme, onUiThemeChange } from '../ui/uiTheme';
 import { WorldSpriteAtlas, type WorldClutterSpriteId } from './worldSprites';
 
 export type SpectatorKind = 'boxy' | 'cyclops' | 'spider' | 'welder';
@@ -133,19 +133,25 @@ export class EnvironmentScene {
     ctx.translate(ENV_WORLD_W * 0.5, ENV_WORLD_H * 0.5);
 
     // 1. Deep scrapyard pit backdrop + tiled industrial steel/grating floor texture
-    ctx.fillStyle = '#080A0F';
+    ctx.fillStyle = '#07090F';
     ctx.fillRect(-ENV_WORLD_W * 0.5, -ENV_WORLD_H * 0.5, ENV_WORLD_W, ENV_WORLD_H);
 
     ctx.save();
-    ctx.globalAlpha = 0.52;
+    ctx.globalAlpha = 0.28;
     const drewGround = this.worldSprites.drawGroundTiled(ctx, ENV_WORLD_W, ENV_WORLD_H, 260);
     ctx.restore();
 
-    // Warm soot/rust radial glow around the pit
+    // Warm soot/rust radial glow around the pit (cooler & deeper in Analog)
     const pitGlow = ctx.createRadialGradient(0, 0, ARENA_RADIUS * 0.85, 0, 0, 560);
-    pitGlow.addColorStop(0, 'rgba(30, 22, 18, 0.45)');
-    pitGlow.addColorStop(0.5, 'rgba(16, 14, 18, 0.35)');
-    pitGlow.addColorStop(1, 'rgba(6, 8, 12, 0.55)');
+    if (drewGround) {
+      pitGlow.addColorStop(0, 'rgba(18, 18, 24, 0.36)');
+      pitGlow.addColorStop(0.5, 'rgba(9, 12, 19, 0.54)');
+      pitGlow.addColorStop(1, 'rgba(4, 6, 11, 0.78)');
+    } else {
+      pitGlow.addColorStop(0, 'rgba(30, 22, 18, 0.45)');
+      pitGlow.addColorStop(0.5, 'rgba(16, 14, 18, 0.35)');
+      pitGlow.addColorStop(1, 'rgba(6, 8, 12, 0.55)');
+    }
     ctx.fillStyle = pitGlow;
     ctx.fillRect(-ENV_WORLD_W * 0.5, -ENV_WORLD_H * 0.5, ENV_WORLD_W, ENV_WORLD_H);
 
@@ -175,7 +181,7 @@ export class EnvironmentScene {
       ctx.save();
       ctx.translate(g.x, g.y);
       ctx.rotate(g.ang);
-      ctx.globalAlpha = 0.72;
+      ctx.globalAlpha = 0.48;
       if (!this.worldSprites.drawClutter(ctx, 'big_gear', g.size)) {
         ctx.restore();
         this.drawBrokenGear(ctx, g.x, g.y, g.r, g.t, g.f, g.rt);
@@ -212,7 +218,7 @@ export class EnvironmentScene {
       ctx.ellipse(4, 6, w * 0.48, w * 0.3, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.globalAlpha = 0.86;
+      ctx.globalAlpha = 0.56;
       if (!this.worldSprites.drawClutter(ctx, clutterKind, w)) {
         ctx.globalAlpha = 1;
         ctx.fillStyle = hullColors[Math.floor(rand() * hullColors.length)];
@@ -238,7 +244,9 @@ export class EnvironmentScene {
       ctx.rotate(b.ang);
       ctx.fillStyle = 'rgba(2, 4, 10, 0.55)';
       ctx.fillRect(-b.len * 0.48 + 5, -14 + 7, b.len * 0.96, 28);
+      ctx.globalAlpha = 0.62;
       if (!this.worldSprites.drawClutter(ctx, 'i_beam', b.len)) {
+        ctx.globalAlpha = 1;
         ctx.fillStyle = '#1E1A19';
         ctx.strokeStyle = '#05080F';
         ctx.lineWidth = 2;
@@ -265,7 +273,7 @@ export class EnvironmentScene {
       ctx.beginPath();
       ctx.arc(3, 4, size * 0.48, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.88;
+      ctx.globalAlpha = 0.58;
       if (!this.worldSprites.drawClutter(ctx, kind, size)) {
         ctx.globalAlpha = 1;
         const r = size * 0.42;
@@ -330,6 +338,17 @@ export class EnvironmentScene {
     // 9. Thick static power cables & Corner Generator Rig
     this.drawStaticPowerCables(ctx);
     this.drawGeneratorRig(ctx);
+
+    // 10. Analog cool-slate pit darkness falloff so outer wreckage recedes into oppressive gloom
+    if (getUiTheme() === 'analog') {
+      const outerSink = ctx.createRadialGradient(0, 0, ARENA_RADIUS + 18, 0, 0, 620);
+      outerSink.addColorStop(0, 'rgba(6, 10, 18, 0.22)');
+      outerSink.addColorStop(0.42, 'rgba(5, 8, 16, 0.44)');
+      outerSink.addColorStop(0.78, 'rgba(4, 6, 12, 0.62)');
+      outerSink.addColorStop(1, 'rgba(3, 5, 10, 0.74)');
+      ctx.fillStyle = outerSink;
+      ctx.fillRect(-ENV_WORLD_W * 0.5, -ENV_WORLD_H * 0.5, ENV_WORLD_W, ENV_WORLD_H);
+    }
 
     ctx.restore();
   }
@@ -450,12 +469,19 @@ export class EnvironmentScene {
     ctx.translate(ARENA_WORLD_SIZE * 0.5, ARENA_WORLD_SIZE * 0.5);
 
     if (this.worldSprites.drawArenaPlatform(ctx, ARENA_RADIUS)) {
-      // Subtle cool-dark steel tint so arena harmonizes with spotlight pools & blue/red contrast
+      // Deep cool-slate steel tint + radial edge falloff so spotlights & electric rim carve through gloom
       ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, ARENA_RADIUS, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = 'rgba(14, 22, 36, 0.28)';
+      ctx.fillStyle = 'rgba(8, 14, 26, 0.48)';
+      ctx.fillRect(-ARENA_RADIUS, -ARENA_RADIUS, ARENA_RADIUS * 2, ARENA_RADIUS * 2);
+
+      const floorFalloff = ctx.createRadialGradient(0, 0, ARENA_RADIUS * 0.16, 0, 0, ARENA_RADIUS);
+      floorFalloff.addColorStop(0, 'rgba(5, 9, 18, 0.02)');
+      floorFalloff.addColorStop(0.62, 'rgba(5, 9, 18, 0.14)');
+      floorFalloff.addColorStop(1, 'rgba(3, 6, 13, 0.36)');
+      ctx.fillStyle = floorFalloff;
       ctx.fillRect(-ARENA_RADIUS, -ARENA_RADIUS, ARENA_RADIUS * 2, ARENA_RADIUS * 2);
 
       // Subtle worn stencil "09" in center circle
@@ -968,6 +994,24 @@ export class EnvironmentScene {
       if (s.cleaning) {
         const sweep = Math.sin(s.scrubPhase) * 3.2;
         ctx.save();
+        if (getUiTheme() === 'analog') {
+          // Warm amber maintenance headlight beam cutting through the powered-down arena
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const beamGrad = ctx.createRadialGradient(12, 0, 2, 26, 0, 34);
+          beamGrad.addColorStop(0, 'rgba(253, 224, 71, 0.30)');
+          beamGrad.addColorStop(0.55, 'rgba(245, 158, 11, 0.14)');
+          beamGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(10, -5);
+          ctx.lineTo(48, -22);
+          ctx.lineTo(48, 22);
+          ctx.lineTo(10, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.fillStyle = 'rgba(252, 211, 77, 0.22)';
         ctx.beginPath();
         ctx.ellipse(11, sweep * 0.35, 5.5, 11.5, 0, 0, Math.PI * 2);

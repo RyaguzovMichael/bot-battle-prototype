@@ -122,8 +122,36 @@ function bakeAllParts(img: HTMLImageElement): Partial<Record<BotSpritePartId, Ba
   return result;
 }
 
+const SHIELD_WORLD_SIZE = 104;
+const SHIELD_DX = -37.8;
+const SHIELD_DY = -51.9;
+const SHIELD_BAKED_SIZE = Math.round(SHIELD_WORLD_SIZE * BAKED_PX_PER_WORLD);
+
+interface LoadedShieldSprite {
+  image: HTMLImageElement;
+  loaded: boolean;
+  baked: HTMLCanvasElement | null;
+}
+
+function bakeShieldCanvas(img: HTMLImageElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = SHIELD_BAKED_SIZE;
+  canvas.height = SHIELD_BAKED_SIZE;
+  const cctx = canvas.getContext('2d');
+  if (cctx) {
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(img, 0, 0, SHIELD_BAKED_SIZE, SHIELD_BAKED_SIZE);
+  }
+  return canvas;
+}
+
 export class BotSpriteAtlas {
   private sheets: Record<FighterId, BotSpriteSheet | null> = {
+    blue: null,
+    red: null,
+  };
+  private shields: Record<FighterId, LoadedShieldSprite | null> = {
     blue: null,
     red: null,
   };
@@ -132,6 +160,23 @@ export class BotSpriteAtlas {
     if (typeof Image === 'undefined') return;
     this.loadSheet('blue', './assets/bots/blue.png');
     this.loadSheet('red', './assets/bots/red.png');
+    this.loadShield('blue', './assets/bots/shield-blue.png');
+    this.loadShield('red', './assets/bots/shield-red.png');
+  }
+
+  private loadShield(id: FighterId, src: string): void {
+    const img = new Image();
+    const entry: LoadedShieldSprite = {
+      image: img,
+      loaded: false,
+      baked: null,
+    };
+    img.onload = () => {
+      entry.loaded = true;
+      entry.baked = typeof document !== 'undefined' ? bakeShieldCanvas(img) : null;
+    };
+    img.src = src;
+    this.shields[id] = entry;
   }
 
   private loadSheet(id: FighterId, src: string): void {
@@ -173,6 +218,15 @@ export class BotSpriteAtlas {
     }
 
     ctx.drawImage(sheet.image, r.sx, r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
+    return true;
+  }
+
+  drawShield(ctx: CanvasRenderingContext2D, id: FighterId): boolean {
+    if (getUiTheme() !== 'analog') return false;
+    const shield = this.shields[id];
+    if (!shield || !shield.loaded) return false;
+    const source = shield.baked ?? shield.image;
+    ctx.drawImage(source, SHIELD_DX, SHIELD_DY, SHIELD_WORLD_SIZE, SHIELD_WORLD_SIZE);
     return true;
   }
 }

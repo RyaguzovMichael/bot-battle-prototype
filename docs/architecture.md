@@ -84,7 +84,7 @@ The codebase is strictly separated into a DOM/Canvas-free simulation (`src/sim/`
     │   ├── brainUi.ts                # Side drawers (Brain, Achievements, Tiers, Inventory, Shop), chip drag-and-drop, onboarding
     │   ├── chipCatalog.ts            # Chip metadata, icons (SVG/PNG), and localized descriptions
     │   ├── enemyBrainModal.ts        # Current opponent brain inspector modal
-    │   ├── uiTheme.ts                # Live UI & graphics theme switcher (`classic` default / `analog`, localStorage)
+    │   ├── uiTheme.ts                # Live UI & graphics theme switcher (`analog` default / `classic`, localStorage)
     │   ├── windowControls.ts         # Top-right menu popover, mute toggle, progress reset, and debug hotkeys
     │   └── i18n.ts                   # RU/EN localization dictionaries (UI, chips, achievements, crowd chants)
     └── styles/                       # Modular CSS (theme-scoped via `:where(:root[data-ui-theme="..."])`)

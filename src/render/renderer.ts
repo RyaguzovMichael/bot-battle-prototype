@@ -8,6 +8,7 @@ import {
 } from '../config';
 import { getRoundRepositionStart } from '../sim/physics';
 import type { FighterState, SimEvent, SimState } from '../types';
+import { getUiTheme } from '../ui/uiTheme';
 import { CameraController, type ViewportInsets } from './camera';
 import { ArenaCleanupController } from './cleanup';
 import { DecalLayer } from './decals';
@@ -473,7 +474,14 @@ export class Renderer {
 
     this.vfx.update(dt);
     this.electricity.update(dt);
-    this.lighting.update(dt, sim.blue, sim.red);
+    this.lighting.update(
+      dt,
+      sim.blue,
+      sim.red,
+      sim.timeLeft,
+      sim.roundOver,
+      this.cleanup.getRimPower(),
+    );
 
     this.cleanup.update(
       dt,
@@ -604,6 +612,7 @@ export class Renderer {
     this.shadows.drawPlatformShadow(ctx);
     this.environment.drawArenaFloor(ctx);
     this.decals.draw(ctx);
+    this.lighting.drawArenaAtmosphereDim(ctx);
     this.lighting.drawRimWallLight(
       ctx,
       blue,
@@ -635,6 +644,7 @@ export class Renderer {
       this.shadows.drawScrapShadows(ctx, carriedScrap);
       this.fighters.drawScrapParts(ctx, this.totalTime, carriedScrap);
     }
+    this.lighting.drawPitSmog(ctx, this.totalTime);
     this.vfx.drawCrowdVfx(ctx);
 
     // 5. Fighters (shadows -> halo -> body -> rim sheen -> fighter electricity)
@@ -711,7 +721,10 @@ export class Renderer {
 
     this.camera.endWorld(ctx);
 
-    // 7. Screen-space God Mode vignette & flying credit popups
+    // 7. Screen-space atmospheric vignette (Analog), God Mode vignette & flying credit popups
+    if (getUiTheme() === 'analog') {
+      this.lighting.drawAtmosphereVignette(ctx, viewport, this.totalTime, godMode);
+    }
     if (godMode) {
       this.vfx.drawGodVignette(ctx, viewport.width, viewport.height, this.totalTime);
     }
