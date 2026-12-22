@@ -923,6 +923,7 @@ export class BrainUi {
     if (this.debugPanelEl) {
       this.debugPanelEl.classList.toggle('has-right-drawer', this.rightOpen);
     }
+    this.bottomDockEl?.classList.toggle('has-drawer-open', this.brainOpen || this.rightOpen);
     if (leftInset !== this.lastLeftInset) {
       this.lastLeftInset = leftInset;
       this.bottomDockEl?.style.setProperty('--left-drawer-inset', `${leftInset}px`);
