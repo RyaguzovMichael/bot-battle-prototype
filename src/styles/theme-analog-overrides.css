@@ -101,6 +101,7 @@
   background: linear-gradient(180deg, rgba(44, 28, 24, 0.92) 0%, rgba(22, 14, 14, 0.96) 100%);
   color: #fde6cc;
 }
+:where(:root[data-ui-theme="analog"]) .player-brain-cost-badge[hidden],
 :where(:root[data-ui-theme="analog"]) .enemy-brain-btn[hidden] {
   display: none;
 }

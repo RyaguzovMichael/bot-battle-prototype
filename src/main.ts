@@ -146,7 +146,7 @@ function handleResetProgress(): void {
   hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
   hud.updateLadderResults(savedGameData.enemyLadder.recentResults);
   hud.updatePlayerBrainCost(computeBrainLoadoutCost(savedGameData.brain));
-  enemyBrainModal.setUnlocked(savedGameData.onboarding.enemyInspectUnlocked);
+  syncBrainInspectUnlock();
   brainUi.setLastRoundCellStats(blueRoundStats.getLastRoundSnapshot());
   brainUi.resetUiState();
 }
@@ -173,7 +173,7 @@ const hud = new Hud(
       const unlockedCount = unlockAllDebug(savedGameData);
       syncEnergyToSaveData(true);
       hud.setSpeedSwitcherVisible(savedGameData.onboarding.speedControlUnlocked);
-      enemyBrainModal.setUnlocked(savedGameData.onboarding.enemyInspectUnlocked);
+      syncBrainInspectUnlock();
       brainUi.notifyStateUpdated();
       console.log(`[BRAIN][DEBUG] Все чипы и этапы онбординга открыты (+${unlockedCount})`, {
         unlockedChipIds: [...savedGameData.unlockedChipIds],
@@ -203,6 +203,14 @@ const enemyBrainModal = new EnemyBrainModal(
   savedGameData.enemyLadder,
   savedGameData.onboarding.enemyInspectUnlocked,
 );
+
+function syncBrainInspectUnlock(): void {
+  const unlocked = savedGameData.onboarding.enemyInspectUnlocked;
+  hud.setPlayerBrainCostVisible(unlocked);
+  enemyBrainModal.setUnlocked(unlocked);
+}
+
+syncBrainInspectUnlock();
 
 const brainUi = new BrainUi(savedGameData, {
   onStateChanged: (mutationKind) => {
@@ -301,7 +309,7 @@ function processSimEvents(events: SimEvent[]): void {
 
   if (ladderUpdated) {
     hud.updateLadderResults(savedGameData.enemyLadder.recentResults);
-    enemyBrainModal.setUnlocked(savedGameData.onboarding.enemyInspectUnlocked);
+    syncBrainInspectUnlock();
     enemyBrainModal.setEnemy(currentEnemy, savedGameData.enemyLadder);
     gameSaver.markDirty();
     brainUi.notifyStateUpdated();

@@ -130,6 +130,7 @@ export class Hud {
   private lastPowerReady = '';
   private ladderDotsEl: HTMLElement;
   private ladderDotEls: HTMLElement[];
+  private playerBrainCostEl: HTMLElement;
   private playerBrainCostLabelEl: HTMLElement;
   private centerHudEl: HTMLElement;
   private resultTitleEl: HTMLElement;
@@ -172,6 +173,7 @@ export class Hud {
     this.applyTimerMode(this.uiTheme);
     this.ladderDotsEl = this.q('#hud-ladder-dots');
     this.ladderDotEls = this.buildLadderDots(this.ladderDotsEl);
+    this.playerBrainCostEl = this.q('#player-brain-cost');
     this.playerBrainCostLabelEl = this.q('#player-brain-cost-label');
     this.centerHudEl = this.q('.center-hud');
     this.resultTitleEl = this.q('#result-title');
@@ -277,6 +279,10 @@ export class Hud {
       dot.className = `enemy-ladder-dot ${r === 'W' ? 'is-win' : r === 'L' ? 'is-loss' : 'is-pending'}${isLatest ? ' is-latest' : ''}`;
       dot.textContent = r ?? '·';
     }
+  }
+
+  setPlayerBrainCostVisible(visible: boolean): void {
+    this.playerBrainCostEl.hidden = !visible;
   }
 
   updatePlayerBrainCost(cost: number): void {

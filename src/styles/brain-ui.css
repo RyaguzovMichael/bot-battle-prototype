@@ -185,7 +185,9 @@
 .onboarding-inline-hint[hidden],
 .drawer-tab-btn[hidden],
 .onboarding-arrow-svg[hidden],
-.achievement-flyout[hidden] {
+.achievement-flyout[hidden],
+.player-brain-cost-badge[hidden],
+.enemy-brain-btn[hidden] {
   display: none !important;
 }
 
